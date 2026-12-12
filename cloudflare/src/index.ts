@@ -1,4 +1,6 @@
 import { discovery } from "./seo/discovery";
+import { feed } from "./seo/feed";
+import { FEED_PATH } from "./seo/structured-data";
 import { appStorePage, legacyRedirect, renderAppStore } from "./seo/app-store";
 import { json, RequestError } from "./auth";
 import { routeApi } from "./router";
@@ -9,6 +11,7 @@ async function handle(request: Request, env: Env, url: URL) {
   if (url.pathname.startsWith("/api/")) return routeApi(request, env, url);
   if (["GET", "HEAD"].includes(request.method)) {
     if (url.pathname === "/sitemap.xml" || url.pathname === "/robots.txt") return discovery(request, env);
+    if (url.pathname === FEED_PATH) return feed(request, env);
     const moved = legacyRedirect(url);
     if (moved) return Response.redirect(moved.href, 301);
     if (appStorePage(url.pathname)) return renderAppStore(request, env);

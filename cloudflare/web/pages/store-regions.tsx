@@ -5,7 +5,7 @@ import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
-import { CurrencyToggle, StoreLink, VsUs, converted } from "@/components/app-prices";
+import { CurrencyToggle, StoreLink, VsUs, YearlySaving, converted } from "@/components/app-prices";
 import {
   APP_BRAND,
   REASON_NAMES,
@@ -107,6 +107,7 @@ export function StoreRegion({ code }: { code: string }) {
                 <li key={plan.id}>
                   <Link href={`/apps/${app.id}/${plan.id}`} className="store-region-plan-name">
                     {planName(plan)}
+                    {price && <YearlySaving price={price} />}
                   </Link>
                   {price ? (
                     <>

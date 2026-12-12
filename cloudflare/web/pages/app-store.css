@@ -591,6 +591,20 @@ li[data-mark="highest"] .store-mark {
   margin: 2px 0 0;
   font-variant-numeric: tabular-nums;
 }
+.store-yearly {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.store-yearly[data-tone="cheaper"] {
+  color: var(--official-good);
+}
+.store-yearly[data-tone="pricier"] {
+  color: var(--official-bad);
+}
 .store-change[data-tone="cheaper"] {
   color: var(--official-good);
 }

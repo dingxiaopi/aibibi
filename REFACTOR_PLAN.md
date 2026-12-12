@@ -2,6 +2,9 @@
 
 > 草稿 · 2026-12-12 · 参考站点：appstoreprice.org/zh/apps（已实际查看列表页与 ChatGPT 详情页，见 2.1）
 > 范围：只做 App Store 价格，App = ChatGPT / Claude / Gemini（Grok 移除）
+>
+> **后续更新**：上线后又加入了 Grok 和 Perplexity（#23），现为 5 款应用。下文第 8 节「不做 Grok」已被取代。
+> 后续计划见 [ROADMAP.md](ROADMAP.md)。
 
 ## 1. 结论先行
 

@@ -52,6 +52,20 @@ trend chart converts every point at the **current** exchange rate, so it shows
 App Store price changes rather than exchange-rate movement. Ranking rows mark a
 price change within the last 30 days.
 
+## Yearly against monthly
+
+A yearly plan `x-year` is paired with the monthly plan `x-month` of the same app.
+Each region's yearly price is compared with twelve times its monthly price in
+the same region and currency, using local list prices only, so exchange rates
+play no part. Without a comparable monthly price the comparison is left empty.
+
+## Structured data
+
+SSR pages add JSON-LD: breadcrumbs, the home page's app list, a
+`SoftwareApplication` with one `Offer` per ranked region (local list price and
+currency, `validFrom` = observation time) and the data notes as `FAQPage`.
+Converted amounts are never published as offers.
+
 ## Pages and URLs
 
 | Path | Content |
@@ -61,6 +75,7 @@ price change within the last 30 days.
 | `/apps/{app}/{plan}` | Ranking of one plan across regions, trend and change log |
 | `/regions`, `/regions/{region}` | Region list; all prices in one region |
 | `/about` | Data source and rules |
+| `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
 
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301
 redirects. Unknown paths return the app shell with a real 404 and `noindex`.

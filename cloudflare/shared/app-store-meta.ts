@@ -21,6 +21,13 @@ export const money = (value: number, currency: "CNY" | "USD") =>
   currency === "USD" ? dollars(value) : yuan(value);
 export const signedPercent = (value: number) => `${value > 0 ? "+" : ""}${value}%`;
 
+/** A yearly price against twelve months of the monthly plan in the same region. */
+export function yearlySaving(value: number) {
+  if (value > 0) return `比月付省 ${value}%`;
+  if (value < 0) return `比月付贵 ${-value}%`;
+  return "与月付 ×12 相同";
+}
+
 /** Observation times are shown in China Standard Time, the site's audience. */
 export function beijingTime(iso: string) {
   const at = Date.parse(iso);

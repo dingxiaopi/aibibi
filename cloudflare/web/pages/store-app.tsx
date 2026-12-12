@@ -161,6 +161,13 @@ function RegionView({ data, planId, currency }: { data: AppDetailResponse; planI
         </div>
         <p className="store-caption">
           按折算价从低到高排列；百分比是相对美区同一套餐。点击本币标价可打开该地区的 App Store 页面。
+          {board.monthly && (
+            <>
+              {" "}
+              「比月付省」用同一地区的本币标价计算：年付 ÷（
+              <Link href={`/apps/${data.app.id}/${board.monthly.id}`}>{planName(board.monthly)}</Link> × 12），不受汇率影响。
+            </>
+          )}
         </p>
         <PriceRanking prices={prices} currency={currency} total={board.prices.length} changes={changes} />
         <ExcludedRegions excluded={board.excluded} />
