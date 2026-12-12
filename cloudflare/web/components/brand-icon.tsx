@@ -6,6 +6,8 @@ const brands: Record<string, { file: string; label: string; mono?: boolean }> =
     gpt: { file: "openai", label: "ChatGPT", mono: true },
     claude: { file: "claude-color", label: "Claude" },
     gemini: { file: "gemini-color", label: "Gemini" },
+    grok: { file: "grok", label: "Grok", mono: true },
+    perplexity: { file: "perplexity-color", label: "Perplexity" },
   };
 
 export function BrandIcon({

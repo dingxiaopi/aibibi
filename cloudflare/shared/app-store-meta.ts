@@ -31,7 +31,8 @@ export function beijingTime(iso: string) {
 export const planName = (plan: PlanRef) =>
   `${plan.label}${plan.period === "year" ? "" : " 月付"}`;
 
-export const APP_NAMES = "ChatGPT、Claude、Gemini";
+/** Every compared app, in config order; a test keeps it in step with config/app-store.json. */
+export const APP_NAMES = "ChatGPT、Claude、Gemini、Grok、Perplexity";
 
 export function boardSummary(board: PlanBoard) {
   const { lowest, highest, us } = board;
@@ -119,6 +120,10 @@ export const DATA_NOTES: [string, string][] = [
   [
     "哪些地区不参与排行",
     "App Store 明确未上架、页面没有该套餐、同一套餐出现多个价格待核对、最近采集失败或超过 7 天未更新的价格，都不参与排行，会单独列出原因。",
+  ],
+  [
+    "促销价和试用价",
+    "同一套餐同时在卖多个价格时（例如促销价、试用入口），只跟踪标准订阅价；标准价和其他入口价格不一致时记为待核对，不参与排行，不猜测实际扣款金额。",
   ],
   [
     "能不能用别的地区购买",

@@ -70,7 +70,7 @@ test("history lists changes newest first with percent, marks recent changes and 
   assert.equal(history.since, new Date(t0).toISOString());
   assert.deepEqual(history.changes.map((c) => [c.code, c.pct]), [["us", 25], ["tr", 50]]);
   assert.equal(historyResponse(data, "chatgpt", "nope", rows), null);
-  assert.equal(historyResponse(data, "grok", "plus-month", rows), null);
+  assert.equal(historyResponse(data, "cursor", "plus-month", rows), null);
 
   const now = t0 + 45 * DAY;
   assert.deepEqual([...recentChanges(history, now).keys()], ["us"], "only changes within 30 days are marked");
@@ -152,7 +152,7 @@ test("pushes record a baseline, then only changed prices; the API and SSR plan p
   assert.equal(data.changes[0].from.price, priceOf(first, "chatgpt", "plus-month", "tr").price);
 
   assert.equal((await history(mf, "chatgpt/nope")).status, 404);
-  assert.equal((await history(mf, "grok/plus-month")).status, 404);
+  assert.equal((await history(mf, "cursor/plus-month")).status, 404);
   const post = await mf.dispatchFetch("https://example.test/api/apps/chatgpt/plus-month/history", { method: "POST", body: "{}" });
   assert.equal(post.status, 405);
 

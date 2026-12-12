@@ -2,7 +2,9 @@
   "apps": [
     {"id": "chatgpt", "name": "ChatGPT", "provider": "OpenAI", "slug": "chatgpt", "app_store_id": "6448311069", "featured": "plus-month"},
     {"id": "claude", "name": "Claude", "provider": "Anthropic", "slug": "claude-by-anthropic", "app_store_id": "6473753684", "featured": "pro-month"},
-    {"id": "gemini", "name": "Gemini", "provider": "Google", "slug": "google-gemini", "app_store_id": "6477489729", "featured": "pro-month"}
+    {"id": "gemini", "name": "Gemini", "provider": "Google", "slug": "google-gemini", "app_store_id": "6477489729", "featured": "pro-month"},
+    {"id": "grok", "name": "Grok", "provider": "xAI", "slug": "grok", "app_store_id": "6670324846", "featured": "supergrok-month"},
+    {"id": "perplexity", "name": "Perplexity", "provider": "Perplexity AI", "slug": "perplexity-ai-agent-search", "app_store_id": "1668000334", "featured": "pro-month"}
   ],
   "plans": [
     {"app": "chatgpt", "id": "go-month", "label": "ChatGPT Go", "period": "month", "name": "^ChatGPT Go$", "offer": "_1m$"},
@@ -17,7 +19,17 @@
     {"app": "claude", "id": "ultra-month", "label": "Claude Ultra", "period": "month", "name": "^Claude Ultra - Monthly$", "offer": "monthly"},
     {"app": "gemini", "id": "plus-month", "label": "Google AI Plus", "period": "month", "name": "^Google AI Plus\\b", "offer": "^com\\.google\\.gemini\\.helium\\.m(\\.|$)"},
     {"app": "gemini", "id": "pro-month", "label": "Google AI Pro", "period": "month", "name": "^Google AI Pro\\b", "offer": "^com\\.google\\.gemini\\.(2tb\\.ai|ai\\.2tb)\\.m(\\.|$)"},
-    {"app": "gemini", "id": "ultra-month", "label": "Google AI Ultra", "period": "month", "name": "^Google AI Ultra\\b", "offer": "^com\\.google\\.gemini\\.30tb\\.ai\\.pro\\.m(\\.|$)"}
+    {"app": "gemini", "id": "ultra-month", "label": "Google AI Ultra", "period": "month", "name": "^Google AI Ultra\\b", "offer": "^com\\.google\\.gemini\\.30tb\\.ai\\.pro\\.m(\\.|$)"},
+    {"app": "grok", "id": "lite-month", "label": "SuperGrok Lite", "period": "month", "name": "^SuperGrok Lite$", "offer": "^grok\\.lite\\.monthly\\."},
+    {"app": "grok", "id": "lite-year", "label": "SuperGrok Lite 年付", "period": "year", "name": "^SuperGrok Lite$", "offer": "^grok\\.lite\\.yearly\\."},
+    {"app": "grok", "id": "supergrok-month", "label": "SuperGrok", "period": "month", "name": "^SuperGrok$", "offer": "^grok\\.pro\\.monthly\\.\\d+$"},
+    {"app": "grok", "id": "supergrok-year", "label": "SuperGrok 年付", "period": "year", "name": "^SuperGrok$", "offer": "^grok\\.pro\\.yearly\\."},
+    {"app": "grok", "id": "plus-month", "label": "SuperGrok Plus", "period": "month", "name": "^SuperGrok Plus$", "offer": "^grok\\.plus\\.monthly\\."},
+    {"app": "grok", "id": "plus-year", "label": "SuperGrok Plus 年付", "period": "year", "name": "^SuperGrok Plus$", "offer": "^grok\\.plus\\.yearly\\."},
+    {"app": "grok", "id": "heavy-month", "label": "SuperGrok Heavy", "period": "month", "name": "^SuperGrok Heavy$", "offer": "^supergrok\\.pro\\.monthly\\."},
+    {"app": "perplexity", "id": "pro-month", "label": "Perplexity Pro", "period": "month", "name": "^Perplexity Pro$", "offer": "^(pro_20_m_new|pro_1_week_trial)$"},
+    {"app": "perplexity", "id": "pro-year", "label": "Perplexity Pro 年付", "period": "year", "name": "^Perplexity Pro$", "offer": "^(pro_200_yr_1w_new|pro_yearly_1_week_trial)$"},
+    {"app": "perplexity", "id": "max-month", "label": "Perplexity Max", "period": "month", "name": "^Perplexity Max$", "offer": "^ios_max_200_m$"}
   ],
   "not_plans": ["Credits", "Tokens?\\b", "^\\d+ ?[GT][Bo]$"],
   "regions": [

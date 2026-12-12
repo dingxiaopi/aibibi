@@ -129,7 +129,7 @@ test("public APIs are read-only, unknown APIs are 404, and malformed or oversize
   assert.equal(post.status, 405);
   assert.equal((await mf.dispatchFetch("https://example.test/api/official")).status, 404);
   assert.equal((await mf.dispatchFetch("https://example.test/api/products")).status, 404);
-  assert.equal((await mf.dispatchFetch("https://example.test/api/apps/grok")).status, 404);
+  assert.equal((await mf.dispatchFetch("https://example.test/api/apps/cursor")).status, 404);
   const malformed = await mf.dispatchFetch("https://example.test/api/collector/official", {
     method: "PUT",
     headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },

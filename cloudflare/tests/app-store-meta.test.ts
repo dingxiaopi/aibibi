@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
+  APP_NAMES,
   appMeta,
   beijingTime,
   boardSummary,
@@ -74,4 +76,9 @@ test("app pages use the featured plan unless a plan is named", () => {
   assert.equal(selectedBoard(detail, "nope"), null);
   assert.match(appMeta(detail).title, /^ChatGPT 各地区 App Store 订阅价格对比/);
   assert.match(appMeta(detail, "plus-year").title, /^ChatGPT Plus 年付 哪个区最便宜/);
+});
+
+test("APP_NAMES lists every configured app in order, so page copy never misses one", () => {
+  const config = JSON.parse(readFileSync("../config/app-store.json", "utf8")) as { apps: { name: string }[] };
+  assert.equal(APP_NAMES, config.apps.map((app) => app.name).join("、"));
 });
