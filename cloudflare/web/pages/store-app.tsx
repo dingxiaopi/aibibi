@@ -1,0 +1,233 @@
+import * as React from "react";
+import { Search } from "lucide-react";
+import { AREAS, AREA_NAMES, type AppDetailResponse, type Area } from "../../shared/app-prices";
+import { appMeta, beijingTime, planName, selectedBoard } from "../../shared/app-store-meta";
+import { SITE_NAME } from "../../shared/site";
+import { Link } from "@/components/link";
+import { BrandIcon } from "@/components/brand-icon";
+import { PageSkeleton } from "@/components/page-loading";
+import { RequestError } from "@/components/request-error";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  CurrencyToggle,
+  ExcludedRegions,
+  PriceRanking,
+  StoreLink,
+  SummaryCards,
+  converted,
+} from "@/components/app-prices";
+import { navigate } from "../lib/navigation";
+import { APP_BRAND, useAppDetail, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
+import { NotFound } from "./store-not-found";
+import "./app-store.css";
+
+type View = "regions" | "plans";
+
+export function StoreApp({ app, plan }: { app: string; plan?: string }) {
+  const { data, error, retry } = useAppDetail(app);
+  const [currency, setCurrency] = useCurrency();
+  const [view, setView] = React.useState<View>("regions");
+  const board = data ? selectedBoard(data, plan) : null;
+  usePageMeta(data && (board || !plan) ? appMeta(data, plan) : null);
+  if (!data)
+    return error === "没有这个应用" ? (
+      <NotFound />
+    ) : error ? (
+      <RequestError message={error} retry={retry} />
+    ) : (
+      <PageSkeleton variant="table" label="正在读取价格…" />
+    );
+  if (!board) return <NotFound />;
+  return (
+    <>
+      <div className="catalog-breadcrumb">
+        <Link href="/">{SITE_NAME}</Link>
+        <span>/</span>
+        {plan ? (
+          <>
+            <Link href={`/apps/${app}`}>{data.app.name}</Link>
+            <span>/</span>
+            {planName(board.plan)}
+          </>
+        ) : (
+          data.app.name
+        )}
+      </div>
+      <header className="store-app-header">
+        <BrandIcon category={APP_BRAND[app]} size={40} />
+        <div>
+          <h1>{plan ? `${planName(board.plan)} 哪个区最便宜` : `${data.app.name} 各地区 App Store 价格`}</h1>
+          <p>
+            {data.app.provider} · 采集于 {beijingTime(data.collected_at)} ·{" "}
+            <StoreLink href={data.app.store_url}>美区 App Store 页面</StoreLink>
+          </p>
+        </div>
+      </header>
+      <div className="store-toolbar">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={view}
+          onValueChange={(next) => next && setView(next as View)}
+          aria-label="对比方式"
+        >
+          <ToggleGroupItem value="regions">地区对比</ToggleGroupItem>
+          <ToggleGroupItem value="plans">套餐对比</ToggleGroupItem>
+        </ToggleGroup>
+        <CurrencyToggle value={currency} onChange={setCurrency} />
+      </div>
+      {view === "regions" ? (
+        <RegionView data={data} planId={board.plan.id} currency={currency} />
+      ) : (
+        <PlanView data={data} currency={currency} />
+      )}
+      {data.unavailable.length > 0 && (
+        <p className="store-caption">
+          {data.app.name} 在 {data.unavailable.map((r) => r.name).join("、")} 的 App Store 未上架。
+        </p>
+      )}
+      <p className="store-caption">
+        折算使用 {data.fx.source} 汇率（{data.fx.updated_at}），仅作比较；App Store
+        标价的税费口径因地区而异，以结账页面为准。<Link href="/about">数据说明</Link>
+      </p>
+    </>
+  );
+}
+
+function RegionView({ data, planId, currency }: { data: AppDetailResponse; planId: string; currency: Currency }) {
+  const board = data.plans.find((b) => b.plan.id === planId)!;
+  const [area, setArea] = React.useState<Area | "all">("all");
+  const [query, setQuery] = React.useState("");
+  const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
+  const text = query.trim().toLowerCase();
+  const prices = board.prices.filter(
+    (p) =>
+      (area === "all" || p.area === area) &&
+      (!text || p.name.includes(text) || p.code === text || p.currency.toLowerCase() === text),
+  );
+  return (
+    <>
+      <div className="store-plans" role="tablist" aria-label="选择套餐">
+        {data.plans.map((b) => (
+          <button
+            key={b.plan.id}
+            type="button"
+            role="tab"
+            aria-selected={b.plan.id === planId}
+            onClick={() => navigate(`/apps/${data.app.id}/${b.plan.id}`)}
+          >
+            {b.plan.label}
+            {!b.plan.label.includes("年付") && <small>{b.plan.period === "year" ? "年付" : "月付"}</small>}
+          </button>
+        ))}
+      </div>
+      <SummaryCards board={board} currency={currency} />
+      <section className="store-panel">
+        <div className="store-panel-head">
+          <h2>{planName(board.plan)} · 全球价格排行</h2>
+          <div className="store-filters">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={area}
+              onValueChange={(next) => next && setArea(next as Area | "all")}
+              aria-label="按洲筛选"
+            >
+              <ToggleGroupItem value="all">全部</ToggleGroupItem>
+              {areas.map((a) => (
+                <ToggleGroupItem key={a} value={a}>
+                  {AREA_NAMES[a]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <label className="store-search">
+              <Search size={14} aria-hidden="true" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="搜地区或币种"
+                aria-label="搜地区或币种"
+              />
+            </label>
+          </div>
+        </div>
+        <p className="store-caption">
+          按折算价从低到高排列；百分比是相对美区同一套餐。点击本币标价可打开该地区的 App Store 页面。
+        </p>
+        <PriceRanking prices={prices} currency={currency} total={board.prices.length} />
+        <ExcludedRegions excluded={board.excluded} />
+      </section>
+    </>
+  );
+}
+
+/** Every plan side by side, one row per region; the cheapest region of each plan is highlighted. */
+function PlanView({ data, currency }: { data: AppDetailResponse; currency: Currency }) {
+  const [query, setQuery] = React.useState("");
+  const featured = data.plans.find((b) => b.plan.id === data.featured) ?? data.plans[0];
+  const regions = new Map<string, { code: string; name: string; currency: string }>();
+  for (const board of [featured, ...data.plans])
+    for (const p of board.prices) if (!regions.has(p.code)) regions.set(p.code, p);
+  const text = query.trim().toLowerCase();
+  const rows = [...regions.values()].filter(
+    (r) => !text || r.name.includes(text) || r.code === text || r.currency.toLowerCase() === text,
+  );
+  return (
+    <section className="store-panel">
+      <div className="store-panel-head">
+        <h2>{data.app.name} 各套餐 · 按地区对比</h2>
+        <label className="store-search">
+          <Search size={14} aria-hidden="true" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜地区或币种" aria-label="搜地区或币种" />
+        </label>
+      </div>
+      <p className="store-caption">
+        按 {planName(featured.plan)} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。
+      </p>
+      <div className="store-table-wrap">
+        <table className="store-matrix">
+          <thead>
+            <tr>
+              <th scope="col">地区</th>
+              {data.plans.map((b) => (
+                <th scope="col" key={b.plan.id}>
+                  <Link href={`/apps/${data.app.id}/${b.plan.id}`}>{b.plan.label}</Link>
+                  {!b.plan.label.includes("年付") && <small>{b.plan.period === "year" ? "年付" : "月付"}</small>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((region) => (
+              <tr key={region.code}>
+                <th scope="row">
+                  <Link href={`/regions/${region.code}`}>{region.name}</Link>
+                  <small>{region.currency}</small>
+                </th>
+                {data.plans.map((b) => {
+                  const price = b.prices.find((p) => p.code === region.code);
+                  return (
+                    <td key={b.plan.id} data-mark={price?.mark ?? undefined}>
+                      {price ? (
+                        <>
+                          <b>{converted(price, currency)}</b>
+                          <small>{price.display_price}</small>
+                        </>
+                      ) : (
+                        <span className="store-none">—</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

@@ -81,16 +81,17 @@ test("the bundled snapshot is served until a push, then the pushed one on API, S
   );
   assert.equal((await current()).collected_at, next.collected_at);
   const html = await (
-    await mf.dispatchFetch("https://example.test/official/chatgpt")
+    await mf.dispatchFetch("https://example.test/apps/chatgpt")
   ).text();
   const initial = JSON.parse(
     html.match(/<script type="application\/json" id="initial-data">(.*?)<\/script>/s)![1],
   );
-  assert.equal(initial["/api/official"].collected_at, next.collected_at);
+  assert.equal(initial["/api/apps/chatgpt"].collected_at, next.collected_at);
   const xml = await (
     await mf.dispatchFetch("https://example.test/sitemap.xml")
   ).text();
-  assert.match(xml, /official<\/loc><lastmod>2099-01-02T03:04:05\.000Z/);
+  assert.match(xml, /\/apps\/chatgpt<\/loc><lastmod>2099-01-02T03:04:05\.000Z/);
+  assert.doesNotMatch(xml, /\/official/);
   const again = await push(next);
   assert.equal(((await again.json()) as { changed: boolean }).changed, false);
 });

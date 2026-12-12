@@ -57,7 +57,6 @@ export async function discovery(request: Request, env: Env) {
       latestDate([entries.get(category), lastCheck.get(p.id)]),
     );
   }
-  entries.set("/official", official.collected_at);
   entries.set("/regions", official.collected_at);
   for (const app of official.apps) {
     entries.set(`/apps/${app.id}`, official.collected_at);
@@ -66,8 +65,6 @@ export async function discovery(request: Request, env: Env) {
   }
   for (const region of official.regions)
     entries.set(`/regions/${region.code}`, official.collected_at);
-  for (const app of official.apps)
-    entries.set(`/official/${app.id}`, official.collected_at);
   for (const s of directory.shops.filter(shopIndexable))
     entries.set(
       `/shops/${encodeURIComponent(s.id)}`,

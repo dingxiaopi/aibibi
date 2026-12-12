@@ -1,0 +1,171 @@
+import * as React from "react";
+import { ChevronDown, ExternalLink } from "lucide-react";
+import type { Excluded, PlanBoard, RankedPrice } from "../../shared/app-prices";
+import { beijingTime, money, signedPercent } from "../../shared/app-store-meta";
+import { Link } from "@/components/link";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { REASON_NAMES, type Currency } from "../lib/app-store";
+
+export const converted = (price: RankedPrice, currency: Currency) =>
+  money(currency === "USD" ? price.usd : price.cny, currency);
+
+export function CurrencyToggle({
+  value,
+  onChange,
+}: {
+  value: Currency;
+  onChange: (value: Currency) => void;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      spacing={0}
+      value={value}
+      onValueChange={(next) => next && onChange(next as Currency)}
+      aria-label="折算币种"
+    >
+      <ToggleGroupItem value="CNY">折合人民币</ToggleGroupItem>
+      <ToggleGroupItem value="USD">折合美元</ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
+/** Percent against the US price of the same plan; the US row is the reference. */
+export function VsUs({ price }: { price: RankedPrice }) {
+  if (price.code === "us") return <span className="store-delta">美区基准</span>;
+  if (price.vs_us === null) return <span className="store-delta">—</span>;
+  return (
+    <span
+      className="store-delta"
+      data-tone={price.vs_us < 0 ? "cheaper" : price.vs_us > 0 ? "pricier" : undefined}
+      title="相对美区同一套餐"
+    >
+      {signedPercent(price.vs_us)}
+    </span>
+  );
+}
+
+export function SummaryCards({ board, currency }: { board: PlanBoard; currency: Currency }) {
+  const { lowest, highest, us } = board;
+  if (!lowest) return null;
+  return (
+    <div className="store-summary">
+      <div data-tone="cheaper">
+        <span>最低价格</span>
+        <strong>{converted(lowest, currency)}</strong>
+        <small>
+          <Link href={`/regions/${lowest.code}`}>{lowest.name}</Link> · {lowest.display_price}
+        </small>
+      </div>
+      <div>
+        <span>美区价格</span>
+        <strong>{us ? converted(us, currency) : "—"}</strong>
+        <small>{us ? us.display_price : "美区暂无可比价格"}</small>
+      </div>
+      <div>
+        <span>最高价格</span>
+        <strong>{highest ? converted(highest, currency) : "—"}</strong>
+        <small>
+          {highest ? (
+            <>
+              <Link href={`/regions/${highest.code}`}>{highest.name}</Link> · {highest.display_price}
+            </>
+          ) : (
+            "只有一个地区有价格"
+          )}
+        </small>
+      </div>
+      <div data-tone="cheaper">
+        <span>最多能省</span>
+        <strong>{board.save_vs_highest === null ? "—" : `${board.save_vs_highest}%`}</strong>
+        <small>
+          {board.save_vs_us !== null && lowest.code !== "us"
+            ? `比美区便宜 ${board.save_vs_us}%`
+            : "相对最高价地区"}
+        </small>
+      </div>
+    </div>
+  );
+}
+
+/** Cheapest first. Bars are relative to the most expensive region; colour marks the lowest and highest tier. */
+export function PriceRanking({
+  prices,
+  currency,
+  total,
+}: {
+  prices: RankedPrice[];
+  currency: Currency;
+  total: number;
+}) {
+  const max = Math.max(...prices.map((p) => (currency === "USD" ? p.usd : p.cny)), 1);
+  if (!prices.length) return <p className="store-empty">没有符合条件的地区。</p>;
+  return (
+    <ol className="store-ranking" aria-label={`共 ${total} 个地区，显示 ${prices.length} 个`}>
+      {prices.map((price) => {
+        const value = currency === "USD" ? price.usd : price.cny;
+        return (
+          <li key={price.code} data-mark={price.mark ?? undefined}>
+            <span className="store-rank">{price.rank}</span>
+            <span className="store-region">
+              <Link href={`/regions/${price.code}`}>{price.name}</Link>
+              <small>{price.currency}</small>
+            </span>
+            <a className="store-local" href={price.source_url} target="_blank" rel="noreferrer" title="打开该地区 App Store 页面">
+              {price.display_price}
+            </a>
+            <span className="store-bar" aria-hidden="true">
+              <i style={{ width: `${(value / max) * 100}%` }} />
+            </span>
+            <b className="store-converted">{converted(price, currency)}</b>
+            <VsUs price={price} />
+            <span className="store-mark">
+              {price.mark === "lowest" ? "最低" : price.mark === "highest" ? "最高" : ""}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function ExcludedRegions({ excluded }: { excluded: Excluded[] }) {
+  if (!excluded.length) return null;
+  const groups = new Map<string, Excluded[]>();
+  for (const item of excluded) groups.set(item.reason, [...(groups.get(item.reason) ?? []), item]);
+  return (
+    <details className="store-excluded">
+      <summary>
+        <ChevronDown size={14} aria-hidden="true" />
+        {excluded.length} 个地区未参与排行
+      </summary>
+      <dl>
+        {[...groups].map(([reason, items]) => (
+          <React.Fragment key={reason}>
+            <dt>{REASON_NAMES[reason as Excluded["reason"]]}</dt>
+            <dd>
+              {items.map((item, index) => (
+                <React.Fragment key={item.code}>
+                  {index > 0 && "、"}
+                  <Link href={`/regions/${item.code}`}>{item.name}</Link>
+                  {item.observed_at && <small>（最后观察 {beijingTime(item.observed_at)}）</small>}
+                </React.Fragment>
+              ))}
+            </dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+export function StoreLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a className="store-link" href={href} target="_blank" rel="noreferrer">
+      {children}
+      <ExternalLink size={13} aria-hidden="true" />
+    </a>
+  );
+}

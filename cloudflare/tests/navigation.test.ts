@@ -50,12 +50,16 @@ test("legacy hash links become canonical paths; navigation preserves queries and
     assert.equal(pushed, "/sku/plus");
     assert.equal(events, 1);
     assert.equal(normalizePath("#/admin/reviews?id=x"), "/admin/reviews?id=x");
-    for (const pathname of ["/", "/shops", "/shops/S1", "/sku/plus", "/c/gpt", "/favorites", "/official"]) {
+    for (const pathname of ["/", "/shops", "/shops/S1", "/sku/plus", "/c/gpt", "/favorites", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/regions/tr"]) {
       location.pathname = pathname;
       location.search = "?utm_source=campaign&verify=release";
       assert.equal(routePath(readRoute()), pathname);
       assert.equal(readRoute(), pathname + location.search);
     }
+    assert.equal(normalizePath("/official"), "/");
+    assert.equal(normalizePath("/official?from=x"), "/?from=x");
+    assert.equal(normalizePath("/official/claude"), "/apps/claude");
+    assert.equal(normalizePath("/officialx"), "/officialx");
     assert.equal(routePath("/search?q=Plus%3F"), "/search");
     assert.equal(new URLSearchParams("/search?q=Plus%3F".split("?")[1]).get("q"), "Plus?");
     assert.equal(routePath("/admin/reviews?id=x"), "/admin/reviews");

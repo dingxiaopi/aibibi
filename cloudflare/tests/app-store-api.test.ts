@@ -126,6 +126,30 @@ test("app, plan and region pages are server-rendered with their API data embedde
   assert.match(regions, /<h2>亚洲<\/h2>/);
 });
 
+test("home and about pages are server-rendered from the App Store data", async () => {
+  const home = await get("/");
+  assert.equal(home.status, 200);
+  const html = await home.text();
+  assert.match(html, /<title>ChatGPT、Claude、Gemini 哪个区 App Store 订阅最便宜/);
+  assert.match(html, /<div class="ssr-fallback"><main><h1>/);
+  assert.match(html, /<a href="\/apps\/claude\/max-month">Claude Max 月付<\/a>/);
+  assert.deepEqual(Object.keys(initialData(html)), ["/api/apps"]);
+  const about = await (await get("/about")).text();
+  assert.match(about, /<title>数据说明/);
+  assert.match(about, /<h2>价格从哪里来<\/h2>/);
+});
+
+test("former official-price pages redirect permanently to the app pages", async () => {
+  for (const [from, to] of [
+    ["/official", "/"],
+    ["/official/claude", "/apps/claude"],
+  ]) {
+    const response = await mf.dispatchFetch(ORIGIN + from, { redirect: "manual" });
+    assert.equal(response.status, 301, from);
+    assert.equal(response.headers.get("location"), ORIGIN + to);
+  }
+});
+
 test("unknown app, plan or region pages are 404 and not indexed", async () => {
   for (const path of ["/apps/grok", "/apps/chatgpt/nope", "/regions/zz"]) {
     const response = await get(path);

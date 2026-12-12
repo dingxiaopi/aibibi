@@ -1,6 +1,10 @@
 /** One canonical URL format for legacy hashes, links and programmatic navigation. */
 export function normalizePath(path: string) {
-  return path.replace(/^#(?=\/)/, "").replace(/^\/shop\//, "/shops/");
+  return path
+    .replace(/^#(?=\/)/, "")
+    .replace(/^\/shop\//, "/shops/")
+    .replace(/^\/official\/(?=[a-z0-9-]+(?:[?#]|$))/, "/apps/")
+    .replace(/^\/official(?=[?#]|$)/, "/");
 }
 /** Match pages by pathname; keep the full route for search, review filters and analytics. */
 export function routePath(route: string) {

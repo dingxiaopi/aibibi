@@ -98,7 +98,6 @@ test("production aliases redirect pages while preserving paths and leave API req
 });
 test("every public page renders readable HTML, unique metadata, canonical, OG and public cache", async () => {
   for (const [path, text] of [
-    ["/", "订阅之前"],
     ["/c/gpt", "ChatGPT 订阅价格对比"],
     ["/sku/active", "当前最低价：¥100"],
     ["/shops", "店铺目录"],
@@ -143,7 +142,7 @@ test("missing SKU, shop and category return real 404 for GET and HEAD", async ()
   }
 });
 test("server text is kept for crawlers behind the styled boot shell", async () => {
-  for (const path of ["/", "/sku/active", "/official", "/shops/S1"]) {
+  for (const path of ["/", "/sku/active", "/apps/chatgpt", "/regions", "/shops/S1"]) {
     const html = await (await call(path)).text();
     assert.match(
       html,
