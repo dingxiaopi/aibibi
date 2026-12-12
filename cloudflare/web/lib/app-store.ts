@@ -7,10 +7,13 @@ import type {
   RegionsResponse,
 } from "../../shared/app-prices";
 import type { PageMeta } from "../../shared/app-store-meta";
+import type { PriceHistoryResponse } from "../../shared/price-history";
 import { useApi } from "./use-api";
 
 export const useApps = () => useApi<AppsResponse>("/api/apps");
 export const useAppDetail = (id: string) => useApi<AppDetailResponse>(`/api/apps/${id}`);
+export const usePriceHistory = (app: string, plan: string) =>
+  useApi<PriceHistoryResponse>(`/api/apps/${app}/${plan}/history`);
 export const useRegions = () => useApi<RegionsResponse>("/api/regions");
 export const useRegionDetail = (code: string) => useApi<RegionDetailResponse>(`/api/regions/${code}`);
 

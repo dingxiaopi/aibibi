@@ -9,6 +9,7 @@ import { validSnapshot, type Snapshot } from "../shared/app-prices";
 import { json, body } from "./auth";
 import { hash, now } from "./domain";
 import { officialBody, officialVersion, saveOfficial } from "./repo/official_snapshot";
+import { historyStatements } from "./price-history";
 
 const CHECK_MS = 60_000;
 const MAX_BYTES = 2_000_000;
@@ -60,7 +61,15 @@ export async function ingestSnapshot(request: Request, env: Env) {
     return json({ ok: true, changed: false, collected_at: data.collected_at, sha256 });
   if (stored && Date.parse(data.collected_at) < Date.parse(stored.collected_at))
     return json({ error: "快照早于线上版本", collected_at: stored.collected_at }, 409);
-  await saveOfficial(env).bind(data.collected_at, sha256, text, now()).run();
+  let history = { statements: [] as D1PreparedStatement[], recorded: 0 };
+  try {
+    history = await historyStatements(env, data);
+  } catch (error) {
+    // Prices still update if migration 0013 has not run yet; nothing else is skipped.
+    if (!String(error).includes("no such table")) throw error;
+  }
+  // One batch: the snapshot and its recorded changes are stored together or not at all.
+  await env.DB.batch([saveOfficial(env).bind(data.collected_at, sha256, text, now()), ...history.statements]);
   checkedAt = 0;
-  return json({ ok: true, changed: true, collected_at: data.collected_at, sha256 });
+  return json({ ok: true, changed: true, collected_at: data.collected_at, sha256, history: history.recorded });
 }

@@ -8,7 +8,9 @@ apps.apple.com/{region}/app/{slug}/id{id}   (x-apple-store-front per region)
   -> collector/official_actions.py: coverage gate, optional publish
   -> PUT /api/collector/official (Bearer COLLECTOR_INGEST_TOKEN)
   -> Worker validates, stores the snapshot in D1 (official_snapshot)
-  -> /api/apps, /api/regions, SSR pages, sitemap, React frontend, edge cache
+     and records changed local prices (price_history) in the same batch
+  -> /api/apps, /api/regions, /api/apps/{app}/{plan}/history,
+     SSR pages, sitemap, React frontend, edge cache
 ```
 
 The Worker never visits the App Store. Updating prices writes one snapshot row;
@@ -37,13 +39,26 @@ the future. Every other registered region is listed with a reason: not offered i
 that App Store (unavailable), plan missing, ambiguous (review), stale, failed or
 not yet checked. Yearly prices are never derived from monthly ones.
 
+## Price history
+
+Each accepted push records, per app, plan and region, the local price only when
+it differs from the previous record (the first push, or the snapshot already
+stored when the table was created, is the baseline). Rows keep the original
+observation time. Failed, stale and missing prices are never recorded, so a gap
+in collection does not look like a price change.
+
+`/api/apps/{app}/{plan}/history` returns the recorded points and changes. The
+trend chart converts every point at the **current** exchange rate, so it shows
+App Store price changes rather than exchange-rate movement. Ranking rows mark a
+price change within the last 30 days.
+
 ## Pages and URLs
 
 | Path | Content |
 | --- | --- |
 | `/` | Featured plan of each app, lowest region and spread |
 | `/apps/{app}` | All plans of one app; region and plan views |
-| `/apps/{app}/{plan}` | Ranking of one plan across regions |
+| `/apps/{app}/{plan}` | Ranking of one plan across regions, trend and change log |
 | `/regions`, `/regions/{region}` | Region list; all prices in one region |
 | `/about` | Data source and rules |
 

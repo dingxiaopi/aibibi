@@ -18,7 +18,9 @@ import {
   converted,
 } from "@/components/app-prices";
 import { navigate } from "../lib/navigation";
-import { APP_BRAND, useAppDetail, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
+import { APP_BRAND, useAppDetail, useCurrency, usePageMeta, usePriceHistory, type Currency } from "../lib/app-store";
+import { PriceHistory } from "@/components/price-history";
+import { recentChanges } from "../../shared/price-history";
 import { NotFound } from "./store-not-found";
 import "./app-store.css";
 
@@ -98,6 +100,8 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
 
 function RegionView({ data, planId, currency }: { data: AppDetailResponse; planId: string; currency: Currency }) {
   const board = data.plans.find((b) => b.plan.id === planId)!;
+  const { data: history } = usePriceHistory(data.app.id, planId);
+  const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
   const [area, setArea] = React.useState<Area | "all">("all");
   const [query, setQuery] = React.useState("");
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
@@ -158,9 +162,10 @@ function RegionView({ data, planId, currency }: { data: AppDetailResponse; planI
         <p className="store-caption">
           按折算价从低到高排列；百分比是相对美区同一套餐。点击本币标价可打开该地区的 App Store 页面。
         </p>
-        <PriceRanking prices={prices} currency={currency} total={board.prices.length} />
+        <PriceRanking prices={prices} currency={currency} total={board.prices.length} changes={changes} />
         <ExcludedRegions excluded={board.excluded} />
       </section>
+      <PriceHistory history={history ?? null} currency={currency} />
     </>
   );
 }

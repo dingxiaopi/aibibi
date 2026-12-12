@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import type { Excluded, PlanBoard, RankedPrice } from "../../shared/app-prices";
+import type { PriceChange } from "../../shared/price-history";
 import { beijingTime, money, signedPercent } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -95,10 +96,13 @@ export function PriceRanking({
   prices,
   currency,
   total,
+  changes,
 }: {
   prices: RankedPrice[];
   currency: Currency;
   total: number;
+  /** Recent local-price changes by region code. */
+  changes?: Map<string, PriceChange>;
 }) {
   const max = Math.max(...prices.map((p) => (currency === "USD" ? p.usd : p.cny)), 1);
   if (!prices.length) return <p className="store-empty">没有符合条件的地区。</p>;
@@ -106,12 +110,22 @@ export function PriceRanking({
     <ol className="store-ranking" aria-label={`共 ${total} 个地区，显示 ${prices.length} 个`}>
       {prices.map((price) => {
         const value = currency === "USD" ? price.usd : price.cny;
+        const change = changes?.get(price.code);
         return (
           <li key={price.code} data-mark={price.mark ?? undefined}>
             <span className="store-rank">{price.rank}</span>
             <span className="store-region">
               <Link href={`/regions/${price.code}`}>{price.name}</Link>
               <small>{price.currency}</small>
+              {change && (
+                <small
+                  className="store-change"
+                  data-tone={change.pct < 0 ? "cheaper" : "pricier"}
+                  title={`${beijingTime(change.at)} 调价：${change.from.display_price} → ${change.to.display_price}`}
+                >
+                  {change.pct < 0 ? "降价" : "涨价"} {signedPercent(change.pct)}
+                </small>
+              )}
             </span>
             <a className="store-local" href={price.source_url} target="_blank" rel="noreferrer" title="打开该地区 App Store 页面">
               {price.display_price}

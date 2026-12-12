@@ -1,0 +1,2 @@
+-- App Store price changes. A row is added when a region's local price for a plan differs from its previous row; the first push records a baseline. observed_at is the original observation time.
+CREATE TABLE price_history(app TEXT NOT NULL,plan TEXT NOT NULL,region TEXT NOT NULL,observed_at TEXT NOT NULL,price REAL NOT NULL,currency TEXT NOT NULL,display_price TEXT NOT NULL,PRIMARY KEY(app,plan,region,observed_at));

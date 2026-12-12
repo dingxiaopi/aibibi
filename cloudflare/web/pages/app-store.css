@@ -575,6 +575,175 @@ li[data-mark="highest"] .store-mark {
   background: var(--official-bad);
 }
 
+/* Price history: categorical slots 1-3 of the reference chart palette, stepped per theme. */
+:root {
+  --trend-1: #257de0;
+  --trend-2: #f47230;
+  --trend-3: #00b894;
+}
+.dark {
+  --trend-1: #338ced;
+  --trend-2: #e76624;
+  --trend-3: #00a888;
+}
+.store-region .store-change {
+  display: block;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.store-change[data-tone="cheaper"] {
+  color: var(--official-good);
+}
+.store-change[data-tone="pricier"] {
+  color: var(--official-bad);
+}
+.store-trend {
+  margin: 0 0 16px;
+}
+.store-trend figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.store-trend-legend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--foreground);
+}
+.store-trend-legend li,
+.store-trend-tip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.store-trend-legend i,
+.store-trend-tip i {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--trend-1);
+}
+.store-trend-legend i[data-series="2"],
+.store-trend-tip i[data-series="2"] {
+  background: var(--trend-2);
+}
+.store-trend-legend i[data-series="3"],
+.store-trend-tip i[data-series="3"] {
+  background: var(--trend-3);
+}
+.store-trend-plot {
+  position: relative;
+  outline: none;
+  touch-action: pan-y;
+}
+.store-trend-plot:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-radius: 6px;
+}
+.store-trend-plot svg {
+  display: block;
+  overflow: visible;
+}
+.store-trend-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.store-trend-axis {
+  font-size: 11px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.store-trend-cursor {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.store-trend-line {
+  fill: none;
+  stroke: var(--trend-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.store-trend-line[data-series="2"],
+.store-trend-dot[data-series="2"] {
+  stroke: var(--trend-2);
+}
+.store-trend-line[data-series="3"],
+.store-trend-dot[data-series="3"] {
+  stroke: var(--trend-3);
+}
+.store-trend-dot {
+  fill: var(--panel);
+  stroke: var(--trend-1);
+  stroke-width: 2;
+}
+.store-trend-tip {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 3px;
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--popover);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.store-trend-tip b {
+  font-weight: 500;
+  color: var(--muted);
+}
+.store-trend-tip strong {
+  min-width: 64px;
+  font-weight: 600;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.store-changes-scroll {
+  overflow-x: auto;
+}
+.store-changes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.store-changes th,
+.store-changes td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.store-changes th:nth-child(-n + 2),
+.store-changes td:first-child {
+  text-align: left;
+}
+.store-changes thead th {
+  border-top: 0;
+  font-weight: 500;
+  color: var(--muted);
+}
+.store-changes tbody th {
+  font-weight: 500;
+}
+.store-changes tbody th a:hover {
+  color: var(--accent);
+}
+
 @media (max-width: 720px) {
   .store-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));

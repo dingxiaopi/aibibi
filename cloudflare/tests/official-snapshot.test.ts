@@ -77,6 +77,8 @@ test("the bundled snapshot is served until a push, then the pushed one on API, S
       changed: true,
       collected_at: next.collected_at,
       sha256: undefined,
+      // First push: every current price becomes the history baseline.
+      history: next.prices.filter((p) => p.status === "ok" && !p.stale).length,
     },
   );
   assert.equal((await current()).collected_at, next.collected_at);
