@@ -1,5 +1,5 @@
 import { json, collectorAuthorized } from "./auth";
-import { appStoreRoutes, APP_STORE_API } from "./app-store";
+import { appStoreRoutes, publicApi } from "./app-store";
 import { ingestSnapshot } from "./official-data";
 
 export async function routeApi(request: Request, env: Env, url = new URL(request.url)) {
@@ -8,7 +8,7 @@ export async function routeApi(request: Request, env: Env, url = new URL(request
     if (request.method !== "PUT") return json({ error: "方法不支持" }, 405);
     return ingestSnapshot(request, env);
   }
-  if (APP_STORE_API.test(url.pathname)) {
+  if (publicApi(url.pathname)) {
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "方法不支持" }, 405);
     return appStoreRoutes(request, env, url);
   }

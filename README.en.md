@@ -36,6 +36,8 @@ If the port is taken, use `npm run demo -- --port 8790`.
 - **Region pages**: every plan of all three apps in one region, and the apps not offered there.
 - **Unavailable and stale prices**: regions where the App Store explicitly does not offer an app are listed separately;
   failed, missing and prices older than seven days are excluded from rankings.
+- **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and
+  rankings mark regions whose price changed in the last 30 days.
 - **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
 - **Server-side rendering**: each page has its own title, description and canonical URL; the sitemap follows the data.
 

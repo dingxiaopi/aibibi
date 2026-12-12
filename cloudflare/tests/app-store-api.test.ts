@@ -110,7 +110,8 @@ test("app, plan and region pages are server-rendered with their API data embedde
   assert.match(html, /未上架地区：(中国大陆、中国香港|中国香港、中国大陆)/);
   assert.doesNotMatch(html, /content="default"/);
   const initial = initialData(html);
-  assert.deepEqual(Object.keys(initial), ["/api/apps/chatgpt"]);
+  // The app page shows its featured plan, so that plan's price history is embedded too.
+  assert.deepEqual(Object.keys(initial), ["/api/apps/chatgpt", "/api/apps/chatgpt/plus-month/history"]);
   assert.equal(initial["/api/apps/chatgpt"].app.id, "chatgpt");
 
   assert.match(html, /<meta name="description" content="ChatGPT Plus 月付 在 \d+ 个地区/);

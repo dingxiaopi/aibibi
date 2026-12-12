@@ -32,6 +32,8 @@ import {
 } from "../../shared/app-store-meta";
 import { DEMO_MODE, SITE_NAME, siteOrigin } from "../../shared/site";
 import { loadSnapshot } from "../official-data";
+import { readHistory } from "../price-history";
+import type { PriceHistoryResponse } from "../../shared/price-history";
 import { escapeHtml, safeJson } from "./content";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
@@ -43,6 +45,8 @@ type Page = PageMeta & {
   content: string;
   initial: Record<string, unknown>;
   missing: boolean;
+  /** The plan whose recorded price changes are added to this page. */
+  history?: { app: string; plan: string };
 };
 
 const delta = (value: number | null) => (value === null ? "" : signedPercent(value));
@@ -56,6 +60,23 @@ function boardTable(board: PlanBoard) {
     )
     .join("");
   return `<table><caption>${escapeHtml(planName(board.plan))} · App Store 各地区价格（按人民币折算从低到高）</caption><thead><tr><th>排名</th><th>地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th><th>状态</th><th>采集时间</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+const HISTORY_SLOT = "<!--price-history-->";
+
+/** Recorded price changes of one plan, newest first. */
+function historyHtml(history: PriceHistoryResponse) {
+  const title = `<h2>${escapeHtml(planName(history.plan))} 调价记录</h2>`;
+  if (!history.changes.length)
+    return `${title}<p>${history.since ? `自 ${beijingTime(history.since)} 开始记录，各地区价格还没有变化。` : "还没有价格记录。"}</p>`;
+  const rows = history.changes
+    .slice(0, 20)
+    .map(
+      (c) =>
+        `<tr><td><time datetime="${escapeHtml(c.at)}">${beijingTime(c.at)}</time></td><th scope="row"><a href="/regions/${c.code}">${escapeHtml(c.name)}</a></th><td>${escapeHtml(c.from.display_price)}</td><td>${escapeHtml(c.to.display_price)}</td><td>${signedPercent(c.pct)}</td></tr>`,
+    )
+    .join("");
+  return `${title}<table><thead><tr><th>时间</th><th>地区</th><th>原价</th><th>新价</th><th>变化</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 const notes = (data: SnapshotMeta) =>
@@ -105,9 +126,10 @@ function appPage(data: Snapshot, appId: string, planId: string | undefined, now:
   const heading = planId ? `${planName(board.plan)} 各地区 App Store 价格` : `${detail.app.name} 各地区 App Store 订阅价格`;
   return {
     ...meta,
-    content: `<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(meta.description)}</p>${boardTable(board)}${others ? `<h2>${escapeHtml(detail.app.name)} 其他套餐</h2><ul>${others}</ul>` : ""}${unavailable ? `<p>未上架地区：${unavailable}。</p>` : ""}${notes(detail)}<p><a href="/regions">按地区查看</a></p>`,
+    content: `<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(meta.description)}</p>${boardTable(board)}${HISTORY_SLOT}${others ? `<h2>${escapeHtml(detail.app.name)} 其他套餐</h2><ul>${others}</ul>` : ""}${unavailable ? `<p>未上架地区：${unavailable}。</p>` : ""}${notes(detail)}<p><a href="/regions">按地区查看</a></p>`,
     initial,
     missing: false,
+    history: { app: appId, plan: board.plan.id },
   };
 }
 
@@ -202,7 +224,13 @@ export async function renderAppStore(request: Request, env: Env) {
   headers.delete("etag");
   headers.set("Content-Type", "text/html; charset=utf-8");
   const publicSite = env.PUBLIC_SITE === "true";
-  const page = buildPage(await loadSnapshot(env), url.pathname, Date.now());
+  const data = await loadSnapshot(env);
+  const page = buildPage(data, url.pathname, Date.now());
+  if (page.history) {
+    const history = await readHistory(env, data, page.history.app, page.history.plan);
+    if (history) page.initial[`/api/apps/${history.app}/${history.plan.id}/history`] = history;
+    page.content = page.content.replace(HISTORY_SLOT, history ? historyHtml(history) : "");
+  }
   const canonical = siteOrigin(url.origin) + url.pathname;
   // A demo instance shows fictitious shops and must never be indexed.
   const robots = !publicSite || DEMO_MODE || page.missing ? "noindex, nofollow" : "index, follow";

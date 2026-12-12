@@ -1,0 +1,189 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { workerScript } from "./helpers/worker";
+import bundled from "../shared/official-prices.json";
+import type { Snapshot } from "../shared/app-prices";
+import {
+  historyChanges,
+  historyResponse,
+  recentChanges,
+  snapshotRows,
+  trendSeries,
+  type HistoryRow,
+  type PriceHistoryResponse,
+} from "../shared/price-history";
+
+const TOKEN = "t".repeat(32);
+const DAY = 86_400_000;
+const base = () => structuredClone(bundled) as unknown as Snapshot;
+const priceOf = (data: Snapshot, app: string, plan: string, region: string) =>
+  data.prices.find((p) => p.app === app && p.plan === plan && p.region === region)!;
+
+/** A later snapshot in which one price changed. */
+function later(data: Snapshot, at: string, change: { app: string; plan: string; region: string; price: number }) {
+  const next = structuredClone(data);
+  next.collected_at = at;
+  for (const row of next.prices) if (row.status === "ok") row.observed_at = at;
+  const row = priceOf(next, change.app, change.plan, change.region);
+  row.price = change.price;
+  row.display_price = `${row.currency} ${change.price}`;
+  return next;
+}
+
+test("only successful current App Store reads are recorded, and only when the local price changes", () => {
+  const data = base();
+  const rows = snapshotRows(data);
+  assert.equal(rows.length, data.prices.filter((p) => p.status === "ok" && !p.stale).length);
+  assert.ok(rows.every((r) => Number.isFinite(r.price) && r.currency && r.display_price));
+  assert.deepEqual(historyChanges(rows, data), [], "an unchanged snapshot adds nothing");
+
+  const at = "2026-12-20T00:00:00+00:00";
+  const next = later(data, at, { app: "chatgpt", plan: "plus-month", region: "tr", price: 999 });
+  const changed = historyChanges(rows, next);
+  assert.deepEqual(changed.map((r) => [r.app, r.plan, r.region, r.price, r.observed_at]), [["chatgpt", "plus-month", "tr", 999, at]]);
+
+  const older = later(data, "2026-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1 });
+  assert.deepEqual(historyChanges(rows, older), [], "an observation older than the record is ignored");
+
+  const failed = structuredClone(next);
+  const row = priceOf(failed, "chatgpt", "plus-month", "tr");
+  row.stale = true;
+  assert.deepEqual(historyChanges(rows, failed), [], "a stale price keeps its old record");
+  row.stale = false;
+  row.status = "missing";
+  assert.deepEqual(historyChanges(rows, failed), []);
+});
+
+test("history lists changes newest first with percent, marks recent changes and draws a daily trend", () => {
+  const data = base();
+  const tr = priceOf(data, "chatgpt", "plus-month", "tr");
+  const us = priceOf(data, "chatgpt", "plus-month", "us");
+  const t0 = Date.parse("2026-12-01T00:00:00Z");
+  const row = (p: typeof tr, at: number, price: number): HistoryRow => ({
+    app: "chatgpt", plan: "plus-month", region: p.region, observed_at: new Date(at).toISOString(),
+    price, currency: p.currency!, display_price: String(price),
+  });
+  const rows = [row(tr, t0, 100), row(tr, t0 + 10 * DAY, 150), row(us, t0, 20), row(us, t0 + 20 * DAY, 25)];
+  const history = historyResponse(data, "chatgpt", "plus-month", rows)!;
+  assert.equal(history.since, new Date(t0).toISOString());
+  assert.deepEqual(history.changes.map((c) => [c.code, c.pct]), [["us", 25], ["tr", 50]]);
+  assert.equal(historyResponse(data, "chatgpt", "nope", rows), null);
+  assert.equal(historyResponse(data, "grok", "plus-month", rows), null);
+
+  const now = t0 + 45 * DAY;
+  assert.deepEqual([...recentChanges(history, now).keys()], ["us"], "only changes within 30 days are marked");
+
+  const series = trendSeries(history, "USD", now, 50);
+  assert.equal(series.length, 50);
+  assert.equal(series[0].lowest, null, "no region before its first record");
+  const day = (iso: string) => series.find((p) => p.day === iso)!;
+  assert.equal(day("2026-12-05").us, 20);
+  assert.equal(day("2026-12-25").us, 25);
+  const trUsd = (price: number) => Math.round(price * history.regions.find((r) => r.code === "tr")!.usd_rate * 100) / 100;
+  assert.equal(day("2026-12-05").lowest, Math.min(20, trUsd(100)));
+  assert.equal(day("2026-12-25").median, Math.round(((25 + trUsd(150)) / 2) * 100) / 100);
+});
+
+async function worker(migrations: string[]) {
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: await workerScript(),
+      compatibilityDate: "2026-10-13",
+      compatibilityFlags: ["nodejs_compat"],
+      d1Databases: { DB: crypto.randomUUID() },
+      bindings: { PUBLIC_SITE: "true", COLLECTOR_INGEST_TOKEN: TOKEN },
+      serviceBindings: {
+        ASSETS: async () =>
+          new Response('<!doctype html><html><head><title>x</title></head><body><div id="root"></div></body></html>', {
+            headers: { "Content-Type": "text/html" },
+          }),
+      },
+    }),
+  );
+  await migrate(mf, migrations);
+  return mf;
+}
+async function migrate(mf: Miniflare, files: string[]) {
+  const db = await mf.getD1Database("DB");
+  for (const file of files)
+    await db.exec(readFileSync(`migrations/${file}`, "utf8").replace(/^--.*$/gm, "").replace(/\n/g, " "));
+}
+const ALL = readdirSync("migrations").filter((f) => f.endsWith(".sql")).sort();
+const workers: Miniflare[] = [];
+after(async () => Promise.all(workers.map((mf) => mf.dispose())));
+
+const push = (mf: Miniflare, data: unknown) =>
+  mf.dispatchFetch("https://example.test/api/collector/official", {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+const history = async (mf: Miniflare, path = "chatgpt/plus-month") => {
+  const response = await mf.dispatchFetch(`https://example.test/api/apps/${path}/history`);
+  return { status: response.status, data: (await response.json()) as PriceHistoryResponse };
+};
+
+test("pushes record a baseline, then only changed prices; the API and SSR plan page show them", async () => {
+  const mf = await worker(ALL);
+  workers.push(mf);
+  const first = base();
+  const okRows = snapshotRows(first).length;
+  const a = (await (await push(mf, first)).json()) as { history: number };
+  assert.equal(a.history, okRows);
+
+  const empty = await history(mf);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.data.changes.length, 0);
+  assert.ok(empty.data.since);
+
+  const second = later(first, "2099-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1234 });
+  assert.equal(((await (await push(mf, second)).json()) as { history: number }).history, 1);
+  assert.equal(((await (await push(mf, second)).json()) as { changed: boolean }).changed, false);
+  const third = later(second, "2099-01-02T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1234 });
+  assert.equal(((await (await push(mf, third)).json()) as { history: number }).history, 0, "same price, newer time: nothing new");
+
+  const { data } = await history(mf);
+  assert.equal(data.changes.length, 1);
+  assert.equal(data.changes[0].code, "tr");
+  assert.equal(data.changes[0].to.price, 1234);
+  assert.equal(data.changes[0].from.price, priceOf(first, "chatgpt", "plus-month", "tr").price);
+
+  assert.equal((await history(mf, "chatgpt/nope")).status, 404);
+  assert.equal((await history(mf, "grok/plus-month")).status, 404);
+  const post = await mf.dispatchFetch("https://example.test/api/apps/chatgpt/plus-month/history", { method: "POST", body: "{}" });
+  assert.equal(post.status, 405);
+
+  const html = await (await mf.dispatchFetch("https://example.test/apps/chatgpt/plus-month")).text();
+  assert.match(html, /调价记录/);
+  assert.match(html, /土耳其/);
+  const initial = JSON.parse(html.match(/<script type="application\/json" id="initial-data">(.*?)<\/script>/s)![1]);
+  assert.equal(initial["/api/apps/chatgpt/plus-month/history"].changes.length, 1);
+  assert.ok(initial["/api/apps/chatgpt"]);
+  const appPage = await (await mf.dispatchFetch("https://example.test/apps/chatgpt")).text();
+  assert.match(appPage, /调价记录/, "the app page shows its featured plan's history");
+  assert.doesNotMatch(appPage, /<!--price-history-->/);
+});
+
+test("without migration 0013 prices still update; after it, the stored snapshot becomes the baseline", async () => {
+  const mf = await worker(ALL.filter((f) => f < "0013"));
+  workers.push(mf);
+  const first = base();
+  const pushed = (await (await push(mf, first)).json()) as { changed: boolean; history: number };
+  assert.deepEqual([pushed.changed, pushed.history], [true, 0]);
+  const before = await history(mf);
+  assert.equal(before.status, 200);
+  assert.equal(before.data.since, null);
+  assert.match(await (await mf.dispatchFetch("https://example.test/apps/chatgpt/plus-month")).text(), /还没有价格记录/);
+
+  await migrate(mf, ALL.filter((f) => f >= "0013"));
+  const second = later(first, "2099-01-01T00:00:00+00:00", { app: "claude", plan: "pro-month", region: "jp", price: 4000 });
+  const result = (await (await push(mf, second)).json()) as { history: number };
+  assert.equal(result.history, snapshotRows(first).length + 1, "baseline from the stored snapshot plus the change");
+  const { data } = await history(mf, "claude/pro-month");
+  assert.equal(data.changes.length, 1);
+  assert.equal(data.changes[0].code, "jp");
+  assert.equal(Date.parse(data.since!), Date.parse(snapshotRows(first).find((r) => r.app === "claude" && r.region === "jp" && r.plan === "pro-month")!.observed_at));
+});

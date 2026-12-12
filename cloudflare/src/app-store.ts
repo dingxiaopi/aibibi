@@ -2,10 +2,18 @@
 import { appDetail, appsResponse, regionDetail, regionsResponse } from "../shared/app-prices";
 import { json } from "./auth";
 import { loadSnapshot } from "./official-data";
+import { PRICE_HISTORY_API, readHistory } from "./price-history";
 
 export const APP_STORE_API = /^\/api\/(apps|regions)(?:\/([a-z0-9-]{1,40}))?$/;
+/** Every public, read-only API path. */
+export const publicApi = (path: string) => APP_STORE_API.test(path) || PRICE_HISTORY_API.test(path);
 
 export async function appStoreRoutes(request: Request, env: Env, url: URL) {
+  const history = PRICE_HISTORY_API.exec(url.pathname);
+  if (history) {
+    const response = await readHistory(env, await loadSnapshot(env), history[1], history[2]);
+    return response ? json(response) : json({ error: "没有这个套餐" }, 404);
+  }
   const match = APP_STORE_API.exec(url.pathname);
   if (!match) return json({ error: "接口不存在" }, 404);
   const [, kind, id] = match;
