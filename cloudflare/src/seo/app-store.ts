@@ -203,7 +203,13 @@ export function buildPage(data: Snapshot, path: string, now: number): Page {
 }
 
 /** Former category pages of the same apps. */
-const LEGACY_APPS: Record<string, string> = { gpt: "chatgpt", claude: "claude", gemini: "gemini" };
+const LEGACY_APPS: Record<string, string> = {
+  gpt: "chatgpt",
+  claude: "claude",
+  gemini: "gemini",
+  grok: "grok",
+  perplexity: "perplexity",
+};
 /** Pages of the former shop comparison; they now lead to the home page. */
 const LEGACY_SHOP = /^\/(?:c|sku|shops?|official)(?:\/|$)|^\/(?:search|favorites|submit|sponsors|admin)(?:\/|$)/;
 

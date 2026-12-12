@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { AREAS, AREA_NAMES } from "../../shared/app-prices";
-import { homeMeta, planName } from "../../shared/app-store-meta";
+import { APP_NAMES, homeMeta, planName } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
@@ -21,7 +21,7 @@ export function StoreHome() {
       <div className="catalog-page-title store-hero">
         <h1>AI 订阅哪个区的 App Store 最便宜？</h1>
         <p>
-          对比 ChatGPT、Claude、Gemini 在 {data.regions} 个地区 App Store
+          对比 {APP_NAMES} 在 {data.regions} 个地区 App Store
           的订阅价格。本币标价按汇率折算，逐条保留采集时间，超过 {data.stale_days}{" "}
           天的价格不参与排行。
         </p>
@@ -89,7 +89,7 @@ export function StoreHome() {
       {regions.data && (
         <section className="store-section">
           <h2>按地区查看</h2>
-          <p className="store-caption">看看你的 Apple 账户所在地区，三款应用各要多少钱。</p>
+          <p className="store-caption">看看你的 Apple 账户所在地区，每个应用各要多少钱。</p>
           <div className="store-area-grid">
             {AREAS.map((area) => {
               const items = regions.data!.regions.filter((r) => r.area === area);

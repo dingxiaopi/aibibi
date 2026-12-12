@@ -1,5 +1,5 @@
 import { AREAS, AREA_NAMES } from "../../shared/app-prices";
-import { beijingTime, planName, regionMeta, regionsMeta } from "../../shared/app-store-meta";
+import { APP_NAMES, beijingTime, planName, regionMeta, regionsMeta } from "../../shared/app-store-meta";
 import { SITE_NAME } from "../../shared/site";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
@@ -35,7 +35,7 @@ export function StoreRegions() {
       <div className="catalog-page-title">
         <h1>按地区查看 App Store 价格</h1>
         <p>
-          {data.regions.length} 个地区，选择 Apple 账户所在地区，查看 ChatGPT、Claude、Gemini
+          {data.regions.length} 个地区，选择 Apple 账户所在地区，查看 {APP_NAMES}
           各套餐的本币标价和全球排名。
         </p>
       </div>

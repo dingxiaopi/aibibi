@@ -154,7 +154,7 @@ test("app detail returns every plan, failures and unknown apps as null", () => {
     detail.plans[0].excluded.find((e) => e.code === "ph")?.reason,
     "failed",
   );
-  assert.equal(appDetail(data, "grok", NOW), null);
+  assert.equal(appDetail(data, "cursor", NOW), null);
 });
 
 test("region views count priced plans and rank the region within each plan", () => {
@@ -190,7 +190,7 @@ test("push validation accepts the bundled snapshot and rejects unknown areas or 
   assert.ok(validSnapshot(bundled));
   assert.ok(validSnapshot(fixture()));
   const unknownApp = fixture();
-  unknownApp.unavailable = [{ app: "grok", region: "us" }];
+  unknownApp.unavailable = [{ app: "cursor", region: "us" }];
   const unknownRegion = fixture();
   unknownRegion.unavailable = [{ app: "chatgpt", region: "zz" }];
   const badArea = fixture() as unknown as { regions: { area: string }[] };
@@ -202,7 +202,7 @@ test("push validation accepts the bundled snapshot and rejects unknown areas or 
 
 test("the bundled snapshot covers the three apps with a featured plan each", () => {
   const data = bundled as unknown as Snapshot;
-  assert.deepEqual(data.apps.map((a) => a.id), ["chatgpt", "claude", "gemini"]);
+  assert.deepEqual(data.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity"]);
   for (const app of data.apps)
     assert.ok(data.plans.some((p) => p.app === app.id && p.id === app.featured), app.id);
 });

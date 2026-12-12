@@ -72,7 +72,7 @@ test("server text is kept for crawlers behind the styled boot shell", async () =
 });
 
 test("missing apps, plans and regions are real 404s for GET and HEAD", async () => {
-  for (const path of ["/apps/grok", "/apps/chatgpt/nope", "/regions/zz"]) {
+  for (const path of ["/apps/cursor", "/apps/chatgpt/nope", "/regions/zz"]) {
     const response = await call(path);
     assert.equal(response.status, 404);
     assert.match(await response.text(), /页面不存在/);
@@ -97,7 +97,9 @@ test("former shop and official-price URLs redirect permanently", async () => {
     ["/official/gemini", "/apps/gemini"],
     ["/c/gpt", "/apps/chatgpt"],
     ["/c/claude", "/apps/claude"],
-    ["/c/grok", "/"],
+    ["/c/grok", "/apps/grok"],
+    ["/c/perplexity", "/apps/perplexity"],
+    ["/c/cursor", "/"],
     ["/sku/plus-month", "/"],
     ["/shops", "/"],
     ["/shop/S1", "/"],

@@ -67,7 +67,7 @@ after(() => mf?.dispose());
 
 test("the app list serves the three apps with their featured plan's cheapest region", async () => {
   const list = await read<AppsResponse>("/api/apps");
-  assert.deepEqual(list.apps.map((a) => a.id), ["chatgpt", "claude", "gemini"]);
+  assert.deepEqual(list.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity"]);
   assert.equal(list.regions, 41);
   const gpt = list.apps[0];
   assert.equal(gpt.featured?.plan.id, "plus-month");
@@ -83,7 +83,7 @@ test("app detail ranks every plan and unknown apps are 404", async () => {
     const cny = board.prices.map((p) => p.cny);
     assert.deepEqual(cny, [...cny].sort((a, b) => a - b), board.plan.id);
   }
-  assert.equal((await get("/api/apps/grok")).status, 404);
+  assert.equal((await get("/api/apps/cursor")).status, 404);
   assert.equal((await get("/api/apps/Bad_Id")).status, 404);
 });
 
@@ -96,6 +96,8 @@ test("region views show which apps are listed in that storefront", async () => {
     ["chatgpt", "unavailable"],
     ["claude", "unavailable"],
     ["gemini", "ok"],
+    ["grok", "ok"],
+    ["perplexity", "ok"],
   ]);
   assert.equal((await get("/api/regions/zz")).status, 404);
 });
@@ -131,7 +133,7 @@ test("home and about pages are server-rendered from the App Store data", async (
   const home = await get("/");
   assert.equal(home.status, 200);
   const html = await home.text();
-  assert.match(html, /<title>ChatGPT、Claude、Gemini 哪个区 App Store 订阅最便宜/);
+  assert.match(html, /<title>ChatGPT、Claude、Gemini、Grok、Perplexity 哪个区 App Store 订阅最便宜/);
   assert.match(html, /<div class="ssr-fallback"><main><h1>/);
   assert.match(html, /<a href="\/apps\/claude\/max-month">Claude Max 月付<\/a>/);
   assert.deepEqual(Object.keys(initialData(html)), ["/api/apps"]);
@@ -152,7 +154,7 @@ test("former official-price pages redirect permanently to the app pages", async 
 });
 
 test("unknown app, plan or region pages are 404 and not indexed", async () => {
-  for (const path of ["/apps/grok", "/apps/chatgpt/nope", "/regions/zz"]) {
+  for (const path of ["/apps/cursor", "/apps/chatgpt/nope", "/regions/zz"]) {
     const response = await get(path);
     assert.equal(response.status, 404, path);
     assert.equal(response.headers.get("X-Robots-Tag"), "noindex");
@@ -162,7 +164,7 @@ test("unknown app, plan or region pages are 404 and not indexed", async () => {
 
 test("a push referencing unknown apps or regions in its not-listed markers is refused", async () => {
   const data = freshSnapshot();
-  data.unavailable = [{ app: "grok", region: "us" }];
+  data.unavailable = [{ app: "cursor", region: "us" }];
   assert.equal((await push(data)).status, 400);
   data.unavailable = [{ app: "chatgpt", region: "zz" }];
   assert.equal((await push(data)).status, 400);

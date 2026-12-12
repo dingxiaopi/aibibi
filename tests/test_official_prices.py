@@ -49,8 +49,8 @@ def by_key(rows):
 
 
 class ConfigTests(unittest.TestCase):
-    def test_scope_is_the_three_ai_apps_on_the_app_store_only(self):
-        self.assertEqual([a['id'] for a in APPS], ['chatgpt', 'claude', 'gemini'])
+    def test_scope_is_the_registered_ai_apps_on_the_app_store_only(self):
+        self.assertEqual([a['id'] for a in APPS], ['chatgpt', 'claude', 'gemini', 'grok', 'perplexity'])
         self.assertTrue(all(set(p) == {'app', 'id', 'label', 'period', 'name', 'offer'} for p in PLANS))
         self.assertGreaterEqual(len(REGIONS), 40)
         self.assertEqual({r['area'] for r in REGIONS}, {'americas', 'europe', 'asia', 'africa', 'oceania'})
@@ -59,7 +59,7 @@ class ConfigTests(unittest.TestCase):
         data = json.loads(CONFIG.read_text())
         broken = [
             {**data, 'regions': data['regions'] + [data['regions'][0]]},
-            {**data, 'plans': data['plans'] + [{**data['plans'][0], 'app': 'grok'}]},
+            {**data, 'plans': data['plans'] + [{**data['plans'][0], 'app': 'cursor'}]},
             {**data, 'plans': [{**data['plans'][0], 'name': '('}]},
             {**data, 'apps': [{**data['apps'][0], 'featured': 'pro-month'}] + data['apps'][1:]},
         ]
@@ -130,7 +130,8 @@ class CollectTests(unittest.TestCase):
 
     def test_unknown_in_app_items_are_listed_per_app(self):
         result = collect(fetch_page=store(), fx=FX, pause=lambda s: None, regions=[US])
-        self.assertEqual(result['unmatched'], {'claude': {'Unknown': ['us']}, 'gemini': {'Unknown': ['us']}})
+        others = [a['id'] for a in APPS if a is not APP]
+        self.assertEqual(result['unmatched'], {app: {'Unknown': ['us']} for app in others})
 
 
 class RefreshTests(unittest.TestCase):
@@ -141,15 +142,15 @@ class RefreshTests(unittest.TestCase):
                 'price': 19.99, 'currency': 'USD', 'observed_at': self.OLD, **fields}
 
     def test_retired_apps_plans_and_web_rows_are_dropped(self):
-        previous = {'prices': [self.old_row(app='grok', plan='super-month'), self.old_row(plan='max20-month'),
+        previous = {'prices': [self.old_row(app='cursor', plan='pro-month'), self.old_row(plan='max20-month'),
                                self.old_row(channel='web'), self.old_row(region='zz'), self.old_row(region='jp')],
-                    'failures': [{'app': 'grok', 'region': 'jp', 'channel': 'ios', 'error': 'x'}],
-                    'unmatched': {'grok': {'X': ['us']}}}
+                    'failures': [{'app': 'cursor', 'region': 'jp', 'channel': 'ios', 'error': 'x'}],
+                    'unmatched': {'cursor': {'X': ['us']}}}
         result = refresh(previous, apps=[APP], regions=[US], fetch_page=store(), fx=FX, pause=lambda s: None)
         old = [r for r in result['prices'] if r['observed_at'] == self.OLD]
         self.assertEqual([(r['app'], r['plan'], r['region']) for r in old], [('chatgpt', 'plus-month', 'jp')])
         self.assertEqual(result['failures'], [])
-        self.assertNotIn('grok', result['unmatched'])
+        self.assertNotIn('cursor', result['unmatched'])
         self.assertFalse(any('channels' in p for p in result['plans']))
 
     def test_failed_page_keeps_old_prices_as_stale_with_original_time(self):

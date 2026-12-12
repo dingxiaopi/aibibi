@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Globe2, Info, Moon, Sun } from "lucide-react";
 import { SITE_LOGO, SITE_NAME, SITE_TAGLINE, DEMO_MODE } from "../../shared/site";
-import { beijingTime } from "../../shared/app-store-meta";
+import { APP_NAMES, beijingTime } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,16 @@ export function SiteShell({
     const active = href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
     return active ? ("page" as const) : undefined;
   };
+  const nav = React.useRef<HTMLElement>(null);
+  // On narrow screens the nav scrolls sideways; keep the current page's item in view.
+  React.useEffect(() => {
+    const bar = nav.current;
+    const item = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !item || bar.scrollWidth <= bar.clientWidth) return;
+    const box = bar.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    bar.scrollLeft += at.left - box.left - (bar.clientWidth - at.width) / 2;
+  }, [path]);
   return (
     <>
       {DEMO_MODE && (
@@ -49,7 +59,7 @@ export function SiteShell({
           <div className="query-route-progress" role="progressbar" aria-label="正在更新价格数据" />
         )}
         <div className="page-shell catalog-nav-row">
-          <nav aria-label="主导航">
+          <nav ref={nav} aria-label="主导航">
             <Link href="/" aria-current={current("/")}>
               全部应用
             </Link>
@@ -97,7 +107,7 @@ export function SiteShell({
         </div>
         <p>
           价格来自各地区 App Store 公开页面，按采集时汇率折算，仅供比较。能否购买取决于 Apple
-          账户地区与付款方式，实际金额以 App Store 结账页面为准。ChatGPT、Claude、Gemini
+          账户地区与付款方式，实际金额以 App Store 结账页面为准。{APP_NAMES}
           是各自公司的商标，本站与它们无关联。
         </p>
       </footer>

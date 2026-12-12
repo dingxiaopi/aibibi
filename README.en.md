@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-**Compare before you subscribe.** aibibi compares ChatGPT, Claude and Gemini subscription prices on the App Store
+**Compare before you subscribe.** aibibi compares ChatGPT, Claude, Gemini, Grok and Perplexity subscription prices on the App Store
 in 41 regions, ranks them in CNY or USD, and keeps the source link and collection time of every price.
 
 You can deploy it yourself: Python collector (standard library only) · React + Vite frontend · Cloudflare Workers + D1.
@@ -33,7 +33,7 @@ If the port is taken, use `npm run demo -- --port 8790`.
 
 - **App pages**: one page per app with a per-region price ranking for every plan (e.g. ChatGPT Plus monthly,
   Claude Max yearly), plus lowest, highest, median and difference from the US price.
-- **Region pages**: every plan of all three apps in one region, and the apps not offered there.
+- **Region pages**: every plan of every app in one region, and the apps not offered there.
 - **Unavailable and stale prices**: regions where the App Store explicitly does not offer an app are listed separately;
   failed, missing and prices older than seven days are excluded from rankings.
 - **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and

@@ -7,7 +7,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from collector.official_actions import assess, publish, run, scope_for
-from collector.official_prices import REGIONS
+from collector.official_prices import APPS, REGIONS
 
 
 class OfficialActionsTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class OfficialActionsTests(unittest.TestCase):
                 self.assertFalse(report['accepted'])
 
     def test_scope_covers_every_app_and_region_and_run_refreshes_once(self):
-        self.assertEqual(len(scope_for(REGIONS)), 3 * len(REGIONS))
+        self.assertEqual(len(scope_for(REGIONS)), len(APPS) * len(REGIONS))
         with patch('collector.official_actions.refresh', return_value={'done': True}) as refresh:
             self.assertEqual(run({'old': True}, REGIONS[:2]), {'done': True})
         self.assertEqual(refresh.call_args.args[0], {'old': True})
