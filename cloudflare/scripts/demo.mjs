@@ -1,7 +1,6 @@
 import { spawnSync, spawn } from "node:child_process";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { fromRoot } from "./lib/instance.mjs";
-import { demoSql } from "./demo-data.mjs";
 
 const args = process.argv.slice(2);
 const portIndex = args.indexOf("--port");
@@ -18,9 +17,7 @@ const generic = readFileSync(fromRoot("cloudflare/wrangler.jsonc"), "utf8");
 writeFileSync(configPath, generic.replace('"name": "aibibi"', '"name": "aibibi-demo"')
   .replace('"database_name": "aibibi"', '"database_name": "aibibi-demo"')
   .replace("00000000-0000-0000-0000-000000000000", "11111111-1111-1111-1111-111111111111")
-  .replace(/"required":\s*\["ADMIN_PASSWORD",\s*"COLLECTOR_INGEST_TOKEN"\]/, '"required": []'));
-const sqlPath = fromRoot("cloudflare/.local/demo.sql");
-writeFileSync(sqlPath, demoSql());
+  .replace(/"required":\s*\["COLLECTOR_INGEST_TOKEN"\]/, '"required": []'));
 const env = { ...process.env, BIJIA_SITE_CONFIG: sitePath, BIJIA_WRANGLER_CONFIG: configPath,
   CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" };
 const persist = fromRoot("cloudflare/.local/demo-d1");
@@ -31,10 +28,9 @@ function run(command, args, options = {}) {
 }
 try {
   run(process.execPath, ["scripts/wrangler.mjs", "d1", "migrations", "apply", "DB", "--local", "--persist-to", persist]);
-  run(process.execPath, ["scripts/wrangler.mjs", "d1", "execute", "DB", "--local", "--persist-to", persist, "--file", sqlPath]);
   run("npm", ["run", "web:build"]);
   if (!prepareOnly) {
-    console.log(`Demo: http://127.0.0.1:${port} (fictitious data, isolated database)`);
+    console.log(`Demo: http://127.0.0.1:${port} (bundled App Store snapshot, isolated database, noindex)`);
     const child = spawn(process.execPath, ["scripts/wrangler.mjs", "dev", "--local", "--port", String(port), "--persist-to", persist],
       { cwd: fromRoot("cloudflare"), env, stdio: "inherit" });
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

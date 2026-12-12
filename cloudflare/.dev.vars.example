@@ -1,3 +1,2 @@
-# Generate separate strong values locally. Never commit actual credentials.
-ADMIN_PASSWORD=
+# Generate a strong value locally. Never commit actual credentials.
 COLLECTOR_INGEST_TOKEN=

@@ -6,20 +6,6 @@ const brands: Record<string, { file: string; label: string; mono?: boolean }> =
     gpt: { file: "openai", label: "ChatGPT", mono: true },
     claude: { file: "claude-color", label: "Claude" },
     gemini: { file: "gemini-color", label: "Gemini" },
-    grok: { file: "grok", label: "Grok", mono: true },
-    cursor: { file: "cursor", label: "Cursor", mono: true },
-    manus: { file: "manus", label: "Manus", mono: true },
-    kiro: { file: "kiro-color", label: "Kiro" },
-    runway: { file: "runway", label: "Runway", mono: true },
-    perplexity: { file: "perplexity-color", label: "Perplexity" },
-    tavily: { file: "tavily-color", label: "Tavily" },
-    adobe: { file: "adobe-color", label: "Adobe" },
-    apple: { file: "apple", label: "Apple", mono: true },
-    telegram: { file: "telegram", label: "Telegram", mono: true },
-    netflix: { file: "netflix", label: "Netflix", mono: true },
-    figma: { file: "figma", label: "Figma", mono: true },
-    notion: { file: "notion", label: "Notion", mono: true },
-    x: { file: "x", label: "X", mono: true },
   };
 
 export function BrandIcon({

@@ -1,115 +1,56 @@
-# Configuration
+# 配置说明
 
-Paths are resolved relative to the repository root, consistently in Python and Node.
-Supported collector hosts are macOS and Linux, with Python 3.9+ and Node.js 22.18+.
-The frontend can be developed without AI credentials.
+路径都相对仓库根目录。采集支持 macOS / Linux，需要 Python 3.9+；网站需要 Node.js 22.18+。
 
-## 新安装：准备本地配置
+## 站点：`config/site.json`
 
-以下命令从仓库根目录执行，仅用于还没有实例配置的新安装。已有实例请保留自己的文件。
+复制为 `.local/site.json` 后修改（`.local/` 不提交 Git）：
 
-```sh
-mkdir -p .local
-cp config/site.json .local/site.json
-cp config/collector.example.json .local/collector.json
-cp config/sources.example.json .local/sources.json
-```
-
-先修改 `.local/site.json` 的站点身份与域名，以及 `.local/collector.json` 的推送目标。
-然后编辑 `.local/sources.json`：示例地址和 ID 都是占位内容，默认 `enabled: false`。
-替换为自己的原店后，再改为 `enabled: true`。常用来源字段如下：
-
-| 平台 | 必要信息 |
+| 字段 | 说明 |
 | --- | --- |
-| `16688` | `id` 为原店的 `S...` 店铺编号 |
-| `wzyp` / `catfk` | 独立的本地店铺 `id` 与原店公开 URL 中的 `source_token` |
-| `acg` | 独立的本地店铺 `id` 与 HTTPS 原站 `origin`，还需系统格式受现有解析器支持 |
+| `name` / `tagline` / `description` | 站点名称、标语和默认描述 |
+| `url` | 正式访问地址，只写协议和域名（不含路径），用于 canonical 和 sitemap |
+| `logo` / `favicon` | `cloudflare/web/static/` 下的本地路径 |
+| `redirectHosts` | 需要 301 到 `url` 的旧域名列表；未列出的域名保持原样 |
+| `analyticsScript` / `analyticsId` | 可选统计，两者都填且脚本为 HTTPS 时才启用 |
+| `demo` | 演示模式；由 `npm run demo` 自动设置，页面不被收录、不加载统计 |
 
-这里的 `source_token` 是公开店铺路径标识，不是登录凭据或 AI API Key。
-确认来源后再运行下面的初始化命令。演示用户可以直接使用 `npm run demo`，无需这些配置。
+站点配置构建后是公开的，不要放密钥。修改后需要重新构建前端和 Worker（使用 npm 脚本）。
+独立部署请使用自己的站点名称、域名和标志，见 [TRADEMARKS.md](../TRADEMARKS.md)。
 
-## Public site
+## 应用、套餐与地区：`config/app-store.json`
 
-Copy `config/site.json` to `.local/site.json` and customize the name, URL, tagline,
-description, local logo/favicon paths and optional redirect hosts. The URL is an
-HTTP(S) origin, without a path, query or credentials. `redirectHosts` is an explicit
-list of old hosts to redirect to that origin; unknown hosts keep their own origin.
+- `apps`：应用 ID、名称、App Store 数字 ID、页面 slug，以及首页展示的 `featured` 套餐。
+- `plans`：每个套餐所属应用、周期（`month` / `year`）、匹配内购名称的 `name` 正则，
+  以及可选的 `offer` 正则（匹配 App Store 的周期描述）。
+- `not_plans`：点数包、存储空间等非订阅内购，匹配时不提示"新套餐"。
+- `regions`：地区代码、中文名、storefront ID、App Store 实际标价币种和所属大洲。
 
-Analytics is disabled unless both `analyticsScript` (HTTPS) and `analyticsId` are
-set. Demo mode always disables analytics. Site configuration is public after build.
-Use your own logo, domain and production database for an independent deployment.
+采集器加载时会校验：地区与套餐不重复、正则可编译、`featured` 指向已登记套餐。
+新增地区时先用 `--dry-run` 确认 storefront 与币种，再正式采集。
 
-## Collector
+## 环境变量
 
-Copy `config/collector.example.json` to `.local/collector.json`. Environment
-variables override that file:
+| 变量 | 用途 |
+| --- | --- |
+| `BIJIA_URL` | 推送目标网站，例如 `https://example.com` |
+| `BIJIA_INGEST_TOKEN` | 推送令牌，需与 Worker 的 `COLLECTOR_INGEST_TOKEN` 相同 |
+| `BIJIA_SITE_CONFIG` | 改用其他站点配置文件 |
+| `BIJIA_WRANGLER_CONFIG` | 改用其他 Wrangler 配置（默认优先 `cloudflare/wrangler.local.jsonc`） |
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `BIJIA_DATA_DIR` | `.local/data` | Seeds and snapshot |
-| `BIJIA_URL` | `http://127.0.0.1:8787` | Target Worker |
-| `BIJIA_RUNTIME_DIR` | `<data>/runtime` | History, drafts, AI results |
-| `BIJIA_STATE_DIR` | `<data>/collection` | Checkpoints, state and logs |
-| `BIJIA_EXPORT_DIR` | `<data>/exports` | Transfer bundles and import SQL |
-| `BIJIA_INSTANCE_CONFIG` | `.local/collector.json` | Alternate collector settings |
-| `BIJIA_SITE_CONFIG` | `.local/site.json` | Alternate public site override |
-| `BIJIA_WRANGLER_CONFIG` | local Wrangler config if present, otherwise generic | Config path from repository root |
-| `BIJIA_PROXY` | system environment | Optional explicit proxy |
-| `BIJIA_INGEST_TOKEN` | none | Trusted collector credential |
+## 本地密钥：`cloudflare/.dev.vars`
 
-Explicit `BIJIA_DATA_DIR` isolates history, checkpoints and exports from any legacy
-directory overrides in `.local/collector.json`. Override individual directories
-explicitly only when intentionally sharing or restoring an existing installation.
-
-## Sources and initialization
-
-Prepare your own JSON with `shops` and optional `shop_limit` (maximum 200).
-`config/sources.example.json` contains disabled placeholder examples only.
-
-```sh
-python3 -m collector.init_instance --sources .local/sources.json
-```
-
-This creates private seeds with the starter catalog, empty mappings and an empty
-snapshot. It refuses to overwrite existing data. Later edits to your source JSON
-are not automatically merged: manage the instance's `seeds.json` deliberately.
-Source discovery accepts only a supplied `--input` list and does not download a
-competitor directory.
-
-## Credentials and AI
-
-普通本地实例的 `.dev.vars` 可以在 `cloudflare/` 中生成。以下命令只创建新文件，
-文件已存在时会停止；生成值写入文件，不在终端显示：
+只在需要本地测试推送时创建。以下命令只创建新文件，已存在时停止，生成的值不显示在终端：
 
 ```sh
 cd cloudflare
 python3 - <<'PYTHON'
-import os
-import secrets
-from pathlib import Path
-
-path = Path('.dev.vars')
-fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+import os, secrets
+fd = os.open('.dev.vars', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 with os.fdopen(fd, 'w') as file:
-    file.write('ADMIN_PASSWORD=' + secrets.token_urlsafe(32) + '\n')
     file.write('COLLECTOR_INGEST_TOKEN=' + secrets.token_urlsafe(32) + '\n')
-print('Created local credential file; values were not printed.')
+print('Created local credential file; value was not printed.')
 PYTHON
 ```
 
-通过本地编辑器查看并使用管理员密码。线上 Worker 需要分别设置自己的 Secrets，
-独立采集器的令牌应与目标实例匹配。不要将本地文件上传到 GitHub。
-
-
-Use the `.dev.vars.example` names to configure local administrator and collector
-credentials; generate different strong values. For a standalone collector,
-provide `BIJIA_INGEST_TOKEN` via the environment. The update command accepts
-`COLLECTOR_INGEST_TOKEN` too and falls back to local `.dev.vars` for compatibility.
-
-AI review is optional for updating already-classified goods. Set all three
-`AI_REVIEW_BASE_URL`, `AI_REVIEW_API_KEY`, `AI_REVIEW_MODEL` through the environment
-or the ignored `.env.ai-review` file to use the existing compatible API adapter.
-Otherwise the review command uses an installed, configured Codex CLI.
-`AI_REVIEW_CLI_MODEL` optionally selects a CLI model; no account-specific model is
-hardcoded in the public defaults. The API provider must support the adapter's
-structured-output request format. Missing providers do not approve new goods.
+令牌至少 24 个字符。线上 Worker 用 `wrangler secret put` 单独设置，不要把本地文件上传到 GitHub。

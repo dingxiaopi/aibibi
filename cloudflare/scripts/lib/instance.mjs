@@ -12,27 +12,6 @@ export const fromRoot = (path) => {
   }
   return resolve(realpathSync(ancestor), ...missing);
 };
-export function instancePaths(env = process.env) {
-  const path = fromRoot(env.BIJIA_INSTANCE_CONFIG || ".local/collector.json");
-  if (env.BIJIA_INSTANCE_CONFIG && !existsSync(path)) throw Error("Explicit instance configuration does not exist");
-  const config = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
-  if (!config || typeof config !== "object" || Array.isArray(config))
-    throw Error("Instance configuration must be a JSON object");
-  const data = fromRoot(env.BIJIA_DATA_DIR || config.data_dir || ".local/data");
-  const choose = (variable, key, fallback) =>
-    fromRoot(env[variable] || (!env.BIJIA_DATA_DIR && config[key]) || fallback);
-  const runtime = choose("BIJIA_RUNTIME_DIR", "runtime_dir", resolve(data, "runtime"));
-  const state = choose("BIJIA_STATE_DIR", "state_dir", resolve(data, "collection"));
-  const exports = choose("BIJIA_EXPORT_DIR", "export_dir", resolve(data, "exports"));
-  return {
-    data, runtime, state, exports,
-    seeds: resolve(data, "seeds.json"), snapshot: resolve(data, "snapshot.json"),
-    database: resolve(runtime, "prices.sqlite3"),
-    bundle: resolve(exports, "external-batch.json"),
-    url: env.BIJIA_URL || config.url || "http://127.0.0.1:8787",
-  };
-}
-
 export function loadSiteConfig(env = process.env) {
   const defaults = JSON.parse(readFileSync(fromRoot("config/site.json"), "utf8"));
   const path = fromRoot(env.BIJIA_SITE_CONFIG || ".local/site.json");

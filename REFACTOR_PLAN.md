@@ -120,6 +120,13 @@ P1–P4 是主要工作量，可以按阶段逐个提交，每阶段都能独立
 - P2 已完成：沿用 `0012` 的 `official_snapshot` 单行存快照（约 280 KB，远低于 2 MB），不新增迁移；按 App/地区拆分在接口层计算（`shared/app-prices.ts`）。新接口 `/api/apps`、`/api/apps/:app`、`/api/regions`、`/api/regions/:code`，新 SSR 页面 `/apps/:app`、`/apps/:app/:plan`、`/regions`、`/regions/:code`，已加入 sitemap 与缓存。
 - 调整：旧店铺接口和代码**不在 P2 删除**，与旧前端一起在 P4 删除，保证每个阶段的网站都能在浏览器里验证。
 - 上线注意：线上的 `wrangler.local.jsonc` 需要同样把 `/apps/*`、`/regions`、`/regions/*` 加进 `run_worker_first`。
+- P3 已完成（commit `d05f3c0`）：新前端页面，旧地址 301。
+- P4 已完成：删除店铺采集、导入、审核、管理后台、收藏、纠错、赞助等代码和测试，删除公开 `/api/official`；
+  demo 不再导入虚构店铺，直接使用内置快照；只保留 `COLLECTOR_INGEST_TOKEN` 一个密钥（不再需要 `ADMIN_PASSWORD`）；
+  文档改写为 App Store 版本，删除 first-quote / collectors / github-actions 文档和旧截图；未使用的品牌图标已删除。
+- **不新增删表迁移**：旧表留在旧迁移里不再使用。新 D1 只是多几张空表；若加删表迁移，误对备份库 `ai-bijia` 执行会清掉备份。
+- 上线（P5）时线上 `wrangler.local.jsonc` 需对照公开 `wrangler.jsonc`：`run_worker_first` 全部路径、`secrets.required` 只剩 `COLLECTOR_INGEST_TOKEN`、`database_id` 换成新库。
+- 待办：`public-docs/images/social-preview.png` 仍是旧店铺版截图，需要重新制作；`web/styles.css` 中旧页面样式可在后续清理。
 
 ### 原待确认（已决定）
 

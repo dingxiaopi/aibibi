@@ -14,10 +14,9 @@ body:
       label: 问题发生在哪一步？
       options:
         - 安装或启动 demo
-        - 本地实例初始化
         - Cloudflare 部署
-        - 原店采集或分类审核
-        - 导出或推送
+        - App Store 价格采集
+        - 快照推送
         - 页面或公开 API
     validations:
       required: true

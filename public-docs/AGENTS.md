@@ -3,10 +3,10 @@
 - Read `README.md` and `public-docs/architecture.md` first.
 - Keep site configuration, private instance data and source code separate.
 - Do not expose `.local`, credentials, captures or actual operator datasets.
-- Collect only allowlisted original public or authorized stores. Do not import
-  competitor inventories, mappings, source lists or quotes.
-- Preserve original observation times and review fingerprints. Do not approve
-  products using title heuristics alone.
+- Collect only public App Store pages for the apps, plans and regions registered
+  in `config/app-store.json`. Do not import competitor price lists or datasets.
+- Preserve original observation times. Never guess a price: unavailable, failed,
+  missing and ambiguous plans are recorded as such and excluded from rankings.
 - Existing database migrations are immutable. Add new migrations when needed.
 - Use the existing shadcn/ui components for interactive UI controls.
 - Use fixed fixtures and isolated databases in tests; no live collection in CI.

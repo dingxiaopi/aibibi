@@ -8,15 +8,16 @@ npm run demo
 ```
 
 - `web/`: React frontend; Vite emits `public/`.
-- `src/`: Worker routes, SSR, validation and D1 repositories.
-- `shared/`: common rules and transfer contracts.
+- `src/`: Worker routes, snapshot ingest, SSR (`seo/`), cache and auth.
+- `shared/`: snapshot types, validation, ranking rules and page metadata shared by
+  Worker and frontend; `official-prices.json` is the bundled fallback snapshot.
 - `migrations/`: immutable D1 migrations.
-- `scripts/`: instance configuration, local import/export and demo tools.
+- `scripts/`: site configuration preparation, Wrangler wrapper and demo.
 
-See [configuration](../public-docs/configuration.md),
-[deployment](../public-docs/deployment.md) and
-[collector contributions](../public-docs/collectors.md).
+See [architecture](../public-docs/architecture.md),
+[configuration](../public-docs/configuration.md) and
+[deployment](../public-docs/deployment.md).
 
 `npm run dev` starts the ordinary local instance; `npm run demo` uses its own
-fictitious database and demo settings. Use npm scripts so Worker and frontend
-receive the same prepared site configuration. Never commit local overrides.
+database and demo settings. Use npm scripts so Worker and frontend receive the
+same prepared site configuration. Never commit local overrides.

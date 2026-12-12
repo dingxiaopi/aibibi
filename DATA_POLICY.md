@@ -1,25 +1,19 @@
 # Data and instance boundaries
 
-- Source code, public configuration examples, the starter specification catalog
-  and synthetic demonstration fixtures are included in this repository.
-- Actual shop lists, review mappings, exclusions, collected descriptions, price
-  history, feedback and database backups are instance data. The public export
-  does not contain the operator's production dataset.
-- The bundled official-price reference is a dated collection of observations
-  with source links, not a live quotation. Third-party names and source material
-  retain their original rights. Verify prices with the original provider.
-- A code contribution is not a production data submission. Each operator chooses
-  sources and controls which observations and classifications it publishes.
-- Collect only public or authorized original-store data. Do not use competitor
-  datasets, bypass access controls or present sample values as observed prices.
-- Preserve actual observation times. Collection failures do not establish that
-  a shop or product is out of stock. Expired, unreviewed and unknown-stock offers
-  must not become a current in-stock minimum.
-- First classification verifies original details. Later observations reuse the
-  approved identity and mapping; key title changes suspend comparison. This does
-  not guarantee detection of every later change in description or after-sales terms.
-- Demo data is visibly marked, uses fictitious `.example` stores, and runs in a
-  separate local database. It must not be exported as a production collection.
+- Source code, public configuration (`config/site.json`, `config/app-store.json`)
+  and a dated, bundled App Store price snapshot are included in this repository.
+- Prices are observations of public App Store product pages at the recorded time,
+  with source links. They are not live quotations. Whether a listed price includes
+  tax varies by region; converted amounts use a public exchange rate and are for
+  comparison only. Verify the final price at App Store checkout.
+- Collect only public App Store pages for registered apps, plans and regions. Do
+  not bypass access controls or import other sites' price lists or datasets.
+- Preserve actual observation times. A failed request does not establish that an
+  app is unavailable; only an explicit App Store "not available" answer does.
+  Failed, missing, ambiguous and stale prices are excluded from rankings.
+- Yearly prices are never derived from monthly ones; nothing is estimated.
+- Product and company names, icons and App Store content retain their owners'
+  rights. No affiliation or endorsement is implied.
 
 Self-hosted instances operate their own data and should publish their own data
 and privacy policies. No connection to the original operator's database is needed.

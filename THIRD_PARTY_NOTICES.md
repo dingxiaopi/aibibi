@@ -1,13 +1,12 @@
 # Third-party materials
 
-The aibibi source code and its synthetic demonstration fixtures are distributed
-under the MIT license in `LICENSE`. Existing third-party notices remain in place.
+The aibibi source code is distributed under the MIT license in `LICENSE`. Existing third-party notices remain in place.
 
 - React, Vite, Tailwind CSS, Radix, Lucide and other dependencies retain their
   respective licenses; see the installed packages and `cloudflare/package-lock.json`.
 - UI component attribution: `cloudflare/web/components/ui/LICENSE.shadcn`.
-- Brand icon assets: `cloudflare/web/static/brands/LICENSE`,
-  `SIMPLE_ICONS_LICENSE` and the adjacent source/attribution files.
+- Brand icon assets: `cloudflare/web/static/brands/LICENSE` and the adjacent
+  `SOURCES.md` attribution file.
 - The Bibi Wordmark font is derived from Glow Sans, licensed under SIL OFL 1.1.
   Its OFL notice and provenance are in `cloudflare/web/static/fonts/`.
   The font contains only the original brand's small character subset; custom

@@ -7,8 +7,6 @@
  * and was observed within STALE_DAYS; every other region is listed with the
  * reason it is not compared. Nothing is estimated.
  */
-import { validOfficial } from "./official-prices";
-
 export const STALE_DAYS = 7;
 export const AREAS = ["asia", "americas", "europe", "africa", "oceania"] as const;
 export type Area = (typeof AREAS)[number];
@@ -409,26 +407,59 @@ export function regionDetail(data: Snapshot, code: string, now: number): RegionD
   };
 }
 
+const STATUSES = new Set(["ok", "missing", "review"]);
+const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const isList = (value: unknown): value is Record<string, unknown>[] =>
+  Array.isArray(value) && value.every(isRecord);
 const isMarkList = (value: unknown) =>
-  value === undefined ||
-  (Array.isArray(value) &&
-    value.every(
-      (m) =>
-        m !== null &&
-        typeof m === "object" &&
-        typeof (m as SnapshotMark).app === "string" &&
-        typeof (m as SnapshotMark).region === "string",
-    ));
+  value === undefined || (isList(value) && value.every((m) => isText(m.app) && isText(m.region)));
 
-/** Push validation: the existing shape check plus areas and "not listed" markers that point at known apps and regions. */
+/**
+ * Push validation: the snapshot's shape, positive exchange rates, and every
+ * price, area and "not listed" marker pointing at a listed app, plan or region.
+ */
 export function validSnapshot(value: unknown): value is Snapshot {
-  if (!validOfficial(value)) return false;
-  const data = value as unknown as Snapshot;
-  if (!isMarkList(data.unavailable)) return false;
-  const apps = new Set(data.apps.map((a) => a.id));
-  const regions = new Set(data.regions.map((r) => r.code));
+  if (!isRecord(value)) return false;
+  const rates = isRecord(value.fx) ? value.fx.rates : undefined;
+  if (
+    value.schema_version !== 2 ||
+    !isText(value.collected_at) ||
+    !Number.isFinite(Date.parse(value.collected_at)) ||
+    !isRecord(rates) ||
+    !(Number(rates.CNY) > 0) ||
+    !Object.values(rates).every((r) => typeof r === "number" && r > 0) ||
+    ![value.apps, value.plans, value.regions, value.prices].every((list) => isList(list) && list.length > 0) ||
+    !isList(value.failures) ||
+    !isMarkList(value.unavailable)
+  )
+    return false;
+  const apps = value.apps as Record<string, unknown>[];
+  const plans = value.plans as Record<string, unknown>[];
+  const regions = value.regions as Record<string, unknown>[];
+  const appIds = new Set(apps.map((a) => a.id));
+  const regionCodes = new Set(regions.map((r) => r.code));
+  const planKeys = new Set(plans.map((p) => `${p.app}/${p.id}`));
   return (
-    data.regions.every((r) => r.area === undefined || AREAS.includes(r.area)) &&
-    (data.unavailable ?? []).every((m) => apps.has(m.app) && regions.has(m.region))
+    apps.every((a) => isText(a.id) && isText(a.name)) &&
+    plans.every(
+      (p) => appIds.has(p.app) && isText(p.id) && isText(p.label) && (p.period === "month" || p.period === "year"),
+    ) &&
+    regions.every(
+      (r) => isText(r.code) && isText(r.name) && (r.area === undefined || AREAS.includes(r.area as Area)),
+    ) &&
+    (value.prices as Record<string, unknown>[]).every(
+      (p) =>
+        planKeys.has(`${p.app}/${p.plan}`) &&
+        regionCodes.has(p.region) &&
+        STATUSES.has(p.status as string) &&
+        typeof p.source_url === "string" &&
+        /^https:\/\//.test(p.source_url) &&
+        (p.status !== "ok" || (typeof p.price === "number" && Number.isFinite(p.price))),
+    ) &&
+    ((value.unavailable ?? []) as Record<string, unknown>[]).every(
+      (m) => appIds.has(m.app) && regionCodes.has(m.region),
+    )
   );
 }

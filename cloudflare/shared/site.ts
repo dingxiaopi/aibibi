@@ -9,19 +9,9 @@ export const SITE_REDIRECT_HOSTS: string[] = config.redirectHosts;
 export const ANALYTICS_SCRIPT = config.analyticsScript;
 export const ANALYTICS_ID = config.analyticsId;
 export const DEMO_MODE = config.demo;
-export const CATEGORY_NAMES: Record<string, string> = {
-  gpt: "ChatGPT",
-  claude: "Claude",
-  grok: "Grok",
-  gemini: "Gemini",
-  cursor: "Cursor",
-  other: "周边",
-};
 export const siteOrigin = (requestOrigin: string) => {
   const url = new URL(requestOrigin);
   return url.origin === SITE_URL || SITE_REDIRECT_HOSTS.includes(url.host)
     ? SITE_URL : url.origin;
 };
 
-/** Application capacity; keep aligned with collector.sources.SHOP_CAPACITY. */
-export const MAX_SHOPS = 200;

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { workerScript } from "./helpers/worker";
 import bundled from "../shared/official-prices.json";
-import type { OfficialData } from "../shared/official-prices";
+import type { AppsResponse, Snapshot } from "../shared/app-prices";
 
 const TOKEN = "t".repeat(32);
 const asset =
@@ -39,7 +39,7 @@ const worker = async (migrations: string[]) => {
   return mf;
 };
 const snapshot = (collected_at: string) =>
-  ({ ...structuredClone(bundled), collected_at }) as OfficialData;
+  ({ ...structuredClone(bundled), collected_at }) as Snapshot;
 let mf: Miniflare;
 const push = (data: unknown, token = TOKEN) =>
   mf.dispatchFetch("https://example.test/api/collector/official", {
@@ -52,8 +52,8 @@ const push = (data: unknown, token = TOKEN) =>
   });
 const current = async () =>
   (await (
-    await mf.dispatchFetch("https://example.test/api/official")
-  ).json()) as OfficialData;
+    await mf.dispatchFetch("https://example.test/api/apps")
+  ).json()) as AppsResponse;
 
 before(async () => {
   mf = await worker(
@@ -99,7 +99,12 @@ test("the bundled snapshot is served until a push, then the pushed one on API, S
 test("pushes need the collector token, a valid snapshot and must not be older than the stored one", async () => {
   // Rejected before the body is read, so keep it small for the local HTTP client.
   assert.equal((await push({}, "x".repeat(32))).status, 401);
-  assert.equal((await push({ ...snapshot("2099-02-01T00:00:00+00:00"), prices: [] })).status, 400);
+  const invalid = await push({ ...snapshot("2099-02-01T00:00:00+00:00"), prices: [] });
+  assert.equal(invalid.status, 400);
+  assert.match(((await invalid.json()) as { error: string }).error, /价格快照格式无效/);
+  const unknownArea = snapshot("2099-02-01T00:00:00+00:00");
+  unknownArea.regions[0] = { ...unknownArea.regions[0], area: "moon" } as never;
+  assert.equal((await push(unknownArea)).status, 400);
   const older = await push(snapshot("2098-01-01T00:00:00+00:00"));
   assert.equal(older.status, 409);
   assert.equal((await current()).collected_at, "2099-01-02T03:04:05+00:00");
@@ -111,8 +116,28 @@ test("pushes need the collector token, a valid snapshot and must not be older th
 
 test("before the migration runs the bundled snapshot still renders", async () => {
   const old = await worker(["0001_initial.sql"]);
-  const response = await old.dispatchFetch("https://example.test/api/official");
+  const response = await old.dispatchFetch("https://example.test/api/apps");
   assert.equal(response.status, 200);
-  assert.equal(((await response.json()) as OfficialData).collected_at, bundled.collected_at);
+  assert.equal(((await response.json()) as AppsResponse).collected_at, bundled.collected_at);
   await old.dispose();
+});
+
+test("public APIs are read-only, unknown APIs are 404, and malformed or oversized pushes are rejected", async () => {
+  const post = await mf.dispatchFetch("https://example.test/api/apps", { method: "POST", body: "{}" });
+  assert.equal(post.status, 405);
+  assert.equal((await mf.dispatchFetch("https://example.test/api/official")).status, 404);
+  assert.equal((await mf.dispatchFetch("https://example.test/api/products")).status, 404);
+  assert.equal((await mf.dispatchFetch("https://example.test/api/apps/grok")).status, 404);
+  const malformed = await mf.dispatchFetch("https://example.test/api/collector/official", {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: "{not json",
+  });
+  assert.equal(malformed.status, 400);
+  const huge = await mf.dispatchFetch("https://example.test/api/collector/official", {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ padding: "x".repeat(2_000_001) }),
+  });
+  assert.equal(huge.status, 413);
 });

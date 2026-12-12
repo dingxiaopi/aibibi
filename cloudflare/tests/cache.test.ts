@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { workerScript } from "./helpers/worker";
 import { cacheKey } from "../src/cache";
@@ -30,20 +30,16 @@ before(async () => {
     }),
   );
   const db = await mf.getD1Database("DB");
-  for (const file of [
-    "0001_initial.sql",
-    "0002_idempotent_shop_import.sql",
-    "0003_external_collection.sql",
-  ])
-    await db.exec(readFileSync(`migrations/${file}`, "utf8"));
+  for (const file of readdirSync("migrations").filter((f) => f.endsWith(".sql")).sort())
+    await db.exec(readFileSync(`migrations/${file}`, "utf8").replace(/^--.*$/gm, "").replace(/\n/g, " "));
 });
 after(async () => mf?.dispose());
 
 test("public reads are served from cache without touching the client cache policy", async () => {
-  const first = await call("/api/products");
+  const first = await call("/api/apps");
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("X-Cache"), "miss");
-  const second = await call("/api/products");
+  const second = await call("/api/apps");
   assert.notEqual(second.headers.get("X-Cache"), "miss");
   assert.equal(second.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await second.json(), await first.json());
@@ -54,23 +50,21 @@ test("public reads are served from cache without touching the client cache polic
 });
 
 test("private and write requests bypass the cache", async () => {
-  for (const path of ["/api/admin/dashboard", "/api/collector/state"])
-    assert.equal((await call(path)).headers.get("X-Cache"), null);
-  const write = await call("/api/leads", { method: "POST", body: "{}" });
+  assert.equal((await call("/api/collector/official")).headers.get("X-Cache"), null);
+  const write = await call("/api/collector/official", { method: "PUT", body: "{}" });
+  assert.equal(write.status, 401);
   assert.equal(write.headers.get("X-Cache"), null);
+  // Unknown pages are never cached.
+  assert.equal((await call("/nope")).headers.get("X-Cache"), null);
 });
 
 test("tracking links share a cache entry while functional query parameters stay separate", async () => {
-  const first = await call(
-    "/api/products?category=gpt&q=cache-check&utm_source=one",
-  );
+  const first = await call("/api/regions/tr?view=a&q=cache-check&utm_source=one");
   assert.equal(first.headers.get("X-Cache"), "miss");
-  const tracking = await call(
-    "/api/products?q=cache-check&category=gpt&utm_source=two&fbclid=ignored",
-  );
+  const tracking = await call("/api/regions/tr?q=cache-check&view=a&utm_source=two&fbclid=ignored");
   assert.notEqual(tracking.headers.get("X-Cache"), "miss");
   assert.deepEqual(await tracking.json(), await first.json());
-  const functional = await call("/api/products?category=claude&q=cache-check");
+  const functional = await call("/api/regions/tr?view=b&q=cache-check");
   assert.equal(functional.headers.get("X-Cache"), "miss");
   assert.equal(tracking.headers.get("X-Public-Cache-Expires"), null);
 });
@@ -81,16 +75,16 @@ test("Cookie and Authorization requests neither use nor populate public caches",
     { Authorization: "Bearer test" },
   ];
   for (const headers of credentials) {
-    for (const path of ["/api/products?auth-check=1", "/?auth-check=1"]) {
+    for (const path of ["/api/apps?auth-check=1", "/?auth-check=1"]) {
       const response = await call(path, { headers });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("X-Cache"), null);
       assert.equal(response.headers.get("Cache-Control"), "private, no-store");
     }
   }
-  const anonymous = await call("/api/products?auth-check=1");
+  const anonymous = await call("/api/apps?auth-check=1");
   assert.equal(anonymous.headers.get("X-Cache"), "miss");
-  const signedIn = await call("/api/products?auth-check=1", {
+  const signedIn = await call("/api/apps?auth-check=1", {
     headers: { Cookie: "session=test" },
   });
   assert.equal(signedIn.headers.get("X-Cache"), null);

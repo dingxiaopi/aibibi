@@ -1,25 +1,22 @@
-# aibibi · AI Subscription Comparison
+# aibibi · AI Subscription App Store Price Comparison
 
 English · [简体中文](README.md)
 
-**Where is the same AI subscription cheapest?** aibibi lines up ChatGPT, Claude, Gemini and other subscriptions by identical plan specs, compares price, stock and purchase terms across shops, and shows official prices by region for reference. Every quote links to its source and the time it was collected.
+**Compare before you subscribe.** aibibi compares ChatGPT, Claude and Gemini subscription prices on the App Store
+in 41 regions, ranks them in CNY or USD, and keeps the source link and collection time of every price.
 
-You can deploy it yourself: Python collection and review · React + Vite frontend · Cloudflare Workers + D1.
+You can deploy it yourself: Python collector (standard library only) · React + Vite frontend · Cloudflare Workers + D1.
 
 [![Quality](https://github.com/dingxiaopi/aibibi/actions/workflows/quality.yml/badge.svg)](https://github.com/dingxiaopi/aibibi/actions/workflows/quality.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Live site aibibi.app](https://aibibi.app) (Chinese) · [First real quote guide](public-docs/first-quote.md) · [Deployment](public-docs/deployment.md) · [Troubleshooting](public-docs/troubleshooting.md) · [v0.3.0 release notes](public-docs/releases/v0.3.0.md)
+[Live site aibibi.app](https://aibibi.app) (Chinese) · [Deployment](public-docs/deployment.md) · [Price collection](public-docs/official-prices.md) · [Troubleshooting](public-docs/troubleshooting.md)
 
 > The site UI and the detailed docs under `public-docs/` are written in Chinese.
 
-![Local demo: home, category, product quotes and official regional price ranking](public-docs/images/demo.gif)
-
-<sub>Recorded from the local demo. Shops, quotes and stock are fictional; official prices come from the public snapshot bundled with the repository.</sub>
-
 ## Run the demo
 
-Requires Node.js 22.18+. Regular collection also needs Python 3.9+, and the encrypted Actions state tool needs Python 3.11. macOS and Linux are supported.
+Requires Node.js 22.18+. Collection also needs Python 3.9+ on macOS or Linux.
 
 ```sh
 git clone https://github.com/dingxiaopi/aibibi.git
@@ -28,52 +25,41 @@ npm ci
 npm run demo
 ```
 
-Open <http://127.0.0.1:8787>. The demo uses its own local database with fictional shops and sample quotes. No Cloudflare login, real shops or AI key is needed.
-If the port is taken, run `npm run demo -- --port 8790`.
-
-## Screenshots
-
-![Local demo: product detail with valid quotes](public-docs/images/demo-desktop.png)
-
-<details>
-<summary>Mobile view</summary>
-
-<img src="public-docs/images/demo-mobile.png" alt="Demo home page on mobile" width="390" />
-
-</details>
+Open <http://127.0.0.1:8787>. The demo serves the price snapshot bundled with the repository from an isolated
+local database. It needs no Cloudflare login and does not contact the App Store.
+If the port is taken, use `npm run demo -- --port 8790`.
 
 ## What it does
 
-- Compares quotes by plan spec, source shop, stock and purchase terms.
-- Reviews each product's category once from the shop's detail page, then reuses that mapping to update price and stock.
-- Keeps real observation times. Expired, sold-out, unknown-stock and unreviewed records never count toward the current in-stock lowest price.
-- Collection saves progress per shop and resumes by stage; pushes are batched, verified and resumable.
-- Includes a shop directory, official regional price reference, browser favorites and quote error reports.
-- Brand, domain, sources, database and optional analytics are all configurable.
+- **App pages**: one page per app with a per-region price ranking for every plan (e.g. ChatGPT Plus monthly,
+  Claude Max yearly), plus lowest, highest, median and difference from the US price.
+- **Region pages**: every plan of all three apps in one region, and the apps not offered there.
+- **Unavailable and stale prices**: regions where the App Store explicitly does not offer an app are listed separately;
+  failed, missing and prices older than seven days are excluded from rankings.
+- **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
+- **Server-side rendering**: each page has its own title, description and canonical URL; the sitemap follows the data.
 
 ## Architecture
 
 ```text
-Public shop listings and detail pages
-  → Python collection / first-time category review
-  → Private instance data / export bundle
-  → Authenticated batched push
-  → Worker + D1
-  → SSR pages / React frontend / public query cache
+apps.apple.com product pages per region (in-app purchase list)
+  → Python collector: match plans, convert currency, mark unavailable/failed/missing
+  → price snapshot JSON (original observation times preserved)
+  → token-authenticated PUT /api/collector/official
+  → Worker + D1 (official_snapshot)
+  → SSR pages / React frontend / edge cache
 ```
 
-Data updates and code deployment are independent. Collection runs manually by default; the open-source repository installs no scheduled jobs.
-You can also [collect manually or on a schedule with GitHub Actions](public-docs/github-actions.md) from your own private repository, with encrypted state, so your machine does not need to stay online.
+Price updates push data only; no redeploy is needed. Collection is manual by default and the public repository installs
+no schedules. You can also [collect with GitHub Actions](public-docs/official-prices.md#github-采集) in your own private repository.
 
-## Deploy your own
+## Self-hosting
 
-For a first install, follow the [first real quote guide](public-docs/first-quote.md): set up a local instance, collect from shops, complete the first review and verify a push, then deploy your own Cloudflare D1, Worker and secrets.
-The first review can be done by hand without an AI key. Routine Actions runs only update existing mappings and never approve new products automatically. See [configuration](public-docs/configuration.md) for fields and [deployment](public-docs/deployment.md) for going live.
+Apps, plans and regions are registered in [`config/app-store.json`](config/app-store.json). The site name and domain are in
+[`config/site.json`](config/site.json) and can be overridden by `.local/site.json`.
+See [deployment](public-docs/deployment.md) and [configuration](public-docs/configuration.md).
 
-By default `.local/data/` holds shop configuration, review mappings, exclusions, collection snapshots and run state, and is not committed.
-The repository includes generic plan definitions and fictional demo data, not the original instance's shops or quotes.
-
-## Development
+## Development and checks
 
 ```sh
 python3 -m unittest discover -s tests
@@ -84,25 +70,14 @@ npm test
 npm run build
 ```
 
-Tests use fixed fixtures and isolated databases and never contact real shops.
-`npm run build` builds the frontend and runs a deployment dry run; it does not publish anything.
-
-## Documentation (Chinese)
-
-- [Architecture and data boundaries](public-docs/architecture.md)
-- [First real quote guide](public-docs/first-quote.md)
-- [Instance configuration](public-docs/configuration.md)
-- [Deployment and demo](public-docs/deployment.md)
-- [Collectors and adapter contributions](public-docs/collectors.md)
-- [Official regional prices, tax and manual collection](public-docs/official-prices.md)
-- [GitHub Actions collection](public-docs/github-actions.md)
-- [Troubleshooting and feedback](public-docs/troubleshooting.md)
-- [Release process](public-docs/release.md)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+Tests use fixed fixtures and isolated databases and never contact the App Store. `npm run build` builds the frontend
+and runs a deployment dry run; it does not publish the site.
 
 ## License and sources
 
-Code is released under [MIT](LICENSE). Data and brand scope are covered in [DATA_POLICY.md](DATA_POLICY.md) and [TRADEMARKS.md](TRADEMARKS.md).
-Icons, fonts and other materials keep their own [third-party licenses and attributions](THIRD_PARTY_NOTICES.md).
+Code is [MIT](LICENSE). See the [data policy](DATA_POLICY.md) and [trademarks](TRADEMARKS.md).
+Icons and fonts keep their own [third-party notices](THIRD_PARTY_NOTICES.md).
 
-Only public or authorized shop information is collected, without bypassing access controls or copying competitor data. Quotes reflect what was observed at collection time; confirm the final price, stock and after-sales terms with the shop before buying.
+Prices come from public App Store pages and reflect the time of collection. The App Store checkout is authoritative;
+whether listed prices include tax varies by region, and buying in another region is subject to Apple account region,
+payment method and terms of service.

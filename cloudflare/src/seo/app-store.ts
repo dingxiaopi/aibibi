@@ -31,7 +31,7 @@ import {
   type PageMeta,
 } from "../../shared/app-store-meta";
 import { DEMO_MODE, SITE_NAME, siteOrigin } from "../../shared/site";
-import { currentSnapshot } from "../app-store";
+import { loadSnapshot } from "../official-data";
 import { escapeHtml, safeJson } from "./content";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
@@ -180,11 +180,18 @@ export function buildPage(data: Snapshot, path: string, now: number): Page {
   );
 }
 
-/** Former official-price URLs now live under /apps. */
+/** Former category pages of the same apps. */
+const LEGACY_APPS: Record<string, string> = { gpt: "chatgpt", claude: "claude", gemini: "gemini" };
+/** Pages of the former shop comparison; they now lead to the home page. */
+const LEGACY_SHOP = /^\/(?:c|sku|shops?|official)(?:\/|$)|^\/(?:search|favorites|submit|sponsors|admin)(?:\/|$)/;
+
+/** Former URLs move permanently: official prices and app categories to the app pages, the rest home. */
 export function legacyRedirect(url: URL) {
-  if (url.pathname === "/official") return new URL("/", url);
-  const match = /^\/official\/([a-z0-9-]{1,40})$/.exec(url.pathname);
-  return match ? new URL(`/apps/${match[1]}`, url) : null;
+  const official = /^\/official\/([a-z0-9-]{1,40})$/.exec(url.pathname);
+  if (official) return new URL(`/apps/${official[1]}`, url);
+  const category = /^\/c\/([a-z0-9-]{1,40})$/.exec(url.pathname);
+  if (category && LEGACY_APPS[category[1]]) return new URL(`/apps/${LEGACY_APPS[category[1]]}`, url);
+  return LEGACY_SHOP.test(url.pathname) ? new URL("/", url) : null;
 }
 
 export async function renderAppStore(request: Request, env: Env) {
@@ -195,7 +202,7 @@ export async function renderAppStore(request: Request, env: Env) {
   headers.delete("etag");
   headers.set("Content-Type", "text/html; charset=utf-8");
   const publicSite = env.PUBLIC_SITE === "true";
-  const page = buildPage(await currentSnapshot(env), url.pathname, Date.now());
+  const page = buildPage(await loadSnapshot(env), url.pathname, Date.now());
   const canonical = siteOrigin(url.origin) + url.pathname;
   // A demo instance shows fictitious shops and must never be indexed.
   const robots = !publicSite || DEMO_MODE || page.missing ? "noindex, nofollow" : "index, follow";

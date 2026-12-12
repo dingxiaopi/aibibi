@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOT_FILES = {
     'README.md', 'README.en.md', 'LICENSE', 'DATA_POLICY.md', 'TRADEMARKS.md',
     'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md', '.gitignore',
-    '.env.ai-review.example',
 }
 CF_ROOT = {'package.json', 'package-lock.json', 'wrangler.jsonc', 'vite.config.ts',
            'tsconfig.json', 'worker-configuration.d.ts', 'components.json',
@@ -18,7 +17,7 @@ BLOCKED = {'node_modules', '.git', '.local', '.runtime', '.collection', '.genera
 GITHUB_FILES = {
     '.github/workflows/quality.yml', '.github/PULL_REQUEST_TEMPLATE.md',
     '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/bug_report.yml',
-    '.github/ISSUE_TEMPLATE/collector_adapter.yml', '.github/ISSUE_TEMPLATE/feature_request.yml',
+    '.github/ISSUE_TEMPLATE/feature_request.yml',
 }
 
 
@@ -34,16 +33,15 @@ def included(path):
     if top == '.github':
         return name in GITHUB_FILES
     if top == 'config':
-        return len(rest) == 1 and rest[0] in {'site.json', 'catalog.json', 'sources.example.json', 'collector.example.json'}
+        return len(rest) == 1 and rest[0] in {'site.json', 'app-store.json'}
     if top == 'collector':
-        return path.suffix == '.py' or (rest[0] == 'prompts' and path.suffix in {'.md', '.json'})
+        return path.suffix == '.py'
     if top == 'tests':
         return path.suffix == '.py'
     if top == 'scripts':
         return name == 'scripts/export_public.py'
     if top == 'ops':
-        return name in {'ops/github-actions/collect.yml', 'ops/github-actions/official-prices.yml',
-                        'ops/github-actions/watchdog.yml', 'ops/github-actions/requirements.txt'}
+        return name == 'ops/github-actions/official-prices.yml'
     if top == 'public-docs':
         return path.suffix == '.md' or name in {
             'public-docs/images/demo-desktop.png', 'public-docs/images/demo-mobile.png',

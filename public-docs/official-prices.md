@@ -39,10 +39,9 @@ python3 -m collector.official_prices --apps chatgpt --regions us,ph --dry-run
 配置仓库变量：
 
 - `APP_REPOSITORY`：公开代码仓库，如 `dingxiaopi/aibibi`。
-- `OFFICIAL_APP_REF`：已审核代码的完整 40 位提交 SHA。与店铺采集的 `APP_REF` 分开维护。
+- `OFFICIAL_APP_REF`：已审核代码的完整 40 位提交 SHA。
 
-采集本身不需要新密钥，不读取店铺密文。使用 GitHub 托管的 Ubuntu 运行器，
-使用独立队列，不会顶掉排队中的店铺采集。默认只有手动 `workflow_dispatch` 入口；定时与发布见下文，均需显式开启。
+采集本身不需要密钥，使用 GitHub 托管的 Ubuntu 运行器和独立队列。默认只有手动 `workflow_dispatch` 入口；定时与发布见下文，均需显式开启。
 公共仓库的 Quality CI 始终使用固定样本，不执行真实采集。
 
 在私有仓库 Actions → **Official prices** → **Run workflow** 中选择：
@@ -63,10 +62,10 @@ python3 -m collector.official_prices --apps chatgpt --regions us,ph --dry-run
 ## 采集后如何展示到网站
 
 Worker 在运行时读取 D1 中最新推送的快照（迁移 `0012_official_snapshot.sql`），
-页面和 `/api/official` 都使用它；没有推送过时回退到构建时内置的
+页面、`/api/apps`、`/api/regions` 和 sitemap 都使用它；没有推送过时回退到构建时内置的
 `cloudflare/shared/official-prices.json`。更新官方价写入数据，不部署网站代码。
 
-推送接口 `PUT /api/collector/official` 使用店铺采集的同一个 `COLLECTOR_INGEST_TOKEN`，
+推送接口 `PUT /api/collector/official` 使用 Worker 的 `COLLECTOR_INGEST_TOKEN`，
 校验快照结构及应用、套餐、地区引用，拒绝早于线上版本的快照；同一份快照重复推送不产生写入。
 每个 Worker 实例最多每分钟检查一次版本，加上页面边缘缓存，新价格通常几分钟内可见。
 
@@ -78,7 +77,7 @@ BIJIA_URL=https://example.com BIJIA_INGEST_TOKEN=... \
 
 在私有仓库中开启自动更新：
 
-- 变量 `OFFICIAL_PUBLISH=true`，并沿用店铺采集的 `COLLECTOR_URL` 变量和 `BIJIA_INGEST_TOKEN` 密钥。
+- 变量 `OFFICIAL_PUBLISH=true`、变量 `COLLECTOR_URL`（网站地址）和密钥 `BIJIA_INGEST_TOKEN`。
   通过门槛的 `collect` 先保存私有快照，再推送到网站；推送失败时任务标红，私有快照已保存。
 - 每日定时：取消工作流中 `schedule` 的注释，并设置变量 `OFFICIAL_SCHEDULE=true`。
   定时运行固定为 `collect` / 全部地区。GitHub 定时可能延迟数小时。

@@ -5,7 +5,6 @@
  * EDGE_CACHE_SECONDS. Unset or 0 turns both off. The edge layer is a no-op on
  * workers.dev and takes effect on a custom domain.
  */
-import { publicPage } from "./seo/pages";
 import { appStorePage } from "./seo/app-store";
 import { APP_STORE_API } from "./app-store";
 
@@ -20,7 +19,6 @@ type Entry = {
 // Bytes, not Response objects: a body stream cannot be read from another request.
 const memory = new Map<string, Entry>();
 
-const PUBLIC_API = /^\/api\/(products|shops|history|official)(\/[A-Za-z0-9_-]+)?$/;
 const TRACKING = /^(utm_.+|gclid|dclid|fbclid|msclkid|mc_cid|mc_eid|_ga)$/i;
 const EXPIRES_HEADER = "X-Public-Cache-Expires";
 
@@ -36,9 +34,8 @@ export function cacheable(request: Request, env: Env, url: URL) {
   )
     return false;
   if (url.pathname.startsWith("/api/"))
-    return PUBLIC_API.test(url.pathname) || APP_STORE_API.test(url.pathname);
+    return APP_STORE_API.test(url.pathname);
   return (
-    publicPage(url.pathname) ||
     appStorePage(url.pathname) ||
     url.pathname === "/sitemap.xml" ||
     url.pathname === "/robots.txt"
