@@ -113,7 +113,15 @@ P1–P4 是主要工作量，可以按阶段逐个提交，每阶段都能独立
 - 官网 web 渠道：**完全去掉**。
 - 旧店铺比价代码：**打 tag 后直接删除**。
 
-## 9. 仍待确认
+## 9. 进度与新增决定
+
+- 2026-12-12：线上**新建 D1**，旧库 `ai-bijia` 保留作备份；价格历史放二期。
+- P1 已完成（commit `54e9653`）：41 个地区、未上架状态、配置外置。
+- P2 已完成：沿用 `0012` 的 `official_snapshot` 单行存快照（约 280 KB，远低于 2 MB），不新增迁移；按 App/地区拆分在接口层计算（`shared/app-prices.ts`）。新接口 `/api/apps`、`/api/apps/:app`、`/api/regions`、`/api/regions/:code`，新 SSR 页面 `/apps/:app`、`/apps/:app/:plan`、`/regions`、`/regions/:code`，已加入 sitemap 与缓存。
+- 调整：旧店铺接口和代码**不在 P2 删除**，与旧前端一起在 P4 删除，保证每个阶段的网站都能在浏览器里验证。
+- 上线注意：线上的 `wrangler.local.jsonc` 需要同样把 `/apps/*`、`/regions`、`/regions/*` 加进 `run_worker_first`。
+
+### 原待确认（已决定）
 
 1. 价格历史是否放在一期？
 2. 线上 D1：新建库，还是在原库上 DROP 旧表？

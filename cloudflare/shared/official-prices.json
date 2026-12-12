@@ -50,21 +50,24 @@
       "name": "ChatGPT",
       "provider": "OpenAI",
       "app_store_id": "6448311069",
-      "slug": "chatgpt"
+      "slug": "chatgpt",
+      "featured": "plus-month"
     },
     {
       "id": "claude",
       "name": "Claude",
       "provider": "Anthropic",
       "app_store_id": "6473753684",
-      "slug": "claude-by-anthropic"
+      "slug": "claude-by-anthropic",
+      "featured": "pro-month"
     },
     {
       "id": "gemini",
       "name": "Gemini",
       "provider": "Google",
       "app_store_id": "6477489729",
-      "slug": "google-gemini"
+      "slug": "google-gemini",
+      "featured": "pro-month"
     }
   ],
   "plans": [

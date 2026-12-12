@@ -3,6 +3,7 @@ import { settings } from "./repo/settings";
 import { adminRoutes } from "./routes/admin";
 import { publicRoutes } from "./routes/public";
 import { collectorRoutes } from "./routes/collector";
+import { appStoreRoutes, APP_STORE_API } from "./app-store";
 import type { PublicContext } from "./services/public-data";
 type Handler = (
   request: Request,
@@ -42,6 +43,8 @@ const routes: Route[] = [
     handler: collectorRoutes,
   },
   { method: "POST", pattern: /^\/api\/ingest$/, handler: collectorRoutes },
+  // App Store prices need no shop settings, so they are served before the database check.
+  { method: "GET", pattern: APP_STORE_API, handler: appStoreRoutes },
   { method: "*", pattern: /^\/api\//, handler: applicationApi },
 ];
 export async function routeApi(

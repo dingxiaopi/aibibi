@@ -6,6 +6,8 @@
  * workers.dev and takes effect on a custom domain.
  */
 import { publicPage } from "./seo/pages";
+import { appStorePage } from "./seo/app-store";
+import { APP_STORE_API } from "./app-store";
 
 const MEMORY_SECONDS = 60;
 const MEMORY_ENTRIES = 300;
@@ -33,9 +35,11 @@ export function cacheable(request: Request, env: Env, url: URL) {
     request.headers.has("Authorization")
   )
     return false;
-  if (url.pathname.startsWith("/api/")) return PUBLIC_API.test(url.pathname);
+  if (url.pathname.startsWith("/api/"))
+    return PUBLIC_API.test(url.pathname) || APP_STORE_API.test(url.pathname);
   return (
     publicPage(url.pathname) ||
+    appStorePage(url.pathname) ||
     url.pathname === "/sitemap.xml" ||
     url.pathname === "/robots.txt"
   );

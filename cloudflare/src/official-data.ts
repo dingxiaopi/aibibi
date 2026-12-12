@@ -8,9 +8,9 @@ import bundled from "../shared/official-prices.json";
 import {
   official,
   setOfficial,
-  validOfficial,
   type OfficialData,
 } from "../shared/official-prices";
+import { validSnapshot } from "../shared/app-prices";
 import { json, body } from "./auth";
 import { hash, now } from "./domain";
 import {
@@ -45,8 +45,8 @@ async function refresh(env: Env) {
         body: string;
       }>();
       const data: unknown = row ? JSON.parse(row.body) : null;
-      if (row && validOfficial(data)) {
-        setOfficial(data);
+      if (row && validSnapshot(data)) {
+        setOfficial(data as unknown as OfficialData);
         current = row.sha256;
       } else useBundled();
     }
@@ -71,7 +71,7 @@ export async function publicOfficial(env: Env) {
 /** Collector push. Older snapshots are refused so a delayed run cannot roll prices back. */
 export async function ingestOfficial(request: Request, env: Env) {
   const data = await body(request, MAX_BYTES);
-  if (!validOfficial(data)) return json({ error: "官方价快照格式无效" }, 400);
+  if (!validSnapshot(data)) return json({ error: "官方价快照格式无效" }, 400);
   const text = JSON.stringify(data);
   const sha256 = await hash(text);
   const stored = await officialVersion(env).first<{

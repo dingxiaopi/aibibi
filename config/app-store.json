@@ -1,8 +1,8 @@
 {
   "apps": [
-    {"id": "chatgpt", "name": "ChatGPT", "provider": "OpenAI", "slug": "chatgpt", "app_store_id": "6448311069"},
-    {"id": "claude", "name": "Claude", "provider": "Anthropic", "slug": "claude-by-anthropic", "app_store_id": "6473753684"},
-    {"id": "gemini", "name": "Gemini", "provider": "Google", "slug": "google-gemini", "app_store_id": "6477489729"}
+    {"id": "chatgpt", "name": "ChatGPT", "provider": "OpenAI", "slug": "chatgpt", "app_store_id": "6448311069", "featured": "plus-month"},
+    {"id": "claude", "name": "Claude", "provider": "Anthropic", "slug": "claude-by-anthropic", "app_store_id": "6473753684", "featured": "pro-month"},
+    {"id": "gemini", "name": "Gemini", "provider": "Google", "slug": "google-gemini", "app_store_id": "6477489729", "featured": "pro-month"}
   ],
   "plans": [
     {"app": "chatgpt", "id": "go-month", "label": "ChatGPT Go", "period": "month", "name": "^ChatGPT Go$", "offer": "_1m$"},

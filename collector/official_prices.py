@@ -43,6 +43,9 @@ def load_config(path=CONFIG):
             raise ValueError(f'套餐配置无效：{plan["app"]}/{plan["id"]}')
         re.compile(plan['name']), re.compile(plan['offer'])
         plans.add(key)
+    for app in data['apps']:
+        if (app['id'], app.get('featured')) not in plans:
+            raise ValueError(f"主推套餐配置无效：{app['id']}")
     return data['apps'], data['plans'], data['not_plans'], data['regions']
 
 
@@ -229,7 +232,7 @@ def refresh(previous=None, apps=None, regions=None, fetch_page=fetch, fx=None, p
                **result['unmatched']}
     return {
         'schema_version': 2, 'collected_at': stamp, 'source': SOURCE, 'fx': fx,
-        'apps': [{k: a[k] for k in ('id', 'name', 'provider', 'app_store_id', 'slug')} for a in APPS],
+        'apps': [{k: a[k] for k in ('id', 'name', 'provider', 'app_store_id', 'slug', 'featured')} for a in APPS],
         'plans': [{k: p[k] for k in ('app', 'id', 'label', 'period')} for p in PLANS],
         'regions': [{k: r[k] for k in ('code', 'name', 'currency', 'area')} for r in REGIONS],
         'prices': prices,

@@ -61,6 +61,7 @@ class ConfigTests(unittest.TestCase):
             {**data, 'regions': data['regions'] + [data['regions'][0]]},
             {**data, 'plans': data['plans'] + [{**data['plans'][0], 'app': 'grok'}]},
             {**data, 'plans': [{**data['plans'][0], 'name': '('}]},
+            {**data, 'apps': [{**data['apps'][0], 'featured': 'pro-month'}] + data['apps'][1:]},
         ]
         for value in broken:
             with self.subTest(), tempfile.TemporaryDirectory() as tmp:

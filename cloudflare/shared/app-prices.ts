@@ -1,0 +1,434 @@
+/**
+ * App Store price views computed from one collector snapshot.
+ *
+ * Pure functions: the caller passes the snapshot and the current time, so the
+ * Worker, server-rendered pages and tests all rank prices the same way.
+ * A price is compared only when it was read successfully, is not marked stale
+ * and was observed within STALE_DAYS; every other region is listed with the
+ * reason it is not compared. Nothing is estimated.
+ */
+import { validOfficial } from "./official-prices";
+
+export const STALE_DAYS = 7;
+export const AREAS = ["asia", "americas", "europe", "africa", "oceania"] as const;
+export type Area = (typeof AREAS)[number];
+export const AREA_NAMES: Record<Area, string> = {
+  asia: "亚洲",
+  americas: "美洲",
+  europe: "欧洲",
+  africa: "非洲",
+  oceania: "大洋洲",
+};
+
+export type SnapshotApp = {
+  id: string;
+  name: string;
+  provider: string;
+  app_store_id: string;
+  slug?: string;
+  featured?: string;
+};
+export type SnapshotPlan = {
+  app: string;
+  id: string;
+  label: string;
+  period: "month" | "year";
+};
+export type SnapshotRegion = {
+  code: string;
+  name: string;
+  currency: string;
+  area?: Area;
+};
+export type SnapshotPrice = {
+  app: string;
+  plan: string;
+  region: string;
+  status: "ok" | "missing" | "review";
+  source_url: string;
+  price?: number;
+  currency?: string;
+  display_price?: string;
+  cny?: number;
+  usd?: number;
+  observed_at?: string;
+  attempted_at?: string;
+  stale?: boolean;
+  channel?: string;
+};
+export type SnapshotMark = {
+  app: string;
+  region: string;
+  checked_at?: string;
+  attempted_at?: string;
+  channel?: string;
+  error?: string;
+};
+export type Snapshot = {
+  schema_version?: number;
+  collected_at: string;
+  source: string;
+  fx: { source: string; updated_at: string; rates: Record<string, number> };
+  apps: SnapshotApp[];
+  plans: SnapshotPlan[];
+  regions: SnapshotRegion[];
+  prices: SnapshotPrice[];
+  failures: SnapshotMark[];
+  unavailable?: SnapshotMark[];
+};
+
+export type RegionRef = {
+  code: string;
+  name: string;
+  currency: string;
+  area: Area | null;
+};
+export type RankedPrice = RegionRef & {
+  rank: number;
+  price: number;
+  display_price: string;
+  cny: number;
+  usd: number;
+  /** Percent above (+) or below (-) the US price of the same plan; null without a US price. */
+  vs_us: number | null;
+  observed_at: string;
+  source_url: string;
+  mark: "lowest" | "highest" | null;
+};
+/** Why a region has no comparable price for a plan. */
+export type ExcludedReason =
+  | "unavailable"
+  | "missing"
+  | "review"
+  | "stale"
+  | "failed"
+  | "unchecked";
+export type Excluded = RegionRef & {
+  reason: ExcludedReason;
+  observed_at: string | null;
+};
+export type PlanRef = { id: string; label: string; period: "month" | "year" };
+export type PlanBoard = {
+  plan: PlanRef;
+  prices: RankedPrice[];
+  lowest: RankedPrice | null;
+  highest: RankedPrice | null;
+  us: RankedPrice | null;
+  /** Percent saved buying in the cheapest instead of the most expensive region. */
+  save_vs_highest: number | null;
+  /** Percent saved buying in the cheapest region instead of the US. */
+  save_vs_us: number | null;
+  excluded: Excluded[];
+};
+export type AppRef = {
+  id: string;
+  name: string;
+  provider: string;
+  app_store_id: string;
+  store_url: string;
+};
+export type SnapshotMeta = {
+  collected_at: string;
+  source: string;
+  fx: { source: string; updated_at: string };
+  stale_days: number;
+};
+export type AppSummary = AppRef & {
+  featured: PlanBoard | null;
+  plans: (PlanRef & {
+    lowest: RankedPrice | null;
+    regions: number;
+  })[];
+  unavailable: RegionRef[];
+};
+export type AppsResponse = SnapshotMeta & {
+  apps: AppSummary[];
+  regions: number;
+};
+export type AppDetailResponse = SnapshotMeta & {
+  app: AppRef;
+  featured: string | null;
+  plans: PlanBoard[];
+  unavailable: RegionRef[];
+  failed: RegionRef[];
+};
+export type RegionsResponse = SnapshotMeta & {
+  regions: (RegionRef & { apps: number; plans: number })[];
+};
+export type RegionPlanPrice = {
+  plan: PlanRef;
+  price: RankedPrice | null;
+  /** Comparable regions for this plan; `price.rank` is out of this many. */
+  total: number;
+  reason: ExcludedReason | null;
+};
+export type RegionDetailResponse = SnapshotMeta & {
+  region: RegionRef;
+  apps: {
+    app: AppRef;
+    status: "ok" | "unavailable" | "failed" | "unchecked";
+    store_url: string;
+    plans: RegionPlanPrice[];
+  }[];
+};
+
+const DAY = 86_400_000;
+const percent = (value: number) => Math.round(value * 100);
+
+export function regionRef(region: SnapshotRegion): RegionRef {
+  return {
+    code: region.code,
+    name: region.name,
+    currency: region.currency,
+    area: region.area && AREAS.includes(region.area) ? region.area : null,
+  };
+}
+
+export function storeUrl(app: SnapshotApp, region = "us") {
+  const slug = app.slug ? `${encodeURIComponent(app.slug)}/` : "";
+  return `https://apps.apple.com/${region}/app/${slug}id${app.app_store_id}`;
+}
+
+function appRef(app: SnapshotApp): AppRef {
+  return {
+    id: app.id,
+    name: app.name,
+    provider: app.provider,
+    app_store_id: app.app_store_id,
+    store_url: storeUrl(app),
+  };
+}
+
+const planRef = (plan: SnapshotPlan): PlanRef => ({
+  id: plan.id,
+  label: plan.label,
+  period: plan.period,
+});
+
+function meta(data: Snapshot): SnapshotMeta {
+  return {
+    collected_at: data.collected_at,
+    source: data.source,
+    fx: { source: data.fx.source, updated_at: data.fx.updated_at },
+    stale_days: STALE_DAYS,
+  };
+}
+
+/** Rows from the former web channel are never part of an App Store comparison. */
+const isStore = (row: { channel?: string }) => !row.channel || row.channel === "ios";
+
+export function observedAt(row: SnapshotPrice, data: Snapshot) {
+  return row.observed_at || data.collected_at;
+}
+
+/** A successful read that is still recent enough to compare. */
+export function comparable(row: SnapshotPrice, data: Snapshot, now: number) {
+  if (row.status !== "ok" || row.stale) return false;
+  if (!Number.isFinite(row.price) || !Number.isFinite(row.cny) || !Number.isFinite(row.usd))
+    return false;
+  const at = Date.parse(observedAt(row, data));
+  return Number.isFinite(at) && at <= now + 60_000 && now - at <= STALE_DAYS * DAY;
+}
+
+const markKey = (app: string, region: string) => `${app}/${region}`;
+
+function marks(list: SnapshotMark[] | undefined) {
+  return new Set((list ?? []).filter(isStore).map((m) => markKey(m.app, m.region)));
+}
+
+/** Every region's price for one plan, cheapest first; equal prices keep the configured order. */
+export function planBoard(
+  data: Snapshot,
+  app: SnapshotApp,
+  plan: SnapshotPlan,
+  now: number,
+): PlanBoard {
+  const unavailable = marks(data.unavailable);
+  const failed = marks(data.failures);
+  const rows = new Map(
+    data.prices
+      .filter((p) => p.app === app.id && p.plan === plan.id && isStore(p))
+      .map((p) => [p.region, p]),
+  );
+  const usable: { region: SnapshotRegion; row: SnapshotPrice }[] = [];
+  const excluded: Excluded[] = [];
+  for (const region of data.regions) {
+    const row = rows.get(region.code);
+    const key = markKey(app.id, region.code);
+    if (row && comparable(row, data, now)) {
+      usable.push({ region, row });
+      continue;
+    }
+    const reason: ExcludedReason = unavailable.has(key)
+      ? "unavailable"
+      : row?.status === "missing" || row?.status === "review"
+        ? row.status
+        : row
+          ? "stale"
+          : failed.has(key)
+            ? "failed"
+            : "unchecked";
+    excluded.push({
+      ...regionRef(region),
+      reason,
+      observed_at: row?.status === "ok" ? observedAt(row, data) : null,
+    });
+  }
+  usable.sort((a, b) => a.row.cny! - b.row.cny!);
+  const usCny = usable.find((u) => u.region.code === "us")?.row.cny;
+  const prices: RankedPrice[] = usable.map(({ region, row }, index) => ({
+    ...regionRef(region),
+    rank: index + 1,
+    price: row.price!,
+    display_price: row.display_price || `${row.price} ${row.currency ?? region.currency}`,
+    cny: row.cny!,
+    usd: row.usd!,
+    vs_us: usCny ? percent(row.cny! / usCny - 1) : null,
+    observed_at: observedAt(row, data),
+    source_url: row.source_url,
+    mark:
+      usable.length < 2 ? null : index === 0 ? "lowest" : index === usable.length - 1 ? "highest" : null,
+  }));
+  const lowest = prices[0] ?? null;
+  const highest = prices.length > 1 ? prices[prices.length - 1] : null;
+  const us = prices.find((p) => p.code === "us") ?? null;
+  return {
+    plan: planRef(plan),
+    prices,
+    lowest,
+    highest,
+    us,
+    save_vs_highest: lowest && highest ? percent(1 - lowest.cny / highest.cny) : null,
+    save_vs_us: lowest && us ? percent(1 - lowest.cny / us.cny) : null,
+    excluded,
+  };
+}
+
+const plansOf = (data: Snapshot, app: SnapshotApp) =>
+  data.plans.filter((p) => p.app === app.id);
+
+function featuredPlan(data: Snapshot, app: SnapshotApp) {
+  const plans = plansOf(data, app);
+  return plans.find((p) => p.id === app.featured) ?? plans[0] ?? null;
+}
+
+function regionsMarked(data: Snapshot, list: SnapshotMark[] | undefined, app: string) {
+  const codes = marks(list);
+  return data.regions.filter((r) => codes.has(markKey(app, r.code))).map(regionRef);
+}
+
+export function findApp(data: Snapshot, id: string) {
+  return data.apps.find((a) => a.id === id) ?? null;
+}
+export function findPlan(data: Snapshot, app: string, id: string) {
+  return data.plans.find((p) => p.app === app && p.id === id) ?? null;
+}
+export function findRegion(data: Snapshot, code: string) {
+  return data.regions.find((r) => r.code === code) ?? null;
+}
+
+export function appsResponse(data: Snapshot, now: number): AppsResponse {
+  return {
+    ...meta(data),
+    regions: data.regions.length,
+    apps: data.apps.map((app) => {
+      const featured = featuredPlan(data, app);
+      return {
+        ...appRef(app),
+        featured: featured ? planBoard(data, app, featured, now) : null,
+        plans: plansOf(data, app).map((plan) => {
+          const board = planBoard(data, app, plan, now);
+          return { ...planRef(plan), lowest: board.lowest, regions: board.prices.length };
+        }),
+        unavailable: regionsMarked(data, data.unavailable, app.id),
+      };
+    }),
+  };
+}
+
+export function appDetail(data: Snapshot, id: string, now: number): AppDetailResponse | null {
+  const app = findApp(data, id);
+  if (!app) return null;
+  return {
+    ...meta(data),
+    app: appRef(app),
+    featured: featuredPlan(data, app)?.id ?? null,
+    plans: plansOf(data, app).map((plan) => planBoard(data, app, plan, now)),
+    unavailable: regionsMarked(data, data.unavailable, app.id),
+    failed: regionsMarked(data, data.failures, app.id),
+  };
+}
+
+export function regionsResponse(data: Snapshot, now: number): RegionsResponse {
+  const boards = data.apps.flatMap((app) =>
+    plansOf(data, app).map((plan) => ({ app: app.id, board: planBoard(data, app, plan, now) })),
+  );
+  return {
+    ...meta(data),
+    regions: data.regions.map((region) => {
+      const priced = boards.filter((b) => b.board.prices.some((p) => p.code === region.code));
+      return {
+        ...regionRef(region),
+        apps: new Set(priced.map((b) => b.app)).size,
+        plans: priced.length,
+      };
+    }),
+  };
+}
+
+export function regionDetail(data: Snapshot, code: string, now: number): RegionDetailResponse | null {
+  const region = findRegion(data, code);
+  if (!region) return null;
+  const unavailable = marks(data.unavailable);
+  const failed = marks(data.failures);
+  return {
+    ...meta(data),
+    region: regionRef(region),
+    apps: data.apps.map((app) => {
+      const key = markKey(app.id, code);
+      const plans = plansOf(data, app).map((plan) => {
+        const board = planBoard(data, app, plan, now);
+        return {
+          plan: planRef(plan),
+          price: board.prices.find((p) => p.code === code) ?? null,
+          total: board.prices.length,
+          reason: board.excluded.find((e) => e.code === code)?.reason ?? null,
+        };
+      });
+      const status = unavailable.has(key)
+        ? "unavailable"
+        : plans.some((p) => p.price)
+          ? "ok"
+          : failed.has(key)
+            ? "failed"
+            : plans.some((p) => p.reason !== "unchecked")
+              ? "ok"
+              : "unchecked";
+      return { app: appRef(app), status, store_url: storeUrl(app, code), plans };
+    }),
+  };
+}
+
+const isMarkList = (value: unknown) =>
+  value === undefined ||
+  (Array.isArray(value) &&
+    value.every(
+      (m) =>
+        m !== null &&
+        typeof m === "object" &&
+        typeof (m as SnapshotMark).app === "string" &&
+        typeof (m as SnapshotMark).region === "string",
+    ));
+
+/** Push validation: the existing shape check plus areas and "not listed" markers that point at known apps and regions. */
+export function validSnapshot(value: unknown): value is Snapshot {
+  if (!validOfficial(value)) return false;
+  const data = value as unknown as Snapshot;
+  if (!isMarkList(data.unavailable)) return false;
+  const apps = new Set(data.apps.map((a) => a.id));
+  const regions = new Set(data.regions.map((r) => r.code));
+  return (
+    data.regions.every((r) => r.area === undefined || AREAS.includes(r.area)) &&
+    (data.unavailable ?? []).every((m) => apps.has(m.app) && regions.has(m.region))
+  );
+}

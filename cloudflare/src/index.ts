@@ -1,5 +1,6 @@
 import { appPage, publicPage, renderPage } from "./seo/pages";
 import { discovery } from "./seo/discovery";
+import { appStorePage, renderAppStore } from "./seo/app-store";
 import { json, RequestError } from "./auth";
 import { routeApi } from "./router";
 import { cacheable, cached, invalidate } from "./cache";
@@ -13,6 +14,7 @@ async function handle(request: Request, env: Env, url: URL) {
     if (url.pathname === "/favorites") return appShell(request, env, url);
     if (url.pathname === "/sitemap.xml" || url.pathname === "/robots.txt")
       return discovery(request, env);
+    if (appStorePage(url.pathname)) return renderAppStore(request, env);
     if (publicPage(url.pathname)) return renderPage(request, env);
     if (url.pathname.startsWith("/shop/"))
       return Response.redirect(
