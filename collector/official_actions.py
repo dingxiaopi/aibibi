@@ -1,4 +1,4 @@
-"""Official-price Actions entry point; no shop state. An accepted collection can be pushed to the site."""
+"""App Store price Actions entry point. An accepted collection can be pushed to the site."""
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
@@ -13,51 +13,49 @@ from urllib.request import Request, urlopen
 from .official_prices import APPS, REGIONS, OUTPUT, fx_rates, refresh
 
 
-def scope_for(source, regions):
-    codes = [r['code'] for r in regions]
-    scope = set()
-    if source in ('supported', 'ios'):
-        scope.update((a['id'], r, 'ios') for a in APPS for r in codes)
-    if source in ('supported', 'gemini'):
-        scope.update(('gemini', r, 'web') for r in codes)
-    if source == 'chatgpt':
-        scope.update(('chatgpt', r, 'web') for r in codes)
+def scope_for(regions, apps=APPS):
+    """Every requested app/region store page."""
+    scope = {(a['id'], r['code']) for a in apps for r in regions}
     if not scope:
-        raise ValueError('Unknown official source')
+        raise ValueError('Empty official-price scope')
     return scope
 
 
+def fresh(stamp, started_at):
+    try:
+        moment = datetime.fromisoformat((stamp or '').replace('Z', '+00:00'))
+    except (ValueError, TypeError):
+        return False
+    return moment.tzinfo is not None and started_at <= moment <= datetime.now(timezone.utc)
+
+
 def assess(result, scope, started_at):
-    """Count fresh, usable source groups, never retained or unrelated prices."""
-    failed = {(f['app'], f['region'], f.get('channel', 'ios')) for f in result['failures']}
+    """Count pages checked in this run: fresh prices or a fresh "not listed here" answer.
+
+    Retained, stale or unrelated rows never count. Each app must pass on its own.
+    """
+    failed = {(f['app'], f['region']) for f in result['failures']}
     usable = set()
     for row in result['prices']:
-        key = (row['app'], row['region'], row.get('channel', 'ios'))
-        try:
-            observed = datetime.fromisoformat(row.get('observed_at', '').replace('Z', '+00:00'))
-            fresh = observed.tzinfo is not None and started_at <= observed <= datetime.now(timezone.utc)
-        except (ValueError, TypeError):
-            fresh = False
-        if key in scope and key not in failed and row['status'] == 'ok' and not row.get('stale') and fresh:
+        key = (row['app'], row['region'])
+        if key in scope and key not in failed and row['status'] == 'ok' and not row.get('stale') \
+                and fresh(row.get('observed_at'), started_at):
             usable.add(key)
-    totals = Counter((a, c) for a, _, c in scope)
-    counts = Counter((a, c) for a, _, c in usable)
-    groups = [{'app': a, 'channel': c, 'successful_regions': counts[a, c], 'requested_regions': n,
-               'passed': counts[a, c] / n >= 0.8} for (a, c), n in sorted(totals.items())]
-    errors = [f for f in result['failures'] if (f['app'], f['region'], f.get('channel', 'ios')) in scope]
+    for entry in result.get('unavailable', []):
+        key = (entry['app'], entry['region'])
+        if key in scope and key not in failed and fresh(entry.get('checked_at'), started_at):
+            usable.add(key)
+    totals = Counter(a for a, _ in scope)
+    counts = Counter(a for a, _ in usable)
+    groups = [{'app': a, 'successful_regions': counts[a], 'requested_regions': n,
+               'passed': counts[a] / n >= 0.8} for a, n in sorted(totals.items())]
+    errors = [f for f in result['failures'] if (f['app'], f['region']) in scope]
     return {'accepted': bool(groups) and all(g['passed'] for g in groups), 'groups': groups,
             'successful_sources': len(usable), 'requested_sources': len(scope), 'failures': errors}
 
 
-def run(previous, source, regions, **kwargs):
-    result = previous
-    if source in ('supported', 'ios'):
-        result = refresh(result, channels=('ios',), regions=regions, **kwargs)
-    if source in ('supported', 'gemini', 'chatgpt'):
-        app_id = 'chatgpt' if source == 'chatgpt' else 'gemini'
-        result = refresh(result, channels=('web',), apps=[a for a in APPS if a['id'] == app_id],
-                         regions=regions, **kwargs)
-    return result
+def run(previous, regions, **kwargs):
+    return refresh(previous, regions=regions, **kwargs)
 
 
 def publish(snapshot, target, token):
@@ -100,7 +98,8 @@ def write_json(path, value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', choices=['supported', 'ios', 'gemini', 'chatgpt'], default='supported')
+    # Kept so existing workflows that pass --source keep working; the web sources were removed.
+    parser.add_argument('--source', choices=['supported', 'ios'], default='supported', help=argparse.SUPPRESS)
     parser.add_argument('--mode', choices=['probe', 'collect', 'publish'], default='probe',
                         help='publish pushes the saved --previous snapshot to BIJIA_URL')
     parser.add_argument('--regions', default='', help='Comma-separated allowlisted codes; probe defaults us,ph; collect defaults all')
@@ -113,12 +112,12 @@ def main():
     if codes - {r['code'] for r in REGIONS}:
         parser.error('Unknown region code')
     regions = [r for r in REGIONS if r['code'] in codes]
-    scope = scope_for(args.source, regions)
+    scope = scope_for(regions)
     started = datetime.now(timezone.utc).replace(microsecond=0)
-    report = {'source': args.source, 'mode': args.mode, 'started_at': started.isoformat(), 'accepted': False}
+    report = {'mode': args.mode, 'started_at': started.isoformat(), 'accepted': False}
     try:
         previous = json.loads(args.previous.read_text()) if args.previous.exists() else {}
-        result = run(previous, args.source, regions, fx=fx_rates(),
+        result = run(previous, regions, fx=fx_rates(),
                      progress=lambda app, region, status: print(f'{app}/{region}: {status}', flush=True))
         report.update(assess(result, scope, started))
         write_json(args.output_dir / 'snapshot.json', result)
@@ -126,11 +125,11 @@ def main():
         report['error'] = str(error)[:300]
     report['completed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     write_json(args.output_dir / 'report.json', report)
-    summary = f"Official prices: {args.source} / {args.mode}\n\n"
-    summary += f"Accepted: {report['accepted']}; fresh source groups: {report.get('successful_sources', 0)}/{len(scope)}.\n\n"
+    summary = f"App Store prices: {args.mode}\n\n"
+    summary += f"Accepted: {report['accepted']}; checked pages: {report.get('successful_sources', 0)}/{len(scope)}.\n\n"
     for group in report.get('groups', []):
-        summary += f"- {group['app']} / {group['channel']}: {group['successful_regions']}/{group['requested_regions']} regions\n"
-    summary += '\nProbe never saves the durable snapshot. Collection requires at least 80% fresh successful regions for every selected app/channel. Publish mode pushes the saved snapshot to the site.\n'
+        summary += f"- {group['app']}: {group['successful_regions']}/{group['requested_regions']} regions\n"
+    summary += '\nProbe never saves the durable snapshot. Collection requires at least 80% freshly checked regions for every app. Publish mode pushes the saved snapshot to the site.\n'
     if report.get('error'):
         summary += '\nError: ' + report['error'] + '\n'
     print(summary)

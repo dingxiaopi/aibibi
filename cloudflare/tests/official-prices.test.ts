@@ -69,15 +69,15 @@ test("region price sorting uses CNY, keeps ties stable and missing/old prices la
   const original = JSON.stringify(rows);
   assert.deepEqual(
     sortedRegions(rows, "ios", "asc").map((r) => r.code),
-    ["ph", "jp", "us", "tr", "gb"],
+    ["jp", "ph", "us", "gb", "tr"],
   );
   assert.deepEqual(
     sortedRegions(rows, "ios", "desc").map((r) => r.code),
-    ["us", "ph", "jp", "tr", "gb"],
+    ["us", "jp", "ph", "gb", "tr"],
   );
   assert.deepEqual(
     sortedRegions(rows, "region", "desc").map((r) => r.code),
-    ["us", "ph", "tr", "jp", "gb"],
+    ["us", "gb", "tr", "jp", "ph"],
   );
   assert.equal(JSON.stringify(rows), original);
 });
@@ -99,7 +99,7 @@ test("web sorting separates inclusive, pretax and unspecified-tax amounts", () =
   );
   assert.deepEqual(
     sortedRegions(rows, "web_inclusive", "desc").map((r) => r.code),
-    ["us", "ph", "tr"],
+    ["us", "tr", "ph"],
   );
   assert.deepEqual(
     sortedRegions(rows, "web_unknown", "asc").map((r) => r.code),

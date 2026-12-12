@@ -5,21 +5,16 @@ name: Official prices
 on:
   workflow_dispatch:
     inputs:
-      source:
-        description: Supported = App Store (4 apps) + Gemini web; ChatGPT web may return 403
-        type: choice
-        options: [supported, ios, gemini, chatgpt]
-        default: supported
       mode:
         description: Probe checks sources; collect saves an accepted snapshot privately
         type: choice
         options: [probe, collect]
         default: probe
       regions:
-        description: Optional comma-separated region codes; probe defaults us,ph; collect defaults all 14
+        description: Optional comma-separated region codes; probe defaults us,ph; collect defaults all configured regions
         type: string
         default: ''
-  # Optional daily schedule (UTC). Scheduled runs collect `supported` in all regions and
+  # Optional daily schedule (UTC). Scheduled runs collect every app in all regions and
   # run only when OFFICIAL_SCHEDULE is 'true'. Keep it clear of the shop collection times.
   # schedule:
   #   - cron: '7 3 * * *'
@@ -39,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SOURCE: ${{ inputs.source || 'supported' }}
       MODE: ${{ inputs.mode || 'collect' }}
       REGIONS: ${{ inputs.regions || '' }}
     steps:
@@ -72,10 +66,10 @@ jobs:
           if [ -f state/official-prices/snapshot.json ]; then
             cp state/official-prices/snapshot.json app/cloudflare/shared/official-prices.json
           fi
-      - name: Check or collect official sources
+      - name: Check or collect App Store prices
         id: collect
         working-directory: app
-        run: python3 -m collector.official_actions --source "$SOURCE" --mode "$MODE" --regions "$REGIONS"
+        run: python3 -m collector.official_actions --mode "$MODE" --regions "$REGIONS"
       - name: Retain source diagnostics and candidate snapshot
         if: always() && steps.collect.outcome != 'skipped'
         uses: actions/upload-artifact@v4

@@ -1,9 +1,16 @@
 import json
+import tempfile
 import unittest
-from collector.official_prices import APPS, PLANS, REGIONS, collect, match_plan, parse_add_ons, refresh, unmatched
+from pathlib import Path
+
+from collector.official_prices import (APPS, CONFIG, PLANS, REGIONS, collect, load_config, match_plan,
+                                       parse_add_ons, refresh, unmatched)
 
 APP = APPS[0]
 US = REGIONS[0]
+FX = {'rates': {**{r['currency']: 2.0 for r in REGIONS}, 'CNY': 7.0, 'USD': 1.0}}
+NOT_LISTED = ('<?xml version="1.0"?><plist version="1.0"><dict><key>metrics</key><dict>'
+              '<key>dialogId</key><string>itemNotAvailable</string></dict></dict></plist>')
 
 
 def page(items, region=US, app=APP):
@@ -22,7 +29,48 @@ ITEMS = [
 URL = 'https://apps.apple.com/us/app/chatgpt/id6448311069'
 
 
-class OfficialPriceTests(unittest.TestCase):
+def store(regions_down=(), not_listed=(), flaky=None):
+    """Fake App Store: ChatGPT sells ITEMS everywhere, other apps sell nothing recognisable."""
+    def fake(url, headers):
+        region = next(r for r in REGIONS if f"/{r['code']}/" in url)
+        app = next(a for a in APPS if a['app_store_id'] in url)
+        if flaky is not None and flaky.pop((app['id'], region['code']), None):
+            raise OSError('reset')
+        if region['code'] in regions_down:
+            raise OSError('timeout')
+        if (app['id'], region['code']) in not_listed:
+            return url, NOT_LISTED
+        return url, page(ITEMS if app is APP else [('Unknown', '$1', 1000, 'u', None)], region, app)
+    return fake
+
+
+def by_key(rows):
+    return {(r['app'], r['plan'], r['region']): r for r in rows}
+
+
+class ConfigTests(unittest.TestCase):
+    def test_scope_is_the_three_ai_apps_on_the_app_store_only(self):
+        self.assertEqual([a['id'] for a in APPS], ['chatgpt', 'claude', 'gemini'])
+        self.assertTrue(all(set(p) == {'app', 'id', 'label', 'period', 'name', 'offer'} for p in PLANS))
+        self.assertGreaterEqual(len(REGIONS), 40)
+        self.assertEqual({r['area'] for r in REGIONS}, {'americas', 'europe', 'asia', 'africa', 'oceania'})
+
+    def test_invalid_config_is_rejected(self):
+        data = json.loads(CONFIG.read_text())
+        broken = [
+            {**data, 'regions': data['regions'] + [data['regions'][0]]},
+            {**data, 'plans': data['plans'] + [{**data['plans'][0], 'app': 'grok'}]},
+            {**data, 'plans': [{**data['plans'][0], 'name': '('}]},
+        ]
+        for value in broken:
+            with self.subTest(), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / 'app-store.json'
+                path.write_text(json.dumps(value))
+                with self.assertRaises(Exception):
+                    load_config(path)
+
+
+class ParseTests(unittest.TestCase):
     def test_parses_only_this_apps_items_with_milli_prices(self):
         items = parse_add_ons(page(ITEMS), APP, US, URL)
         self.assertEqual([i['price'] for i in items], [19.99, 200.0, 8.0])
@@ -45,9 +93,9 @@ class OfficialPriceTests(unittest.TestCase):
         self.assertEqual(match_plan(plan, items)[0], 'review')
 
     def test_unknown_items_are_reported_but_credits_are_not(self):
-        grok = [p for p in PLANS if p['app'] == 'grok']
-        items = [{'name': n} for n in ('SuperGrok', 'Extra Usage Credits 5 USD', 'Grok Premium')]
-        self.assertEqual(unmatched(grok, items), {'Grok Premium'})
+        chatgpt = [p for p in PLANS if p['app'] == 'chatgpt']
+        items = [{'name': n} for n in ('ChatGPT Plus', '100 Credits', '2 TB', '100 Go', 'ChatGPT Business')]
+        self.assertEqual(unmatched(chatgpt, items), {'ChatGPT Business'})
 
     def test_claude_max_and_ultra_are_their_own_plans(self):
         claude = {p['id']: p for p in PLANS if p['app'] == 'claude'}
@@ -56,31 +104,69 @@ class OfficialPriceTests(unittest.TestCase):
         self.assertEqual(match_plan(claude['max-month'], items)[1]['price'], 124.99)
         self.assertEqual(match_plan(claude['ultra-month'], items)[1]['price'], 249.99)
         self.assertEqual(unmatched(list(claude.values()), items), set())
-        self.assertNotIn('max20-month', claude)
 
-    def test_rows_of_retired_plans_are_not_retained(self):
-        row = {'app': 'claude', 'region': 'us', 'channel': 'web', 'status': 'ok', 'price': 1.0,
-               'currency': 'USD', 'observed_at': '2026-11-01T00:00:00+00:00'}
-        previous = {'prices': [{**row, 'plan': 'max20-month'}, {**row, 'plan': 'pro-month'}]}
-        result = refresh(previous, channels=(), fx={'rates': {'USD': 1.0, 'CNY': 7.0}})
-        self.assertEqual([r['plan'] for r in result['prices']], ['pro-month'])
 
+class CollectTests(unittest.TestCase):
     def test_failed_page_is_recorded_and_other_regions_continue(self):
-        fx = {'rates': {'CNY': 7.0, 'USD': 1.0, **{r['currency']: 2.0 for r in REGIONS if r['currency'] != 'USD'}}}
-
-        def fake(url, headers):
-            if '/tr/' in url:
-                raise OSError('timeout')
-            region = next(r for r in REGIONS if f"/{r['code']}/" in url)
-            app = next(a for a in APPS if a['app_store_id'] in url)
-            return url, page(ITEMS if app is APP else [], region, app)
-
-        result = collect(fetch_page=fake, fx=fx, pause=lambda s: None)
-        self.assertTrue(any(f['app'] == 'chatgpt' and f['region'] == 'tr' and
-                            f['channel'] == 'ios' and f['error'] == 'timeout' for f in result['failures']))
-        plus_us = next(p for p in result['prices'] if (p['app'], p['plan'], p['region']) == ('chatgpt', 'plus-month', 'us'))
-        self.assertEqual((plus_us['cny'], plus_us['usd']), (139.93, 19.99))
+        result = collect(fetch_page=store(regions_down={'tr'}), fx=FX, pause=lambda s: None)
+        self.assertTrue(any(f['app'] == 'chatgpt' and f['region'] == 'tr' and f['error'] == 'timeout'
+                            for f in result['failures']))
+        plus_us = by_key(result['prices'])['chatgpt', 'plus-month', 'us']
+        self.assertEqual((plus_us['cny'], plus_us['usd'], plus_us['display_price']), (139.93, 19.99, '$19.99'))
         self.assertFalse(any(p['region'] == 'tr' for p in result['prices']))
+
+    def test_not_listed_storefront_is_unavailable_not_a_failure(self):
+        result = collect(fetch_page=store(not_listed={('chatgpt', 'cn')}), fx=FX, pause=lambda s: None)
+        self.assertEqual([(u['app'], u['region']) for u in result['unavailable']], [('chatgpt', 'cn')])
+        self.assertFalse(any(f['region'] == 'cn' and f['app'] == 'chatgpt' for f in result['failures']))
+        self.assertFalse(any(p['region'] == 'cn' and p['app'] == 'chatgpt' for p in result['prices']))
+
+    def test_a_transient_error_is_retried_once(self):
+        flaky = {('chatgpt', 'us'): True}
+        result = collect(fetch_page=store(flaky=flaky), fx=FX, pause=lambda s: None, apps=[APP], regions=[US])
+        self.assertEqual(result['failures'], [])
+        self.assertEqual(by_key(result['prices'])['chatgpt', 'plus-month', 'us']['status'], 'ok')
+
+    def test_unknown_in_app_items_are_listed_per_app(self):
+        result = collect(fetch_page=store(), fx=FX, pause=lambda s: None, regions=[US])
+        self.assertEqual(result['unmatched'], {'claude': {'Unknown': ['us']}, 'gemini': {'Unknown': ['us']}})
+
+
+class RefreshTests(unittest.TestCase):
+    OLD = '2026-11-01T00:00:00+00:00'
+
+    def old_row(self, **fields):
+        return {'app': 'chatgpt', 'plan': 'plus-month', 'region': 'us', 'channel': 'ios', 'status': 'ok',
+                'price': 19.99, 'currency': 'USD', 'observed_at': self.OLD, **fields}
+
+    def test_retired_apps_plans_and_web_rows_are_dropped(self):
+        previous = {'prices': [self.old_row(app='grok', plan='super-month'), self.old_row(plan='max20-month'),
+                               self.old_row(channel='web'), self.old_row(region='zz'), self.old_row(region='jp')],
+                    'failures': [{'app': 'grok', 'region': 'jp', 'channel': 'ios', 'error': 'x'}],
+                    'unmatched': {'grok': {'X': ['us']}}}
+        result = refresh(previous, apps=[APP], regions=[US], fetch_page=store(), fx=FX, pause=lambda s: None)
+        old = [r for r in result['prices'] if r['observed_at'] == self.OLD]
+        self.assertEqual([(r['app'], r['plan'], r['region']) for r in old], [('chatgpt', 'plus-month', 'jp')])
+        self.assertEqual(result['failures'], [])
+        self.assertNotIn('grok', result['unmatched'])
+        self.assertFalse(any('channels' in p for p in result['plans']))
+
+    def test_failed_page_keeps_old_prices_as_stale_with_original_time(self):
+        previous = {'prices': [self.old_row()]}
+        result = refresh(previous, apps=[APP], regions=[US], fetch_page=store(regions_down={'us'}),
+                         fx=FX, pause=lambda s: None)
+        row = by_key(result['prices'])['chatgpt', 'plus-month', 'us']
+        self.assertEqual((row['stale'], row['observed_at'], row['error']), (True, self.OLD, 'timeout'))
+
+    def test_unavailable_page_drops_old_prices_and_replaces_old_markers(self):
+        previous = {'prices': [self.old_row()],
+                    'unavailable': [{'app': 'chatgpt', 'region': 'us', 'checked_at': self.OLD},
+                                    {'app': 'chatgpt', 'region': 'cn', 'checked_at': self.OLD}]}
+        result = refresh(previous, apps=[APP], regions=[US], fetch_page=store(not_listed={('chatgpt', 'us')}),
+                         fx=FX, pause=lambda s: None)
+        self.assertFalse(any(r['region'] == 'us' for r in result['prices']))
+        self.assertEqual(sorted((u['region'], u['checked_at'] == self.OLD) for u in result['unavailable']),
+                         [('cn', True), ('us', False)])
 
 
 if __name__ == '__main__':
