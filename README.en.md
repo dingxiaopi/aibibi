@@ -38,6 +38,8 @@ If the port is taken, use `npm run demo -- --port 8790`.
   failed, missing and prices older than seven days are excluded from rankings.
 - **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and
   rankings mark regions whose price changed in the last 30 days.
+- **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
+- **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.
 - **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
 - **Server-side rendering**: each page has its own title, description and canonical URL; the sitemap follows the data.
 

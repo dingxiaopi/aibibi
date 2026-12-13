@@ -167,6 +167,45 @@ test("pushes record a baseline, then only changed prices; the API and SSR plan p
   assert.doesNotMatch(appPage, /<!--price-history-->/);
 });
 
+test("the RSS feed lists recorded price changes newest first, never the baseline", async () => {
+  const mf = await worker(ALL);
+  workers.push(mf);
+  const feed = async () => {
+    const response = await mf.dispatchFetch("https://example.test/feed.xml");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Content-Type"), "application/rss+xml; charset=utf-8");
+    return response.text();
+  };
+  const first = base();
+  await push(mf, first);
+  const empty = await feed();
+  assert.match(empty, /<rss version="2.0"/);
+  assert.doesNotMatch(empty, /<item>/, "the baseline is not a change");
+
+  const second = later(first, "2099-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1 });
+  await push(mf, second);
+  const third = later(second, "2099-01-02T00:00:00+00:00", { app: "claude", plan: "pro-month", region: "jp", price: 99999 });
+  await push(mf, third);
+  const xml = await feed();
+  const items = [...xml.matchAll(/<item><title>(.*?)<\/title><link>(.*?)<\/link>/g)].map((m) => [m[1], m[2]]);
+  assert.equal(items.length, 2);
+  assert.match(items[0][0], /^Claude Pro 月付 · 日本涨价 \+/);
+  assert.equal(items[0][1], "https://example.test/apps/claude/pro-month");
+  assert.match(items[1][0], /^ChatGPT Plus 月付 · 土耳其降价 -/);
+  assert.match(xml, /<pubDate>Fri, 02 Jan 2099 00:00:00 GMT<\/pubDate>/);
+
+  const page = await (await mf.dispatchFetch("https://example.test/")).text();
+  assert.match(page, /<link rel="alternate" type="application\/rss\+xml" title="[^"]+" href="https:\/\/example.test\/feed.xml">/);
+});
+
+test("without migration 0013 the feed is empty rather than failing", async () => {
+  const mf = await worker(ALL.filter((f) => !f.startsWith("0013")));
+  workers.push(mf);
+  const response = await mf.dispatchFetch("https://example.test/feed.xml");
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(await response.text(), /<item>/);
+});
+
 test("without migration 0013 prices still update; after it, the stored snapshot becomes the baseline", async () => {
   const mf = await worker(ALL.filter((f) => f < "0013"));
   workers.push(mf);

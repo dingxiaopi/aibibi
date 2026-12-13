@@ -14,3 +14,5 @@ export const insertHistory = (env: Env, rows: number) =>
   env.DB.prepare(
     `INSERT OR IGNORE INTO price_history(${COLUMNS}) VALUES ${Array(rows).fill("(?,?,?,?,?,?,?)").join(",")}`,
   );
+export const allHistory = (env: Env) =>
+  env.DB.prepare(`SELECT ${COLUMNS} FROM price_history ORDER BY app,plan,region,observed_at`);

@@ -17,6 +17,7 @@ import type { AppDetailResponse, PlanBoard, RankedPrice } from "../shared/app-pr
 const price = (code: string, name: string, cny: number, display: string): RankedPrice => ({
   code, name, currency: "X", area: null, rank: 1, price: cny, display_price: display, cny,
   usd: cny / 7, vs_us: null, observed_at: "2026-12-12T00:00:00Z", source_url: "https://apps.apple.com/", mark: null,
+  vs_monthly: null,
 });
 const board = (changes: Partial<PlanBoard> = {}): PlanBoard => {
   const lowest = price("ph", "菲律宾", 104.3, "₱ 999.00");
@@ -24,7 +25,7 @@ const board = (changes: Partial<PlanBoard> = {}): PlanBoard => {
   const highest = price("co", "哥伦比亚", 190.7, "$ 99.900,00");
   return {
     plan: { id: "plus-month", label: "ChatGPT Plus", period: "month" },
-    prices: [lowest, us, highest], lowest, us, highest, save_vs_highest: 45, save_vs_us: 22, excluded: [],
+    prices: [lowest, us, highest], lowest, us, highest, save_vs_highest: 45, save_vs_us: 22, excluded: [], monthly: null,
     ...changes,
   };
 };

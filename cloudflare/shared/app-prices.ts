@@ -92,6 +92,11 @@ export type RankedPrice = RegionRef & {
   observed_at: string;
   source_url: string;
   mark: "lowest" | "highest" | null;
+  /**
+   * Yearly plans only: percent saved against twelve months of the paired monthly
+   * plan in the same region and currency; null when either price is not comparable.
+   */
+  vs_monthly: number | null;
 };
 /** Why a region has no comparable price for a plan. */
 export type ExcludedReason =
@@ -117,6 +122,8 @@ export type PlanBoard = {
   /** Percent saved buying in the cheapest region instead of the US. */
   save_vs_us: number | null;
   excluded: Excluded[];
+  /** Yearly plans only: the monthly plan `vs_monthly` compares against. */
+  monthly: PlanRef | null;
 };
 export type AppRef = {
   id: string;
@@ -230,6 +237,13 @@ export function comparable(row: SnapshotPrice, data: Snapshot, now: number) {
 
 const markKey = (app: string, region: string) => `${app}/${region}`;
 
+/** The monthly plan paired with a yearly one by id: `pro-year` pairs with `pro-month`. */
+export function monthlyPlan(data: Snapshot, plan: SnapshotPlan) {
+  if (plan.period !== "year" || !plan.id.endsWith("-year")) return null;
+  const id = plan.id.replace(/-year$/, "-month");
+  return data.plans.find((p) => p.app === plan.app && p.id === id && p.period === "month") ?? null;
+}
+
 function marks(list: SnapshotMark[] | undefined) {
   return new Set((list ?? []).filter(isStore).map((m) => markKey(m.app, m.region)));
 }
@@ -273,6 +287,19 @@ export function planBoard(
     });
   }
   usable.sort((a, b) => a.row.cny! - b.row.cny!);
+  const monthly = monthlyPlan(data, plan);
+  const monthlyRows = new Map(
+    monthly
+      ? data.prices
+          .filter((p) => p.app === app.id && p.plan === monthly.id && isStore(p) && comparable(p, data, now))
+          .map((p) => [p.region, p])
+      : [],
+  );
+  const vsMonthly = (row: SnapshotPrice) => {
+    const month = monthlyRows.get(row.region);
+    if (!month || month.currency !== row.currency || !(month.price! > 0)) return null;
+    return percent(1 - row.price! / (month.price! * 12));
+  };
   const usCny = usable.find((u) => u.region.code === "us")?.row.cny;
   const prices: RankedPrice[] = usable.map(({ region, row }, index) => ({
     ...regionRef(region),
@@ -286,6 +313,7 @@ export function planBoard(
     source_url: row.source_url,
     mark:
       usable.length < 2 ? null : index === 0 ? "lowest" : index === usable.length - 1 ? "highest" : null,
+    vs_monthly: vsMonthly(row),
   }));
   const lowest = prices[0] ?? null;
   const highest = prices.length > 1 ? prices[prices.length - 1] : null;
@@ -299,6 +327,7 @@ export function planBoard(
     save_vs_highest: lowest && highest ? percent(1 - lowest.cny / highest.cny) : null,
     save_vs_us: lowest && us ? percent(1 - lowest.cny / us.cny) : null,
     excluded,
+    monthly: monthly ? planRef(monthly) : null,
   };
 }
 

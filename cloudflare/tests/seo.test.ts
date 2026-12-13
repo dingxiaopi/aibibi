@@ -64,6 +64,42 @@ test("every page renders readable HTML, unique metadata, canonical, OG and publi
   assert.equal(titles.size, PAGES.length);
 });
 
+const jsonLd = (html: string) =>
+  [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+test("pages describe themselves with JSON-LD: breadcrumbs, local-price offers and the data FAQ", async () => {
+  const home = jsonLd(await (await call("/")).text());
+  assert.deepEqual(home.map((x) => x["@type"]), ["WebSite", "ItemList"]);
+  assert.equal(home[1].itemListElement[0].url, "https://example.test/apps/chatgpt");
+
+  const plan = jsonLd(await (await call("/apps/chatgpt/plus-year")).text());
+  assert.deepEqual(plan.map((x) => x["@type"]), ["BreadcrumbList", "SoftwareApplication"]);
+  assert.deepEqual(
+    plan[0].itemListElement.map((c: { item: string }) => c.item),
+    ["https://example.test/", "https://example.test/apps/chatgpt", "https://example.test/apps/chatgpt/plus-year"],
+  );
+  const offers = plan[1].offers as { price: number; priceCurrency: string; eligibleRegion: { name: string }; url: string }[];
+  assert.ok(offers.length > 10);
+  const us = offers.find((o) => o.eligibleRegion.name === "US")!;
+  assert.equal(us.priceCurrency, "USD");
+  assert.ok(us.url.startsWith("https://apps.apple.com/us/"));
+  assert.ok(offers.every((o) => Number.isFinite(o.price) && /^[A-Z]{3}$/.test(o.priceCurrency)));
+
+  const region = jsonLd(await (await call("/regions/tr")).text());
+  assert.equal(region[0].itemListElement.at(-1).item, "https://example.test/regions/tr");
+  const about = jsonLd(await (await call("/about")).text());
+  assert.equal(about[0]["@type"], "FAQPage");
+  assert.ok(about[0].mainEntity.length >= 5);
+  assert.deepEqual(jsonLd(await (await call("/apps/cursor")).text()), []);
+});
+
+test("a yearly plan page compares each region with twelve months of the monthly plan", async () => {
+  const html = await (await call("/apps/chatgpt/plus-year")).text();
+  assert.match(html, /<th>年付对比月付<\/th>/);
+  assert.match(html, /比月付(省|贵) \d+%/);
+  assert.doesNotMatch(await (await call("/apps/chatgpt/plus-month")).text(), /年付对比月付/);
+});
+
 test("server text is kept for crawlers behind the styled boot shell", async () => {
   for (const path of PAGES) {
     const html = await (await call(path)).text();

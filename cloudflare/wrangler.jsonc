@@ -30,6 +30,7 @@
       "/search",
       "/sitemap.xml",
       "/robots.txt",
+      "/feed.xml",
     ],
   },
   "d1_databases": [

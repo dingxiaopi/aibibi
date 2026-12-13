@@ -27,6 +27,7 @@ import {
   regionsMeta,
   selectedBoard,
   signedPercent,
+  yearlySaving,
   yuan,
   type PageMeta,
 } from "../../shared/app-store-meta";
@@ -35,6 +36,7 @@ import { loadSnapshot } from "../official-data";
 import { readHistory } from "../price-history";
 import type { PriceHistoryResponse } from "../../shared/price-history";
 import { escapeHtml, safeJson } from "./content";
+import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
 const PAGE = new RegExp(`^/(?:|about|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
@@ -47,19 +49,25 @@ type Page = PageMeta & {
   missing: boolean;
   /** The plan whose recorded price changes are added to this page. */
   history?: { app: string; plan: string };
+  /** schema.org objects, written as JSON-LD. */
+  jsonLd: Record<string, unknown>[];
 };
 
 const delta = (value: number | null) => (value === null ? "" : signedPercent(value));
 
 function boardTable(board: PlanBoard) {
   if (!board.prices.length) return "<p>暂无可比较的 App Store 价格。</p>";
+  const yearly = board.monthly !== null;
   const rows = board.prices
     .map(
       (p) =>
-        `<tr><td>${p.rank}</td><th scope="row"><a href="/regions/${p.code}">${escapeHtml(p.name)}</a></th><td>${escapeHtml(p.display_price)}</td><td>${yuan(p.cny)}</td><td>${dollars(p.usd)}</td><td>${delta(p.vs_us)}</td><td>${p.mark === "lowest" ? "最低" : p.mark === "highest" ? "最高" : ""}</td><td><time datetime="${escapeHtml(p.observed_at)}">${beijingTime(p.observed_at)}</time></td></tr>`,
+        `<tr><td>${p.rank}</td><th scope="row"><a href="/regions/${p.code}">${escapeHtml(p.name)}</a></th><td>${escapeHtml(p.display_price)}</td><td>${yuan(p.cny)}</td><td>${dollars(p.usd)}</td><td>${delta(p.vs_us)}</td>${yearly ? `<td>${p.vs_monthly === null ? "" : yearlySaving(p.vs_monthly)}</td>` : ""}<td>${p.mark === "lowest" ? "最低" : p.mark === "highest" ? "最高" : ""}</td><td><time datetime="${escapeHtml(p.observed_at)}">${beijingTime(p.observed_at)}</time></td></tr>`,
     )
     .join("");
-  return `<table><caption>${escapeHtml(planName(board.plan))} · App Store 各地区价格（按人民币折算从低到高）</caption><thead><tr><th>排名</th><th>地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th><th>状态</th><th>采集时间</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const note = board.monthly
+    ? `<p>年付与月付的对比使用同一地区的本币标价：年付 ÷（${escapeHtml(planName(board.monthly))} × 12）。</p>`
+    : "";
+  return `<table><caption>${escapeHtml(planName(board.plan))} · App Store 各地区价格（按人民币折算从低到高）</caption><thead><tr><th>排名</th><th>地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th>${yearly ? "<th>年付对比月付</th>" : ""}<th>状态</th><th>采集时间</th></tr></thead><tbody>${rows}</tbody></table>${note}`;
 }
 
 const HISTORY_SLOT = "<!--price-history-->";
@@ -82,7 +90,7 @@ function historyHtml(history: PriceHistoryResponse) {
 const notes = (data: SnapshotMeta) =>
   `<p>人民币与美元折算使用 ${escapeHtml(data.fx.source)} 汇率（${escapeHtml(data.fx.updated_at)}），仅作比较；超过 ${data.stale_days} 天未更新的价格不参与排行。<a href="/about">数据说明</a></p>`;
 
-function homePage(data: Snapshot, now: number): Page {
+function homePage(data: Snapshot, now: number, origin: string): Page {
   const list = appsResponse(data, now);
   const cards = list.apps
     .map((app) => {
@@ -98,11 +106,13 @@ function homePage(data: Snapshot, now: number): Page {
     content: `<h1>${escapeHtml(meta.title.split(" · ")[0])}</h1><p>${escapeHtml(meta.description)}</p>${cards}${notes(list)}<p><a href="/regions">按地区查看</a></p>`,
     initial: { "/api/apps": list },
     missing: false,
+    jsonLd: homeLd(origin, list),
   };
 }
 
-function aboutPage(data: Snapshot): Page {
+function aboutPage(data: Snapshot, origin: string): Page {
   return {
+    jsonLd: [aboutLd(), breadcrumbLd(origin, [{ name: "数据说明", path: "/about" }])],
     ...aboutMeta(),
     content: `<h1>数据说明</h1>${DATA_NOTES.map(([h, p]) => `<h2>${escapeHtml(h)}</h2><p>${escapeHtml(p)}</p>`).join("")}<p>最近采集：${escapeHtml(beijingTime(data.collected_at))}</p>`,
     initial: {},
@@ -110,14 +120,29 @@ function aboutPage(data: Snapshot): Page {
   };
 }
 
-function appPage(data: Snapshot, appId: string, planId: string | undefined, now: number): Page | null {
+function appPage(
+  data: Snapshot,
+  appId: string,
+  planId: string | undefined,
+  now: number,
+  origin: string,
+): Page | null {
   const detail = appDetail(data, appId, now);
   if (!detail) return null;
   const board = selectedBoard(detail, planId);
   if (planId && !board) return null;
   const meta = appMeta(detail, planId);
   const initial = { [`/api/apps/${appId}`]: detail };
-  if (!board) return { ...meta, content: `<h1>${escapeHtml(detail.app.name)}</h1>`, initial, missing: false };
+  const crumbs: Crumb[] = [{ name: detail.app.name, path: `/apps/${appId}` }];
+  if (planId && board) crumbs.push({ name: planName(board.plan), path: `/apps/${appId}/${planId}` });
+  if (!board)
+    return {
+      ...meta,
+      content: `<h1>${escapeHtml(detail.app.name)}</h1>`,
+      initial,
+      missing: false,
+      jsonLd: [breadcrumbLd(origin, crumbs)],
+    };
   const others = detail.plans
     .filter((b) => b.plan.id !== board.plan.id)
     .map((b) => `<li><a href="/apps/${appId}/${b.plan.id}">${escapeHtml(planName(b.plan))}</a>${b.lowest ? `：最低 ${escapeHtml(b.lowest.name)} 约 ${yuan(b.lowest.cny)}` : ""}</li>`)
@@ -130,10 +155,11 @@ function appPage(data: Snapshot, appId: string, planId: string | undefined, now:
     initial,
     missing: false,
     history: { app: appId, plan: board.plan.id },
+    jsonLd: [breadcrumbLd(origin, crumbs), appLd(origin, detail, board, crumbs[crumbs.length - 1].path)],
   };
 }
 
-function regionsPage(data: Snapshot, now: number): Page {
+function regionsPage(data: Snapshot, now: number, origin: string): Page {
   const list = regionsResponse(data, now);
   const link = (r: (typeof list.regions)[number]) =>
     `<li><a href="/regions/${r.code}">${escapeHtml(r.name)}</a>（${escapeHtml(r.currency)}，${r.plans} 个套餐有价格）</li>`;
@@ -150,10 +176,11 @@ function regionsPage(data: Snapshot, now: number): Page {
     content: `<h1>按地区查看 App Store 价格</h1><p>${escapeHtml(meta.description)}</p>${groups}${other.length ? `<ul>${other.map(link).join("")}</ul>` : ""}${notes(list)}`,
     initial: { "/api/regions": list },
     missing: false,
+    jsonLd: [breadcrumbLd(origin, [{ name: "按地区", path: "/regions" }])],
   };
 }
 
-function regionPage(data: Snapshot, code: string, now: number): Page | null {
+function regionPage(data: Snapshot, code: string, now: number, origin: string): Page | null {
   const detail = regionDetail(data, code, now);
   if (!detail) return null;
   const region = detail.region;
@@ -164,7 +191,7 @@ function regionPage(data: Snapshot, code: string, now: number): Page | null {
       const rows = plans
         .map(({ plan, price, total }) =>
           price
-            ? `<tr><th scope="row">${escapeHtml(planName(plan))}</th><td>${escapeHtml(price.display_price)}</td><td>${yuan(price.cny)}</td><td>${delta(price.vs_us)}</td><td>第 ${price.rank} / ${total}</td></tr>`
+            ? `<tr><th scope="row">${escapeHtml(planName(plan))}${price.vs_monthly === null ? "" : `（${yearlySaving(price.vs_monthly)}）`}</th><td>${escapeHtml(price.display_price)}</td><td>${yuan(price.cny)}</td><td>${delta(price.vs_us)}</td><td>第 ${price.rank} / ${total}</td></tr>`
             : `<tr><th scope="row">${escapeHtml(planName(plan))}</th><td colspan="4">暂无可比较价格</td></tr>`,
         )
         .join("");
@@ -177,27 +204,34 @@ function regionPage(data: Snapshot, code: string, now: number): Page | null {
     content: `<h1>${escapeHtml(region.name)} App Store AI 订阅价格</h1><p>${escapeHtml(meta.description)}</p>${sections}${notes(detail)}<p><a href="/regions">全部地区</a></p>`,
     initial: { [`/api/regions/${code}`]: detail },
     missing: false,
+    jsonLd: [
+      breadcrumbLd(origin, [
+        { name: "按地区", path: "/regions" },
+        { name: region.name, path: `/regions/${code}` },
+      ]),
+    ],
   };
 }
 
-export function buildPage(data: Snapshot, path: string, now: number): Page {
+export function buildPage(data: Snapshot, path: string, now: number, origin: string): Page {
   const parts = path.split("/").filter(Boolean);
   const page =
     parts.length === 0
-      ? homePage(data, now)
+      ? homePage(data, now, origin)
       : parts[0] === "about"
-        ? aboutPage(data)
+        ? aboutPage(data, origin)
         : parts[0] === "apps"
-          ? appPage(data, parts[1], parts[2], now)
+          ? appPage(data, parts[1], parts[2], now, origin)
           : parts.length === 1
-            ? regionsPage(data, now)
-            : regionPage(data, parts[1], now);
+            ? regionsPage(data, now, origin)
+            : regionPage(data, parts[1], now, origin);
   return (
     page ?? {
       ...notFoundMeta(),
       content: `<h1>页面不存在</h1><p>没有找到这个应用、套餐或地区。<a href="/">返回首页</a></p>`,
       initial: {},
       missing: true,
+      jsonLd: [],
     }
   );
 }
@@ -231,19 +265,22 @@ export async function renderAppStore(request: Request, env: Env) {
   headers.set("Content-Type", "text/html; charset=utf-8");
   const publicSite = env.PUBLIC_SITE === "true";
   const data = await loadSnapshot(env);
-  const page = buildPage(data, url.pathname, Date.now());
+  const origin = siteOrigin(url.origin);
+  const page = buildPage(data, url.pathname, Date.now(), origin);
   if (page.history) {
     const history = await readHistory(env, data, page.history.app, page.history.plan);
     if (history) page.initial[`/api/apps/${history.app}/${history.plan.id}/history`] = history;
     page.content = page.content.replace(HISTORY_SLOT, history ? historyHtml(history) : "");
   }
-  const canonical = siteOrigin(url.origin) + url.pathname;
+  const canonical = origin + url.pathname;
   // A demo instance shows fictitious shops and must never be indexed.
   const robots = !publicSite || DEMO_MODE || page.missing ? "noindex, nofollow" : "index, follow";
-  const tags = `<meta name="description" content="${escapeHtml(page.description)}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${escapeHtml(SITE_NAME)}"><meta name="robots" content="${robots}">`;
+  const tags = `<meta name="description" content="${escapeHtml(page.description)}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${escapeHtml(SITE_NAME)}"><meta name="robots" content="${robots}"><link rel="alternate" type="application/rss+xml" title="${escapeHtml(`${SITE_NAME} · App Store 调价记录`)}" href="${escapeHtml(origin + FEED_PATH)}">${page.jsonLd
+    .map((item) => `<script type="application/ld+json">${safeJson(item)}</script>`)
+    .join("")}`;
   const html = new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(page.title) })
-    .on('meta[name="description"],meta[name="robots"],meta[property^="og:"],link[rel="canonical"]', {
+    .on('meta[name="description"],meta[name="robots"],meta[property^="og:"],link[rel="canonical"],link[rel="alternate"][type="application/rss+xml"]', {
       element: (el) => void el.remove(),
     })
     .on("head", { element: (el) => void el.append(tags, { html: true }) })

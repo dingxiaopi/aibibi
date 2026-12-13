@@ -110,6 +110,28 @@ test("regions that cannot be compared are listed with the reason, never estimate
   assert.equal(board.us?.cny, 140);
 });
 
+test("a yearly plan compares with twelve months of its monthly plan in the same region and currency only", () => {
+  const data = fixture();
+  data.plans.push({ app: "chatgpt", id: "plus-year", label: "ChatGPT Plus 年付", period: "year" });
+  const yearly = (region: string, local: number, changes: Partial<SnapshotPrice> = {}) =>
+    price(region, local, { plan: "plus-year", ...changes });
+  data.prices.push(
+    yearly("us", 1400), // monthly 140 → 1680 a year: saves 17%
+    yearly("ph", 1248), // exactly twelve months: saves 0%
+    yearly("gb", 1500, { currency: "GBP" }), // currency differs from the monthly row: not compared
+    yearly("br", 1000), // monthly row is stale: not compared
+  );
+  const board = planBoard(data, chatgpt(data), data.plans[3], NOW);
+  assert.deepEqual(board.monthly, { id: "plus-month", label: "ChatGPT Plus", period: "month" });
+  assert.deepEqual(
+    board.prices.map((p) => [p.code, p.vs_monthly]),
+    [["br", null], ["ph", 0], ["us", 17], ["gb", null]],
+  );
+  const monthly = planBoard(data, chatgpt(data), plus(data), NOW);
+  assert.equal(monthly.monthly, null);
+  assert.ok(monthly.prices.every((p) => p.vs_monthly === null));
+});
+
 test("future observations and missing numbers are not comparable", () => {
   const data = fixture();
   data.prices = [price("us", 140, { observed_at: "2026-12-13T00:00:00Z" }), price("ph", 104, { cny: undefined })];

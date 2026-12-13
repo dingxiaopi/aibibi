@@ -2,7 +2,7 @@ import * as React from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import type { Excluded, PlanBoard, RankedPrice } from "../../shared/app-prices";
 import type { PriceChange } from "../../shared/price-history";
-import { beijingTime, money, signedPercent } from "../../shared/app-store-meta";
+import { beijingTime, money, signedPercent, yearlySaving } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
@@ -30,6 +30,20 @@ export function CurrencyToggle({
       <ToggleGroupItem value="CNY">折合人民币</ToggleGroupItem>
       <ToggleGroupItem value="USD">折合美元</ToggleGroupItem>
     </ToggleGroup>
+  );
+}
+
+/** Yearly plans: saving against twelve months of the monthly plan in the same region. */
+export function YearlySaving({ price }: { price: RankedPrice }) {
+  if (price.vs_monthly === null || price.vs_monthly === undefined) return null;
+  return (
+    <small
+      className="store-yearly"
+      data-tone={price.vs_monthly > 0 ? "cheaper" : price.vs_monthly < 0 ? "pricier" : undefined}
+      title="同一地区本币标价：年付 ÷（月付 × 12）"
+    >
+      {yearlySaving(price.vs_monthly)}
+    </small>
   );
 }
 
@@ -126,6 +140,7 @@ export function PriceRanking({
                   {change.pct < 0 ? "降价" : "涨价"} {signedPercent(change.pct)}
                 </small>
               )}
+              <YearlySaving price={price} />
             </span>
             <a className="store-local" href={price.source_url} target="_blank" rel="noreferrer" title="打开该地区 App Store 页面">
               {price.display_price}
