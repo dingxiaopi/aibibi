@@ -1,4 +1,5 @@
 import * as React from "react";
+import { RegionPicker, usePreference } from "@/components/region-picker";
 import { Search } from "lucide-react";
 import { AREAS, AREA_NAMES, type AppDetailResponse, type Area } from "../../shared/app-prices";
 import { appMeta, beijingTime, planName, selectedBoard } from "../../shared/app-store-meta";
@@ -7,6 +8,7 @@ import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -18,13 +20,20 @@ import {
   converted,
 } from "@/components/app-prices";
 import { navigate } from "../lib/navigation";
-import { APP_BRAND, useAppDetail, useCurrency, usePageMeta, usePriceHistory, type Currency } from "../lib/app-store";
+import {
+  APP_BRAND,
+  useAppDetail,
+  useCurrency,
+  usePageMeta,
+  usePriceHistory,
+  type Currency,
+} from "../lib/app-store";
 import { PriceHistory } from "@/components/price-history";
 import { recentChanges } from "../../shared/price-history";
 import { NotFound } from "./store-not-found";
 import "./app-store.css";
 
-type View = "regions" | "plans";
+type View = "regions" | "plans" | "history";
 
 export function StoreApp({ app, plan }: { app: string; plan?: string }) {
   const { data, error, retry } = useAppDetail(app);
@@ -76,12 +85,13 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
           aria-label="对比方式"
         >
           <ToggleGroupItem value="regions">地区对比</ToggleGroupItem>
+          <ToggleGroupItem value="history">价格走势</ToggleGroupItem>
           <ToggleGroupItem value="plans">套餐对比</ToggleGroupItem>
         </ToggleGroup>
         <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
-      {view === "regions" ? (
-        <RegionView data={data} planId={board.plan.id} currency={currency} />
+      {view !== "plans" ? (
+        <RegionView trend={view === "history"} data={data} planId={board.plan.id} currency={currency} />
       ) : (
         <PlanView data={data} currency={currency} />
       )}
@@ -98,12 +108,26 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
   );
 }
 
-function RegionView({ data, planId, currency }: { data: AppDetailResponse; planId: string; currency: Currency }) {
+function RegionView({
+  data,
+  planId,
+  currency,
+  trend,
+}: {
+  trend: boolean;
+  data: AppDetailResponse;
+  planId: string;
+  currency: Currency;
+}) {
   const board = data.plans.find((b) => b.plan.id === planId)!;
-  const { data: history } = usePriceHistory(data.app.id, planId);
+  const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
   const [area, setArea] = React.useState<Area | "all">("all");
   const [query, setQuery] = React.useState("");
+  const [code, setCode] = usePreference("bijia-region", "us");
+  const regions = [...board.prices, ...board.excluded];
+  const region = regions.find((r) => r.code === code) ?? regions.find((r) => r.code === "us") ?? regions[0];
+  const base = board.prices.find((r) => r.code === region?.code);
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
   const text = query.trim().toLowerCase();
   const prices = board.prices.filter(
@@ -113,6 +137,18 @@ function RegionView({ data, planId, currency }: { data: AppDetailResponse; planI
   );
   return (
     <>
+      <Select value={planId} onValueChange={(id) => navigate(`/apps/${data.app.id}/${id}`)}>
+        <SelectTrigger className="mobile-plan" aria-label="选择套餐">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {data.plans.map(({ plan }) => (
+            <SelectItem key={plan.id} value={plan.id}>
+              {planName(plan)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <div className="store-plans" role="tablist" aria-label="选择套餐">
         {data.plans.map((b) => (
           <button
@@ -127,53 +163,79 @@ function RegionView({ data, planId, currency }: { data: AppDetailResponse; planI
           </button>
         ))}
       </div>
-      <SummaryCards board={board} currency={currency} />
-      <section className="store-panel">
-        <div className="store-panel-head">
-          <h2>{planName(board.plan)} · 全球价格排行</h2>
-          <div className="store-filters">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={area}
-              onValueChange={(next) => next && setArea(next as Area | "all")}
-              aria-label="按洲筛选"
-            >
-              <ToggleGroupItem value="all">全部</ToggleGroupItem>
-              {areas.map((a) => (
-                <ToggleGroupItem key={a} value={a}>
-                  {AREA_NAMES[a]}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <label className="store-search">
-              <Search size={14} aria-hidden="true" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="搜地区或币种"
-                aria-label="搜地区或币种"
-              />
-            </label>
-          </div>
-        </div>
-        <p className="store-caption">
-          按折算价从低到高排列；百分比是相对美区同一套餐。点击本币标价可打开该地区的 App Store 页面。
-          标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。
-          {board.monthly && (
-            <>
-              {" "}
-              「比月付省」用同一地区的本币标价计算：年付 ÷（
-              <Link href={`/apps/${data.app.id}/${board.monthly.id}`}>{planName(board.monthly)}</Link> × 12），不受汇率影响。
-            </>
+      {trend ? (
+        history ? (
+          <PriceHistory history={history} currency={currency} />
+        ) : error ? (
+          <RequestError message={error} retry={retry} />
+        ) : (
+          <p role="status">正在读取价格走势…</p>
+        )
+      ) : (
+        <>
+          {region && (
+            <div className="store-toolbar">
+              <RegionPicker regions={regions} code={region.code} onChange={setCode} />
+            </div>
           )}
-        </p>
-        <PriceRanking prices={prices} currency={currency} total={board.prices.length} changes={changes} />
-        <ExcludedRegions excluded={board.excluded} />
-      </section>
-      <PriceHistory history={history ?? null} currency={currency} />
+          <SummaryCards board={board} currency={currency} base={base} region={region} />
+          <section className="store-panel">
+            <div className="store-panel-head">
+              <h2>{planName(board.plan)} · 全球价格排行</h2>
+              <div className="store-filters">
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={area}
+                  onValueChange={(next) => next && setArea(next as Area | "all")}
+                  aria-label="按洲筛选"
+                >
+                  <ToggleGroupItem value="all">全部</ToggleGroupItem>
+                  {areas.map((a) => (
+                    <ToggleGroupItem key={a} value={a}>
+                      {AREA_NAMES[a]}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+                <label className="store-search">
+                  <Search size={14} aria-hidden="true" />
+                  <Input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="搜地区或币种"
+                    aria-label="搜地区或币种"
+                  />
+                </label>
+              </div>
+            </div>
+            <p className="store-caption">
+              按折算价从低到高排列；{base ? `百分比相对${base.name}同一套餐。` : "所选地区暂无可比价格。"}
+              点击折算价查看详情。 标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。
+              {board.monthly && (
+                <>
+                  {" "}
+                  「比月付省」用同一地区的本币标价计算：年付 ÷（
+                  <Link href={`/apps/${data.app.id}/${board.monthly.id}`}>{planName(board.monthly)}</Link> ×
+                  12），不受汇率影响。
+                </>
+              )}
+            </p>
+            <PriceRanking
+              key={planId}
+              plan={planName(board.plan)}
+              base={base}
+              onSelect={setCode}
+              prices={prices}
+              currency={currency}
+              total={board.prices.length}
+              changes={changes}
+            />
+            <ExcludedRegions excluded={board.excluded} />
+          </section>
+        </>
+      )}
     </>
   );
 }
@@ -195,7 +257,12 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
         <h2>{data.app.name} 各套餐 · 按地区对比</h2>
         <label className="store-search">
           <Search size={14} aria-hidden="true" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜地区或币种" aria-label="搜地区或币种" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜地区或币种"
+            aria-label="搜地区或币种"
+          />
         </label>
       </div>
       <p className="store-caption">
