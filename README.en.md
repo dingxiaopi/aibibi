@@ -28,6 +28,7 @@ npm run demo
 Open <http://127.0.0.1:8787>. The demo serves the price snapshot bundled with the repository from an isolated
 local database. It needs no Cloudflare login and does not contact the App Store.
 If the port is taken, use `npm run demo -- --port 8790`.
+Add `--plain` to hide the demo notice and see the site as it looks in production (data and database stay local; no analytics).
 
 ## What it does
 

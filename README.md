@@ -24,7 +24,8 @@ npm run demo
 ```
 
 打开 <http://127.0.0.1:8787>。演示使用仓库自带的价格快照和独立本地数据库，
-不需要 Cloudflare 登录，也不访问 App Store。端口被占用时使用 `npm run demo -- --port 8790`。
+不需要 Cloudflare 登录，也不访问 App Store。端口被占用时使用 `npm run demo -- --port 8790`；
+加 `--plain` 可以去掉演示提示条，按线上的样子查看（数据和数据库仍然是本地的，不加载统计脚本）。
 
 ## 能做什么
 

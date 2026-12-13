@@ -7,11 +7,13 @@ const portIndex = args.indexOf("--port");
 const port = portIndex < 0 ? 8787 : Number(args[portIndex + 1]);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid demo port");
 const prepareOnly = args.includes("--prepare-only");
+// --plain shows the site as it looks in production: no demo notice. Data, database and analytics stay local.
+const plain = args.includes("--plain");
 const directory = fromRoot("cloudflare/.local");
 mkdirSync(directory, { recursive: true });
 const sitePath = fromRoot("cloudflare/.local/demo-site.json");
 writeFileSync(sitePath, JSON.stringify({ ...JSON.parse(readFileSync(fromRoot("config/site.json"), "utf8")),
-  url: `http://127.0.0.1:${port}`, demo: true, analyticsId: "", analyticsScript: "", redirectHosts: [] }));
+  url: `http://127.0.0.1:${port}`, demo: !plain, analyticsId: "", analyticsScript: "", redirectHosts: [] }));
 const configPath = fromRoot("cloudflare/wrangler.demo.jsonc");
 const generic = readFileSync(fromRoot("cloudflare/wrangler.jsonc"), "utf8");
 writeFileSync(configPath, generic.replace('"name": "aibibi"', '"name": "aibibi-demo"')
@@ -30,7 +32,7 @@ try {
   run(process.execPath, ["scripts/wrangler.mjs", "d1", "migrations", "apply", "DB", "--local", "--persist-to", persist]);
   run("npm", ["run", "web:build"]);
   if (!prepareOnly) {
-    console.log(`Demo: http://127.0.0.1:${port} (bundled App Store snapshot, isolated database, noindex)`);
+    console.log(`Demo: http://127.0.0.1:${port} (bundled App Store snapshot, isolated database${plain ? ", no demo notice" : ", noindex"})`);
     const child = spawn(process.execPath, ["scripts/wrangler.mjs", "dev", "--local", "--port", String(port), "--persist-to", persist],
       { cwd: fromRoot("cloudflare"), env, stdio: "inherit" });
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
