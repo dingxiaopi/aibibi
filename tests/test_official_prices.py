@@ -55,6 +55,12 @@ class ConfigTests(unittest.TestCase):
         self.assertGreaterEqual(len(REGIONS), 40)
         self.assertEqual({r['area'] for r in REGIONS}, {'americas', 'europe', 'asia', 'africa', 'oceania'})
 
+    def test_only_the_us_and_canada_are_tax_exclusive_and_only_canada_has_a_rate_range(self):
+        taxed = {r['code']: r['tax'] for r in REGIONS if 'tax' in r}
+        self.assertEqual(set(taxed), {'us', 'ca'})
+        self.assertNotIn('min', taxed['us'])
+        self.assertEqual((taxed['ca']['min'], taxed['ca']['max']), (0.05, 0.15))
+
     def test_invalid_config_is_rejected(self):
         data = json.loads(CONFIG.read_text())
         broken = [
@@ -63,6 +69,10 @@ class ConfigTests(unittest.TestCase):
             {**data, 'plans': [{**data['plans'][0], 'name': '('}]},
             {**data, 'apps': [{**data['apps'][0], 'featured': 'pro-month'}] + data['apps'][1:]},
         ]
+        tax = {'included': False, 'note': 'n', 'source': 'https://example.test/'}
+        for bad in ({**tax, 'included': True}, {**tax, 'source': 'http://x'}, {**tax, 'min': 0.1},
+                    {**tax, 'min': 0.2, 'max': 0.1}, {**tax, 'min': 0, 'max': 1}):
+            broken.append({**data, 'regions': [{**data['regions'][0], 'tax': bad}] + data['regions'][1:]})
         for value in broken:
             with self.subTest(), tempfile.TemporaryDirectory() as tmp:
                 path = Path(tmp) / 'app-store.json'

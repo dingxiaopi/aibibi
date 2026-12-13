@@ -28,6 +28,7 @@ npm run demo
 Open <http://127.0.0.1:8787>. The demo serves the price snapshot bundled with the repository from an isolated
 local database. It needs no Cloudflare login and does not contact the App Store.
 If the port is taken, use `npm run demo -- --port 8790`.
+Add `--plain` to hide the demo notice and see the site as it looks in production (data and database stay local; no analytics).
 
 ## What it does
 
@@ -39,6 +40,7 @@ If the port is taken, use `npm run demo -- --port 8790`.
 - **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and
   rankings mark regions whose price changed in the last 30 days.
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
+- **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
 - **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.
 - **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
 - **Server-side rendering**: each page has its own title, description and canonical URL; the sitemap follows the data.

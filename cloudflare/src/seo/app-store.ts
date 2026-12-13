@@ -27,6 +27,8 @@ import {
   regionsMeta,
   selectedBoard,
   signedPercent,
+  taxLine,
+  taxRange,
   yearlySaving,
   yuan,
   type PageMeta,
@@ -61,13 +63,17 @@ function boardTable(board: PlanBoard) {
   const rows = board.prices
     .map(
       (p) =>
-        `<tr><td>${p.rank}</td><th scope="row"><a href="/regions/${p.code}">${escapeHtml(p.name)}</a></th><td>${escapeHtml(p.display_price)}</td><td>${yuan(p.cny)}</td><td>${dollars(p.usd)}</td><td>${delta(p.vs_us)}</td>${yearly ? `<td>${p.vs_monthly === null ? "" : yearlySaving(p.vs_monthly)}</td>` : ""}<td>${p.mark === "lowest" ? "最低" : p.mark === "highest" ? "最高" : ""}</td><td><time datetime="${escapeHtml(p.observed_at)}">${beijingTime(p.observed_at)}</time></td></tr>`,
+        `<tr><td>${p.rank}</td><th scope="row"><a href="/regions/${p.code}">${escapeHtml(p.name)}</a></th><td>${escapeHtml(p.display_price)}${p.tax ? "（不含税）" : ""}</td><td>${yuan(p.cny)}${p.tax ? `<br><small>${escapeHtml(taxLine(p.cny, p.tax, "CNY"))}</small>` : ""}</td><td>${dollars(p.usd)}</td><td>${delta(p.vs_us)}</td>${yearly ? `<td>${p.vs_monthly === null ? "" : yearlySaving(p.vs_monthly)}</td>` : ""}<td>${p.mark === "lowest" ? "最低" : p.mark === "highest" ? "最高" : ""}</td><td><time datetime="${escapeHtml(p.observed_at)}">${beijingTime(p.observed_at)}</time></td></tr>`,
     )
     .join("");
   const note = board.monthly
     ? `<p>年付与月付的对比使用同一地区的本币标价：年付 ÷（${escapeHtml(planName(board.monthly))} × 12）。</p>`
     : "";
-  return `<table><caption>${escapeHtml(planName(board.plan))} · App Store 各地区价格（按人民币折算从低到高）</caption><thead><tr><th>排名</th><th>地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th>${yearly ? "<th>年付对比月付</th>" : ""}<th>状态</th><th>采集时间</th></tr></thead><tbody>${rows}</tbody></table>${note}`;
+  const untaxed = board.prices.filter((p) => p.tax).map((p) => p.name);
+  const taxNote = untaxed.length
+    ? `<p>${escapeHtml(untaxed.join("、"))}的 App Store 标价不含税，结账时另加税；排行按标价计算。</p>`
+    : "";
+  return `${taxNote}<table><caption>${escapeHtml(planName(board.plan))} · App Store 各地区价格（按人民币折算从低到高）</caption><thead><tr><th>排名</th><th>地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th>${yearly ? "<th>年付对比月付</th>" : ""}<th>状态</th><th>采集时间</th></tr></thead><tbody>${rows}</tbody></table>${note}`;
 }
 
 const HISTORY_SLOT = "<!--price-history-->";
@@ -199,9 +205,12 @@ function regionPage(data: Snapshot, code: string, now: number, origin: string): 
     })
     .join("");
   const meta = regionMeta(detail);
+  const tax = region.tax
+    ? `<p>${escapeHtml(region.name)} App Store 的标价不含税：${escapeHtml(region.tax.note)}。${taxRange(region.tax) ? `按 ${taxRange(region.tax)} 估算含税价区间，仅供参考。` : "各地税率不同，本站不估算含税价。"}<a href="${escapeHtml(region.tax.source)}" rel="noreferrer">税率来源</a></p>`
+    : "";
   return {
     ...meta,
-    content: `<h1>${escapeHtml(region.name)} App Store AI 订阅价格</h1><p>${escapeHtml(meta.description)}</p>${sections}${notes(detail)}<p><a href="/regions">全部地区</a></p>`,
+    content: `<h1>${escapeHtml(region.name)} App Store AI 订阅价格</h1><p>${escapeHtml(meta.description)}</p>${tax}${sections}${notes(detail)}<p><a href="/regions">全部地区</a></p>`,
     initial: { [`/api/regions/${code}`]: detail },
     missing: false,
     jsonLd: [

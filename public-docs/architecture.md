@@ -59,11 +59,20 @@ Each region's yearly price is compared with twelve times its monthly price in
 the same region and currency, using local list prices only, so exchange rates
 play no part. Without a comparable monthly price the comparison is left empty.
 
+## Tax
+
+Apple lists every storefront tax-inclusive except the United States and Canada.
+Those two regions carry a `tax` rule in `config/app-store.json`, read at build
+time (`shared/region-tax.ts`), not from the snapshot. Prices are labelled as
+excluding tax; Canada also shows an estimated checkout range from its published
+5%–15% combined rate, and the US shows none because rates vary by state. Rankings
+always use list prices.
+
 ## Structured data
 
 SSR pages add JSON-LD: breadcrumbs, the home page's app list, a
 `SoftwareApplication` with one `Offer` per ranked region (local list price and
-currency, `validFrom` = observation time) and the data notes as `FAQPage`.
+currency, `validFrom` = observation time, `valueAddedTaxIncluded`) and the data notes as `FAQPage`.
 Converted amounts are never published as offers.
 
 ## Pages and URLs

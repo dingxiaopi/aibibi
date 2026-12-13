@@ -5,7 +5,8 @@ import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
-import { CurrencyToggle, StoreLink, VsUs, YearlySaving, converted } from "@/components/app-prices";
+import { CurrencyToggle, StoreLink, TaxNote, VsUs, YearlySaving, converted } from "@/components/app-prices";
+import { taxRange } from "../../shared/app-store-meta";
 import {
   APP_BRAND,
   REASON_NAMES,
@@ -86,6 +87,13 @@ export function StoreRegion({ code }: { code: string }) {
           {region.area ? ` · ${AREA_NAMES[region.area]}` : ""} · 采集于 {beijingTime(data.collected_at)}。
           排名是该套餐在全部可比地区中从便宜到贵的位置。
         </p>
+        {region.tax && (
+          <p className="store-tax-notice">
+            {region.name} App Store 的标价不含税：{region.tax.note}。
+            {taxRange(region.tax) ? `下方按 ${taxRange(region.tax)} 估算含税价区间，仅供参考。` : "各地税率不同，本站不估算含税价。"}
+            <StoreLink href={region.tax.source}>税率来源</StoreLink>
+          </p>
+        )}
         <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
       {data.apps.map(({ app, status, store_url, plans }) => (
@@ -112,7 +120,10 @@ export function StoreRegion({ code }: { code: string }) {
                   {price ? (
                     <>
                       <span className="store-local">{price.display_price}</span>
-                      <b className="store-converted">{converted(price, currency)}</b>
+                      <b className="store-converted">
+                        {converted(price, currency)}
+                        <TaxNote price={price} currency={currency} compact />
+                      </b>
                       <VsUs price={price} />
                       <span className="store-rank-of" data-mark={price.mark ?? undefined}>
                         第 {price.rank} / {total}

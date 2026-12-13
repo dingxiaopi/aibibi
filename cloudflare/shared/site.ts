@@ -9,6 +9,9 @@ export const SITE_REDIRECT_HOSTS: string[] = config.redirectHosts;
 export const ANALYTICS_SCRIPT = config.analyticsScript;
 export const ANALYTICS_ID = config.analyticsId;
 export const DEMO_MODE = config.demo;
+export const TELEGRAM_GROUP = config.telegramGroup;
+export const TELEGRAM_QR = config.telegramQr;
+export const SITE_NETWORK = config.siteNetwork;
 export const siteOrigin = (requestOrigin: string) => {
   const url = new URL(requestOrigin);
   return url.origin === SITE_URL || SITE_REDIRECT_HOSTS.includes(url.host)

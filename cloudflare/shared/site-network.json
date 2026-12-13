@@ -1,0 +1,45 @@
+{
+  "updated": "2026-12-13",
+  "sites": [
+    {
+      "id": "haowenji",
+      "name": "好文集",
+      "url": "https://haowenji.com",
+      "icon": "https://haowenji.com/brand/haowenji-mark.svg",
+      "description": {
+        "zh": "精选 AI 工具教程与实战好文。",
+        "en": "Curated Chinese articles on AI tools and practice."
+      }
+    },
+    {
+      "id": "aibibi",
+      "name": "AI比比",
+      "url": "https://aibibi.app",
+      "icon": "https://aibibi.app/brand/favicon.svg",
+      "description": {
+        "zh": "比较 ChatGPT、Claude 等订阅在各地区的价格。",
+        "en": "Compare AI subscription prices across App Store regions."
+      }
+    },
+    {
+      "id": "aishowreel",
+      "name": "AI Showreel",
+      "url": "https://aishowreel.dev",
+      "icon": "https://aishowreel.dev/favicon.svg",
+      "description": {
+        "zh": "按模型浏览 AI 做出来的 3D、短片和小游戏。",
+        "en": "Browse 3D scenes, films and games made with AI models."
+      }
+    },
+    {
+      "id": "dingxiaopi",
+      "name": "丁小屁",
+      "url": "https://dingxiaopi.com",
+      "icon": "https://dingxiaopi.com/favicon.svg",
+      "description": {
+        "zh": "我的个人站：文章、工具导航和好物推荐。",
+        "en": "My personal site: posts, tools and picks."
+      }
+    }
+  ]
+}

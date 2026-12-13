@@ -65,6 +65,13 @@ export function appLd(origin: string, detail: AppDetailResponse, board: PlanBoar
       priceCurrency: price.currency,
       eligibleRegion: { "@type": "Country", name: price.code.toUpperCase() },
       url: price.source_url,
+      priceSpecification: {
+        "@type": "PriceSpecification",
+        price: price.price,
+        priceCurrency: price.currency,
+        // Apple lists every storefront tax-inclusive except the US and Canada.
+        valueAddedTaxIncluded: price.tax === null,
+      },
       // The observation time, not a promise the price still holds.
       validFrom: price.observed_at,
     })),

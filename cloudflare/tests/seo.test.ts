@@ -93,6 +93,21 @@ test("pages describe themselves with JSON-LD: breadcrumbs, local-price offers an
   assert.deepEqual(jsonLd(await (await call("/apps/cursor")).text()), []);
 });
 
+test("tax-exclusive prices are labelled: US without an estimate, Canada with a range and its source", async () => {
+  const plan = await (await call("/apps/chatgpt/plus-month")).text();
+  assert.match(plan, /(美国|加拿大)、(美国|加拿大)的 App Store 标价不含税/);
+  assert.match(plan, /不含税 · 含税约 ¥[\d,.]+–¥[\d,.]+/);
+  assert.match(plan, /不含税 · 结账另加销售税/);
+  const offers = jsonLd(plan)[1].offers as { eligibleRegion: { name: string }; priceSpecification: { valueAddedTaxIncluded: boolean } }[];
+  const included = (code: string) => offers.find((o) => o.eligibleRegion.name === code)!.priceSpecification.valueAddedTaxIncluded;
+  assert.deepEqual([included("US"), included("CA"), included("JP")], [false, false, true]);
+  const ca = await (await call("/regions/ca")).text();
+  assert.match(ca, /按 5%–15% 估算含税价区间/);
+  assert.match(ca, /canada\.ca/);
+  assert.match(await (await call("/regions/us")).text(), /本站不估算含税价/);
+  assert.doesNotMatch(await (await call("/regions/jp")).text(), /不含税/);
+});
+
 test("a yearly plan page compares each region with twelve months of the monthly plan", async () => {
   const html = await (await call("/apps/chatgpt/plus-year")).text();
   assert.match(html, /<th>年付对比月付<\/th>/);

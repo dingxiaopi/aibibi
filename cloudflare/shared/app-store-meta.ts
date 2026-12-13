@@ -3,6 +3,7 @@
  * Shared by the server-rendered HTML and the browser so both say the same thing.
  */
 import { SITE_NAME } from "./site";
+import { withTax, type RegionTax } from "./region-tax";
 import type {
   AppDetailResponse,
   AppsResponse,
@@ -20,6 +21,20 @@ export const dollars = (value: number) => `$${grouped(value.toFixed(2))}`;
 export const money = (value: number, currency: "CNY" | "USD") =>
   currency === "USD" ? dollars(value) : yuan(value);
 export const signedPercent = (value: number) => `${value > 0 ? "+" : ""}${value}%`;
+
+/** "5%–15%" for a published rate range, otherwise null. */
+export function taxRange(tax: RegionTax | null) {
+  if (!tax || tax.min === undefined || tax.max === undefined) return null;
+  const pct = (value: number) => `${Math.round(value * 1000) / 10}%`;
+  return `${pct(tax.min)}–${pct(tax.max)}`;
+}
+
+/** One line on a tax-exclusive price: the estimated checkout range, or that tax is added. */
+export function taxLine(amount: number, tax: RegionTax | null, currency: "CNY" | "USD") {
+  if (!tax) return null;
+  const range = withTax(amount, tax);
+  return range ? `不含税 · 含税约 ${money(range[0], currency)}–${money(range[1], currency)}` : "不含税 · 结账另加销售税";
+}
 
 /** A yearly price against twelve months of the monthly plan in the same region. */
 export function yearlySaving(value: number) {
@@ -122,7 +137,7 @@ export const DATA_NOTES: [string, string][] = [
   ],
   [
     "税费",
-    "App Store 标价的税费口径因地区而异，例如美国、加拿大的标价不含销售税，多数地区已含税。请以 App Store 结账页面为准。",
+    "按 Apple 的说明，除美国和加拿大外，各地区 App Store 标价都已含税；美国、加拿大在结账时另加销售税，页面标为「不含税」。加拿大按税务局公布的 GST/HST 与省税合计 5%–15% 估算含税价区间；美国各州税率不同，不做估算。排行始终按标价，不按估算价。实际扣款以 App Store 结账页面为准。",
   ],
   [
     "哪些地区不参与排行",

@@ -33,8 +33,10 @@
   ],
   "not_plans": ["Credits", "Tokens?\\b", "^\\d+ ?[GT][Bo]$"],
   "regions": [
-    {"code": "us", "name": "美国", "currency": "USD", "storefront": "143441", "area": "americas"},
-    {"code": "ca", "name": "加拿大", "currency": "CAD", "storefront": "143455", "area": "americas"},
+    {"code": "us", "name": "美国", "currency": "USD", "storefront": "143441", "area": "americas",
+     "tax": {"included": false, "note": "结账时另加销售税，税率由州和地方决定，部分州不对数字订阅征税", "source": "https://developer.apple.com/help/glossary/price"}},
+    {"code": "ca", "name": "加拿大", "currency": "CAD", "storefront": "143455", "area": "americas",
+     "tax": {"included": false, "min": 0.05, "max": 0.15, "note": "结账时另加 GST/HST，部分省份另加 PST 或 QST，合计 5%（阿尔伯塔及三个地区）至 15%（新不伦瑞克、纽芬兰与拉布拉多、爱德华王子岛）", "source": "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate/calculator.html"}},
     {"code": "mx", "name": "墨西哥", "currency": "MXN", "storefront": "143468", "area": "americas"},
     {"code": "br", "name": "巴西", "currency": "BRL", "storefront": "143503", "area": "americas"},
     {"code": "ar", "name": "阿根廷", "currency": "USD", "storefront": "143505", "area": "americas"},

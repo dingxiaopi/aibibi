@@ -11,6 +11,9 @@ our installed Radix primitives; loading animations respect reduced motion.
 The existing Radix dependencies are retained. `components.json` uses the
 schema-supported `radix-nova` style.
 
+Dialog was added 2026-12-13 from the same registry with the same adaptations
+(Lucide `XIcon`, `data-[state=…]` selectors, Chinese close label).
+
 License: MIT, retained in `LICENSE.shadcn`.
 Upstream: https://github.com/shadcn-ui/ui
 

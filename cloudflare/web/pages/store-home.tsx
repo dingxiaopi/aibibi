@@ -1,36 +1,67 @@
-import { ArrowRight } from "lucide-react";
+import { RegionPicker, usePreference } from "@/components/region-picker";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ArrowRight, LayoutGrid, List } from "lucide-react";
 import { AREAS, AREA_NAMES } from "../../shared/app-prices";
-import { APP_NAMES, homeMeta, planName } from "../../shared/app-store-meta";
+import { homeMeta, planName } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { CurrencyToggle, converted } from "@/components/app-prices";
-import { APP_BRAND, useApps, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
+import { REASON_NAMES, APP_BRAND, useApps, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
 import "./app-store.css";
 
 export function StoreHome() {
   const { data, error, retry } = useApps();
   const regions = useRegions();
   const [currency, setCurrency] = useCurrency();
+  const [code, setCode] = usePreference("bijia-region", "us");
+  const [layout, setLayout] = usePreference("bijia-layout", "cards");
+  const options = regions.data?.regions ?? [];
+  const region = options.find((r) => r.code === code) ?? options.find((r) => r.code === "us") ?? options[0];
   usePageMeta(homeMeta(data));
   if (!data)
-    return error ? <RequestError message={error} retry={retry} /> : <PageSkeleton variant="table" label="正在读取价格…" />;
+    return error ? (
+      <RequestError message={error} retry={retry} />
+    ) : (
+      <PageSkeleton variant="table" label="正在读取价格…" />
+    );
   return (
     <>
       <div className="catalog-page-title store-hero">
-        <h1>AI 订阅哪个区的 App Store 最便宜？</h1>
+        <h1>AI 订阅，哪个区最便宜？</h1>
         <p>
-          对比 {APP_NAMES} 在 {data.regions} 个地区 App Store
-          的订阅价格。本币标价按汇率折算，逐条保留采集时间，超过 {data.stale_days}{" "}
-          天的价格不参与排行。
+          对比 {data.apps.length} 款 AI 应用在 {data.regions} 个地区的 App Store 标价，仅展示近 {data.stale_days}{" "}
+          天的有效价格。
         </p>
-        <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
-      <div className="store-apps">
+      <div className="store-toolbar home-controls">
+        {region && <RegionPicker regions={options} code={region.code} onChange={setCode} />}
+        <CurrencyToggle value={currency} onChange={setCurrency} />
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={layout}
+          onValueChange={setLayout}
+          aria-label="首页布局"
+        >
+          <ToggleGroupItem value="cards" aria-label="卡片视图" title="卡片视图">
+            <LayoutGrid size={15} />
+          </ToggleGroupItem>
+          <ToggleGroupItem value="list" aria-label="列表视图" title="列表视图">
+            <List size={16} />
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <div className="store-apps" data-layout={layout}>
         {data.apps.map((app) => {
           const board = app.featured;
           const lowest = board?.lowest;
+          const base = board?.prices.find((r) => r.code === (region?.code ?? code));
+          const missing = board?.excluded.find((r) => r.code === (region?.code ?? code));
+          const saving = base && lowest && base.cny > 0 ? Math.round((1 - lowest.cny / base.cny) * 100) : null;
           return (
             <article className="store-app-card" key={app.id}>
               <header>
@@ -44,14 +75,31 @@ export function StoreHome() {
               </header>
               {board && lowest ? (
                 <Link className="store-app-headline" href={`/apps/${app.id}/${board.plan.id}`}>
-                  <span>{planName(board.plan)} 最低</span>
-                  <strong>{converted(lowest, currency)}</strong>
-                  <small>
-                    {lowest.name} · {lowest.display_price}
-                    {board.save_vs_us !== null && lowest.code !== "us" && (
-                      <em data-tone="cheaper">比美区省 {board.save_vs_us}%</em>
-                    )}
-                  </small>
+                  <span className="offer-label">{planName(board.plan)}</span>
+                  <div>
+                    <span>全球最低 · {lowest.name}</span>
+                    <strong>{converted(lowest, currency)}</strong>
+                    <small>
+                      {lowest.display_price}
+                      {lowest.tax && " · 不含税"}
+                    </small>
+                  </div>
+                  <div>
+                    <span>{base?.name ?? missing?.name ?? region?.name}标价</span>
+                    <strong>{base ? converted(base, currency) : "—"}</strong>
+                    <small>
+                      {base
+                        ? base.display_price + (base.tax ? " · 不含税" : "")
+                        : missing
+                          ? REASON_NAMES[missing.reason]
+                          : "暂无可比价格"}
+                    </small>
+                  </div>
+                  {saving !== null && (
+                    <em>
+                      {saving > 0 ? `可省 ${saving}%` : base?.cny === lowest.cny ? "已是最低" : "差价不足 1%"}
+                    </em>
+                  )}
                 </Link>
               ) : (
                 <p className="store-empty">主推套餐暂无可比较价格。</p>
@@ -79,7 +127,7 @@ export function StoreHome() {
                   {app.unavailable.length > 0 && ` · ${app.unavailable.map((r) => r.name).join("、")}未上架`}
                 </span>
                 <Link href={`/apps/${app.id}`}>
-                  全球排行 <ArrowRight size={13} aria-hidden="true" />
+                  {layout === "list" ? "全部套餐" : "全球排行"} <ArrowRight size={13} aria-hidden="true" />
                 </Link>
               </footer>
             </article>

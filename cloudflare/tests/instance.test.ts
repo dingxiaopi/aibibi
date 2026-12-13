@@ -27,6 +27,25 @@ test("public site defaults disable analytics; local overrides contain only publi
   }
 });
 
+test("operator links are off by default and validated when set", () => {
+  const directory = mkdtempSync(join(tmpdir(), "aibibi-site-"));
+  try {
+    const path = join(directory, "site.json");
+    writeFileSync(path, JSON.stringify({}));
+    const site = loadSiteConfig({ BIJIA_SITE_CONFIG: path });
+    assert.equal(site.telegramGroup, "");
+    assert.equal(site.siteNetwork, "");
+    writeFileSync(path, JSON.stringify({ telegramGroup: "https://t.me/+abc", telegramQr: "/brand/qr.png", siteNetwork: "https://example.com/sites.json" }));
+    assert.equal(loadSiteConfig({ BIJIA_SITE_CONFIG: path }).telegramQr, "/brand/qr.png");
+    writeFileSync(path, JSON.stringify({ siteNetwork: "http://example.com/sites.json" }));
+    assert.throws(() => loadSiteConfig({ BIJIA_SITE_CONFIG: path }), /HTTPS/);
+    writeFileSync(path, JSON.stringify({ telegramQr: "https://example.com/qr.png" }));
+    assert.throws(() => loadSiteConfig({ BIJIA_SITE_CONFIG: path }), /local asset/);
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
 test("demo instances render the bundled App Store snapshot but are never indexed", async () => {
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true, script: await workerScript({ demo: true, name: "Demo instance" }),

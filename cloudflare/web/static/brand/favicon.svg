@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <title>AI比比</title>
-  <rect width="96" height="96" rx="22" fill="#0e1723"/>
-  <g transform="translate(12 25) scale(.72)">
-    <g stroke="#38bde6" stroke-width="8" stroke-linecap="round">
-      <path d="M13 9v31"/>
-      <circle cx="26" cy="40" r="13"/>
-    </g>
-    <g stroke="#6198ff" stroke-width="8" stroke-linecap="round">
-      <path d="M60 9v31"/>
-      <circle cx="73" cy="40" r="13"/>
+  <rect width="100" height="100" rx="23" fill="#0e1723"/>
+  <g transform="translate(0 19)">
+    <g stroke-width="9" stroke-linecap="round" fill="none">
+      <g stroke="#38bde6">
+        <path d="M14 7v33"/>
+        <circle cx="28" cy="40" r="14"/>
+      </g>
+      <g stroke="#6198ff">
+        <path d="M58 18v22"/>
+        <circle cx="72" cy="40" r="14"/>
+      </g>
     </g>
   </g>
 </svg>
