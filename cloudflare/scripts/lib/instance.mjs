@@ -36,5 +36,12 @@ export function loadSiteConfig(env = process.env) {
   }
   for (const key of ["logo", "favicon"])
     if (!config[key].startsWith("/") || config[key].startsWith("//")) throw Error(`${key} must be a local asset path`);
+  // Optional operator links: a community group and a list of the operator's other sites. Empty hides them.
+  for (const key of ["telegramGroup", "siteNetwork"]) {
+    if (typeof config[key] !== "string") throw Error(`Invalid ${key}`);
+    if (config[key] && new URL(config[key]).protocol !== "https:") throw Error(`${key} must use HTTPS`);
+  }
+  if (typeof config.telegramQr !== "string" || (config.telegramQr && (!config.telegramQr.startsWith("/") || config.telegramQr.startsWith("//"))))
+    throw Error("telegramQr must be a local asset path");
   return config;
 }

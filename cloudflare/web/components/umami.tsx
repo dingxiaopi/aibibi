@@ -69,3 +69,12 @@ export function UmamiAnalytics({ path }: { path: string }) {
   }, [path]);
   return null;
 }
+
+/** Named event (e.g. a click on an operator link); silently skipped until Umami has loaded. */
+export function trackEvent(name: string, data?: Record<string, string>) {
+  try {
+    (window as Window & { umami?: { track: (name: string, data?: Record<string, string>) => unknown } }).umami?.track(name, data);
+  } catch {
+    /* Analytics failures must never interrupt browsing. */
+  }
+}

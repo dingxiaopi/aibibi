@@ -5,6 +5,8 @@ import { APP_NAMES, beijingTime } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { Button } from "@/components/ui/button";
+import { TelegramGroup } from "@/components/telegram-group";
+import { SiteNetwork } from "@/components/site-network";
 import { APP_BRAND, NAV_APPS, useApps } from "../lib/app-store";
 
 /** Site frame for the App Store price pages; reads only the small /api/apps summary. */
@@ -50,6 +52,7 @@ export function SiteShell({
             <small>{SITE_TAGLINE}</small>
           </div>
         </Link>
+        <TelegramGroup />
         <Button variant="ghost" size="icon" aria-label="切换明暗主题" onClick={onTheme}>
           {dark ? <Sun /> : <Moon />}
         </Button>
@@ -90,6 +93,7 @@ export function SiteShell({
         <div className="route-content">{children}</div>
       </main>
       <footer className="page-shell catalog-footer">
+        <SiteNetwork />
         <div className="catalog-footer-bottom">
           <Link href="/" className="footer-brand">
             <img src={SITE_LOGO} width={100} height={64} alt="" />

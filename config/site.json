@@ -8,5 +8,8 @@
   "redirectHosts": [],
   "analyticsScript": "",
   "analyticsId": "",
-  "demo": false
+  "demo": false,
+  "telegramGroup": "",
+  "telegramQr": "",
+  "siteNetwork": ""
 }

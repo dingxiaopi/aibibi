@@ -556,3 +556,28 @@ html[data-background="true"] [data-slot="skeleton"], html[data-background="true"
 }
 
 .demo-notice { padding: .75rem 1rem; text-align: center; background: #fff3c4; color: #624500; font-size: .875rem; }
+/* 2026-12-13: operator links — Telegram group in the header, the operator's other sites above the footer. */
+.header-telegram { height: 34px; gap: 6px; padding-inline: 13px; border-radius: 999px; color: var(--accent); font-size: 13px; font-weight: 600; }
+.header-telegram svg { color: var(--accent); }
+.telegram-label-short { display: none; }
+.telegram-dialog { max-width: 340px; }
+.telegram-dialog-body { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.telegram-qr { width: 200px; height: 200px; border-radius: 12px; background: #fff; padding: 8px; border: 1px solid var(--line); }
+.telegram-link { color: var(--muted); font-size: 12px; }
+.telegram-link:hover { color: var(--accent); }
+.site-network { padding-bottom: 24px; }
+.site-network h2 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.site-network-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.site-network-grid a { display: flex; align-items: center; gap: 11px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); transition: border-color .15s; }
+.site-network-grid a:hover { border-color: var(--accent); }
+.site-network-grid a > svg { color: var(--muted); flex-shrink: 0; }
+.site-network-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: var(--soft); font-weight: 700; color: var(--accent); }
+.site-network-icon img { width: 20px; height: 20px; }
+.site-network-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.site-network-text strong { font-size: 13.5px; font-weight: 600; }
+.site-network-text small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) {
+  .header-telegram { height: 32px; padding-inline: 11px; font-size: 12px; }
+  .telegram-label-full { display: none; }
+  .telegram-label-short { display: inline; }
+}
