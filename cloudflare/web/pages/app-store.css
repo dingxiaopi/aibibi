@@ -527,7 +527,7 @@ li[data-mark="highest"] .store-mark {
 }
 .store-region-plans li {
   display: grid;
-  grid-template-columns: minmax(130px, 1.3fr) 110px 90px 56px minmax(100px, 1fr);
+  grid-template-columns: minmax(130px, 1.3fr) 110px minmax(90px, max-content) 56px minmax(100px, 1fr);
   align-items: center;
   gap: 12px;
   padding: 9px 0;
@@ -590,6 +590,19 @@ li[data-mark="highest"] .store-mark {
   display: block;
   margin: 2px 0 0;
   font-variant-numeric: tabular-nums;
+}
+.store-tax {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.store-tax-notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 .store-yearly {
   display: block;

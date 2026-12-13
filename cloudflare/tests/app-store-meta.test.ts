@@ -15,7 +15,7 @@ import {
 import type { AppDetailResponse, PlanBoard, RankedPrice } from "../shared/app-prices";
 
 const price = (code: string, name: string, cny: number, display: string): RankedPrice => ({
-  code, name, currency: "X", area: null, rank: 1, price: cny, display_price: display, cny,
+  code, name, currency: "X", area: null, tax: null, rank: 1, price: cny, display_price: display, cny,
   usd: cny / 7, vs_us: null, observed_at: "2026-12-12T00:00:00Z", source_url: "https://apps.apple.com/", mark: null,
   vs_monthly: null,
 });

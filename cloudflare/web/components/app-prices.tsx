@@ -2,10 +2,11 @@ import * as React from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import type { Excluded, PlanBoard, RankedPrice } from "../../shared/app-prices";
 import type { PriceChange } from "../../shared/price-history";
-import { beijingTime, money, signedPercent, yearlySaving } from "../../shared/app-store-meta";
+import { beijingTime, money, signedPercent, taxLine, yearlySaving } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
+import { withTax } from "../../shared/region-tax";
 
 export const converted = (price: RankedPrice, currency: Currency) =>
   money(currency === "USD" ? price.usd : price.cny, currency);
@@ -30,6 +31,30 @@ export function CurrencyToggle({
       <ToggleGroupItem value="CNY">折合人民币</ToggleGroupItem>
       <ToggleGroupItem value="USD">折合美元</ToggleGroupItem>
     </ToggleGroup>
+  );
+}
+
+/** Tax-exclusive regions (US, Canada): the estimated checkout range where a rate range is published. */
+export function TaxNote({
+  price,
+  currency,
+  compact = false,
+}: {
+  price: RankedPrice;
+  currency: Currency;
+  /** Only the estimated range, for pages that already say the region excludes tax. */
+  compact?: boolean;
+}) {
+  if (!price.tax) return null;
+  const amount = currency === "USD" ? price.usd : price.cny;
+  const range = withTax(amount, price.tax);
+  if (compact && !range) return null;
+  return (
+    <small className="store-tax" data-compact={compact || undefined} title={price.tax.note}>
+      {compact && range
+        ? `含税约 ${money(range[0], currency)}–${money(range[1], currency)}`
+        : taxLine(amount, price.tax, currency)}
+    </small>
   );
 }
 
@@ -72,12 +97,13 @@ export function SummaryCards({ board, currency }: { board: PlanBoard; currency: 
         <strong>{converted(lowest, currency)}</strong>
         <small>
           <Link href={`/regions/${lowest.code}`}>{lowest.name}</Link> · {lowest.display_price}
+          {lowest.tax && " · 不含税"}
         </small>
       </div>
       <div>
         <span>美区价格</span>
         <strong>{us ? converted(us, currency) : "—"}</strong>
-        <small>{us ? us.display_price : "美区暂无可比价格"}</small>
+        <small>{us ? `${us.display_price}${us.tax ? " · 不含税" : ""}` : "美区暂无可比价格"}</small>
       </div>
       <div>
         <span>最高价格</span>
@@ -141,6 +167,7 @@ export function PriceRanking({
                 </small>
               )}
               <YearlySaving price={price} />
+              <TaxNote price={price} currency={currency} />
             </span>
             <a className="store-local" href={price.source_url} target="_blank" rel="noreferrer" title="打开该地区 App Store 页面">
               {price.display_price}

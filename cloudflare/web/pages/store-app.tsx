@@ -161,6 +161,7 @@ function RegionView({ data, planId, currency }: { data: AppDetailResponse; planI
         </div>
         <p className="store-caption">
           按折算价从低到高排列；百分比是相对美区同一套餐。点击本币标价可打开该地区的 App Store 页面。
+          标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。
           {board.monthly && (
             <>
               {" "}

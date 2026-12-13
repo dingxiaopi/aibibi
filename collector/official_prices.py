@@ -28,12 +28,26 @@ SOURCE = 'App Store 公开商品页的应用内购买价格'
 RETRY_PAUSE = 3
 
 
+def valid_tax(tax):
+    """Optional rule for a tax-exclusive storefront: a note, an https source and an optional rate range."""
+    if tax is None:
+        return True
+    if not isinstance(tax, dict) or tax.get('included') is not False:
+        return False
+    if not isinstance(tax.get('note'), str) or not str(tax.get('source', '')).startswith('https://'):
+        return False
+    low, high = tax.get('min'), tax.get('max')
+    if low is None and high is None:
+        return True
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (low, high)) and 0 <= low <= high < 1
+
+
 def load_config(path=CONFIG):
     """Apps, plans (name/offer are regexes on the item name and offerName), excluded items and storefronts."""
     data = json.loads(Path(path).read_text())
     apps, regions = {a['id'] for a in data['apps']}, set()
     for region in data['regions']:
-        if region['code'] in regions or not region['storefront'].isdigit():
+        if region['code'] in regions or not region['storefront'].isdigit() or not valid_tax(region.get('tax')):
             raise ValueError(f"地区配置无效：{region['code']}")
         regions.add(region['code'])
     plans = set()

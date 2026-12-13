@@ -7,6 +7,8 @@
  * and was observed within STALE_DAYS; every other region is listed with the
  * reason it is not compared. Nothing is estimated.
  */
+import { regionTax, type RegionTax } from "./region-tax";
+
 export const STALE_DAYS = 7;
 export const AREAS = ["asia", "americas", "europe", "africa", "oceania"] as const;
 export type Area = (typeof AREAS)[number];
@@ -80,6 +82,8 @@ export type RegionRef = {
   name: string;
   currency: string;
   area: Area | null;
+  /** Set when the region's App Store list price excludes tax; null when it includes it. */
+  tax: RegionTax | null;
 };
 export type RankedPrice = RegionRef & {
   rank: number;
@@ -186,6 +190,7 @@ export function regionRef(region: SnapshotRegion): RegionRef {
     name: region.name,
     currency: region.currency,
     area: region.area && AREAS.includes(region.area) ? region.area : null,
+    tax: regionTax(region.code),
   };
 }
 
