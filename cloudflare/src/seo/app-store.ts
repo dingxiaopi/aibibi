@@ -17,6 +17,7 @@ import {
   DATA_NOTES,
   aboutMeta,
   appMeta,
+  changesMeta,
   beijingTime,
   boardSummary,
   dollars,
@@ -35,13 +36,13 @@ import {
 } from "../../shared/app-store-meta";
 import { DEMO_MODE, SITE_NAME, siteOrigin } from "../../shared/site";
 import { loadSnapshot } from "../official-data";
-import { readHistory } from "../price-history";
-import type { PriceHistoryResponse } from "../../shared/price-history";
+import { readChanges, readHistory } from "../price-history";
+import type { ChangesResponse, PriceHistoryResponse } from "../../shared/price-history";
 import { escapeHtml, safeJson } from "./content";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
-const PAGE = new RegExp(`^/(?:|about|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
+const PAGE = new RegExp(`^/(?:|about|changes|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
 
 export const appStorePage = (path: string) => PAGE.test(path);
 
@@ -51,6 +52,8 @@ type Page = PageMeta & {
   missing: boolean;
   /** The plan whose recorded price changes are added to this page. */
   history?: { app: string; plan: string };
+  /** The page lists the change feed in place of CHANGES_SLOT. */
+  changes?: true;
   /** schema.org objects, written as JSON-LD. */
   jsonLd: Record<string, unknown>[];
 };
@@ -91,6 +94,35 @@ function historyHtml(history: PriceHistoryResponse) {
     )
     .join("");
   return `${title}<table><thead><tr><th>时间</th><th>地区</th><th>原价</th><th>新价</th><th>变化</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+const CHANGES_SLOT = "<!--price-changes-->";
+const CHANGES_HTML_ITEMS = 50;
+
+/** Recorded price changes of every app and plan, newest first. */
+function changesHtml(feed: ChangesResponse) {
+  if (!feed.changes.length)
+    return `<p>${feed.since ? `自 ${beijingTime(feed.since)} 开始记录，各地区价格还没有变化。` : "还没有价格记录。"}</p>`;
+  const rows = feed.changes
+    .slice(0, CHANGES_HTML_ITEMS)
+    .map(
+      (c) =>
+        `<tr><td><time datetime="${escapeHtml(c.at)}">${beijingTime(c.at)}</time></td><th scope="row"><a href="/apps/${c.app.id}/${c.plan.id}">${escapeHtml(planName(c.plan))}</a></th><td><a href="/regions/${c.code}">${escapeHtml(c.name)}</a></td><td>${escapeHtml(c.from.display_price)}</td><td>${escapeHtml(c.to.display_price)}</td><td>${signedPercent(c.pct)}</td></tr>`,
+    )
+    .join("");
+  return `<table><thead><tr><th>时间</th><th>套餐</th><th>地区</th><th>原价</th><th>新价</th><th>变化</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function changesPage(origin: string): Page {
+  const meta = changesMeta();
+  return {
+    ...meta,
+    content: `<h1>App Store 价格动态</h1><p>${escapeHtml(meta.description)}</p>${CHANGES_SLOT}<p>涨跌按本币标价计算，不受汇率影响。<a href="${FEED_PATH}">RSS 订阅</a> · <a href="/about">数据说明</a></p>`,
+    initial: {},
+    missing: false,
+    changes: true,
+    jsonLd: [breadcrumbLd(origin, [{ name: "价格动态", path: "/changes" }])],
+  };
 }
 
 const notes = (data: SnapshotMeta) =>
@@ -229,11 +261,13 @@ export function buildPage(data: Snapshot, path: string, now: number, origin: str
       ? homePage(data, now, origin)
       : parts[0] === "about"
         ? aboutPage(data, origin)
-        : parts[0] === "apps"
-          ? appPage(data, parts[1], parts[2], now, origin)
-          : parts.length === 1
-            ? regionsPage(data, now, origin)
-            : regionPage(data, parts[1], now, origin);
+        : parts[0] === "changes"
+          ? changesPage(origin)
+          : parts[0] === "apps"
+            ? appPage(data, parts[1], parts[2], now, origin)
+            : parts.length === 1
+              ? regionsPage(data, now, origin)
+              : regionPage(data, parts[1], now, origin);
   return (
     page ?? {
       ...notFoundMeta(),
@@ -280,6 +314,11 @@ export async function renderAppStore(request: Request, env: Env) {
     const history = await readHistory(env, data, page.history.app, page.history.plan);
     if (history) page.initial[`/api/apps/${history.app}/${history.plan.id}/history`] = history;
     page.content = page.content.replace(HISTORY_SLOT, history ? historyHtml(history) : "");
+  }
+  if (page.changes) {
+    const feed = await readChanges(env, data);
+    page.initial["/api/changes"] = feed;
+    page.content = page.content.replace(CHANGES_SLOT, changesHtml(feed));
   }
   const canonical = origin + url.pathname;
   // A demo instance shows fictitious shops and must never be indexed.

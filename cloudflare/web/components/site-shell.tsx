@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Globe2, Info, Moon, Sun } from "lucide-react";
+import { Activity, Globe2, Info, Moon, Sun } from "lucide-react";
 import { SITE_LOGO, SITE_NAME, SITE_TAGLINE, DEMO_MODE } from "../../shared/site";
 import { APP_NAMES, beijingTime } from "../../shared/app-store-meta";
 import { Link } from "@/components/link";
@@ -76,17 +76,15 @@ export function SiteShell({
               <Globe2 size={17} aria-hidden="true" />
               <span>按地区</span>
             </Link>
+            <Link href="/changes" aria-current={current("/changes")}>
+              <Activity size={17} aria-hidden="true" />
+              <span>价格动态</span>
+            </Link>
             <Link href="/about" aria-current={current("/about")}>
               <Info size={17} aria-hidden="true" />
               <span>数据说明</span>
             </Link>
           </nav>
-          <div className="catalog-meta" aria-label="收录范围与采集时间">
-            <span>{apps.data ? `${apps.data.regions} 个地区` : "—"}</span>
-            <small>
-              {apps.data ? `App Store 价格采集于 ${beijingTime(apps.data.collected_at)}` : "正在读取采集时间"}
-            </small>
-          </div>
         </div>
       </div>
       <main className="page-shell catalog-main" data-section={section || "home"}>
@@ -106,6 +104,7 @@ export function SiteShell({
               </Link>
             ))}
             <Link href="/regions">按地区</Link>
+            <Link href="/changes">价格动态</Link>
             <Link href="/about">数据说明</Link>
           </nav>
         </div>
@@ -114,6 +113,11 @@ export function SiteShell({
           账户地区与付款方式，实际金额以 App Store 结账页面为准。{APP_NAMES}
           是各自公司的商标，本站与它们无关联。
         </p>
+        {apps.data && (
+          <p className="catalog-footer-meta">
+            收录 {apps.data.regions} 个地区 · App Store 价格采集于 {beijingTime(apps.data.collected_at)}
+          </p>
+        )}
       </footer>
     </>
   );

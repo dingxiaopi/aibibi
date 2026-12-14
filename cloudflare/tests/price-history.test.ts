@@ -6,12 +6,14 @@ import { workerScript } from "./helpers/worker";
 import bundled from "../shared/official-prices.json";
 import type { Snapshot } from "../shared/app-prices";
 import {
+  changeFeed,
   historyChanges,
   historyResponse,
   recentChanges,
   snapshotRows,
   trendSeries,
   type HistoryRow,
+  type ChangesResponse,
   type PriceHistoryResponse,
 } from "../shared/price-history";
 
@@ -225,4 +227,66 @@ test("without migration 0013 prices still update; after it, the stored snapshot 
   assert.equal(data.changes.length, 1);
   assert.equal(data.changes[0].code, "jp");
   assert.equal(Date.parse(data.since!), Date.parse(snapshotRows(first).find((r) => r.app === "claude" && r.region === "jp" && r.plan === "pro-month")!.observed_at));
+});
+
+test("the change feed lists every app's changes newest first with the new price converted, never baselines", () => {
+  const first = base();
+  const second = later(first, "2099-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1 });
+  const third = later(second, "2099-01-02T00:00:00+00:00", { app: "claude", plan: "pro-month", region: "jp", price: 99999 });
+  let rows = historyChanges([], first);
+  assert.deepEqual(changeFeed(first, rows).changes, [], "a baseline alone is not a change");
+  assert.equal(changeFeed(first, rows).since, rows.map((r) => r.observed_at).sort()[0]);
+  rows = rows.concat(historyChanges(rows, second));
+  rows = rows.concat(historyChanges(rows, third));
+  const feed = changeFeed(third, rows);
+  assert.deepEqual(
+    feed.changes.map((c) => [c.app.id, c.plan.id, c.code, c.at]),
+    [
+      ["claude", "pro-month", "jp", "2099-01-02T00:00:00+00:00"],
+      ["chatgpt", "plus-month", "tr", "2099-01-01T00:00:00+00:00"],
+    ],
+  );
+  const jp = feed.changes[0];
+  assert.equal(jp.to.price, 99999);
+  assert.ok(jp.pct > 0);
+  assert.equal(jp.cny, Math.round(99999 * (third.fx.rates.CNY / third.fx.rates.JPY) * 100) / 100);
+  assert.equal(feed.fx.source, third.fx.source);
+  assert.equal(changeFeed(third, rows, 1).changes.length, 1);
+});
+
+test("the changes API and page list recorded changes, and the page is in the sitemap", async () => {
+  const mf = await worker(ALL);
+  workers.push(mf);
+  const changes = async () => {
+    const response = await mf.dispatchFetch("https://example.test/api/changes");
+    assert.equal(response.status, 200);
+    return (await response.json()) as ChangesResponse;
+  };
+  const first = base();
+  await push(mf, first);
+  assert.deepEqual((await changes()).changes, []);
+  const empty = await (await mf.dispatchFetch("https://example.test/changes")).text();
+  assert.match(empty, /开始记录，各地区价格还没有变化/);
+
+  await push(mf, later(first, "2099-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1 }));
+  const feed = await changes();
+  assert.equal(feed.changes.length, 1);
+  assert.equal(feed.changes[0].app.name, "ChatGPT");
+  const post = await mf.dispatchFetch("https://example.test/api/changes", { method: "POST", body: "{}" });
+  assert.equal(post.status, 405);
+
+  const html = await (await mf.dispatchFetch("https://example.test/changes")).text();
+  assert.match(html, /<h1>App Store 价格动态<\/h1>/);
+  assert.match(html, /<a href="\/apps\/chatgpt\/plus-month">ChatGPT Plus 月付<\/a>/);
+  assert.doesNotMatch(html, /<!--price-changes-->/);
+  const initial = JSON.parse(html.match(/<script type="application\/json" id="initial-data">(.*?)<\/script>/s)![1]);
+  assert.equal(initial["/api/changes"].changes.length, 1);
+});
+
+test("without migration 0013 the changes API is empty rather than failing", async () => {
+  const mf = await worker(ALL.filter((f) => !f.startsWith("0013")));
+  workers.push(mf);
+  const response = await mf.dispatchFetch("https://example.test/api/changes");
+  assert.equal(response.status, 200);
+  assert.deepEqual(((await response.json()) as ChangesResponse).changes, []);
 });

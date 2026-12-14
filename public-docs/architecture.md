@@ -9,7 +9,7 @@ apps.apple.com/{region}/app/{slug}/id{id}   (x-apple-store-front per region)
   -> PUT /api/collector/official (Bearer COLLECTOR_INGEST_TOKEN)
   -> Worker validates, stores the snapshot in D1 (official_snapshot)
      and records changed local prices (price_history) in the same batch
-  -> /api/apps, /api/regions, /api/apps/{app}/{plan}/history,
+  -> /api/apps, /api/regions, /api/apps/{app}/{plan}/history, /api/changes,
      SSR pages, sitemap, React frontend, edge cache
 ```
 
@@ -50,7 +50,9 @@ in collection does not look like a price change.
 `/api/apps/{app}/{plan}/history` returns the recorded points and changes. The
 trend chart converts every point at the **current** exchange rate, so it shows
 App Store price changes rather than exchange-rate movement. Ranking rows mark a
-price change within the last 30 days.
+price change within the last 30 days. `/api/changes` lists the changes of every
+app and plan, newest first (at most 200), with the new price converted at the
+current rate; the changes page, its weekly share card and the RSS feed use it.
 
 ## Yearly against monthly
 
@@ -81,8 +83,9 @@ Converted amounts are never published as offers.
 | --- | --- |
 | `/` | Featured plan of each app, lowest region and spread |
 | `/apps/{app}` | All plans of one app; region and plan views |
-| `/apps/{app}/{plan}` | Ranking of one plan across regions, trend and change log |
+| `/apps/{app}/{plan}` | Ranking of one plan across regions, trend, change log and share cards |
 | `/regions`, `/regions/{region}` | Region list; all prices in one region |
+| `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
 | `/about` | Data source and rules |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
 

@@ -7,6 +7,7 @@ import { StoreHome } from "./pages/store-home";
 import { StoreApp } from "./pages/store-app";
 import { StoreRegion, StoreRegions } from "./pages/store-regions";
 import { StoreAbout } from "./pages/store-about";
+import { StoreChanges } from "./pages/store-changes";
 import { NotFound } from "./pages/store-not-found";
 
 const SEGMENT = "([a-z0-9-]{1,40})";
@@ -17,6 +18,7 @@ function page(path: string) {
   if (path === "/") return <StoreHome />;
   if (path === "/regions") return <StoreRegions />;
   if (path === "/about") return <StoreAbout />;
+  if (path === "/changes") return <StoreChanges />;
   const app = APP_ROUTE.exec(path);
   if (app) return <StoreApp key={app[1]} app={app[1]} plan={app[2]} />;
   const region = REGION_ROUTE.exec(path);

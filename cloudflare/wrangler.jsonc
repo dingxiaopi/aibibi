@@ -26,6 +26,7 @@
       "/apps/*",
       "/regions",
       "/regions/*",
+      "/changes",
       "/favorites",
       "/search",
       "/sitemap.xml",

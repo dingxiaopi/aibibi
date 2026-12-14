@@ -120,6 +120,11 @@ export const aboutMeta = (): PageMeta => ({
   description: `${SITE_NAME} 的 App Store 价格来源、采集方式、汇率与税费口径说明。`,
 });
 
+export const changesMeta = (): PageMeta => ({
+  title: `App Store 价格动态 · AI 订阅调价记录 · ${SITE_NAME}`,
+  description: `${APP_NAMES} 在各地区 App Store 的订阅调价记录，按本币标价计算涨跌，保留原观察时间。`,
+});
+
 export const notFoundMeta = (): PageMeta => ({
   title: `页面不存在 · ${SITE_NAME}`,
   description: "没有找到这个应用、套餐或地区。",

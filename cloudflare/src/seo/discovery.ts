@@ -20,6 +20,7 @@ export async function discovery(request: Request, env: Env) {
   const paths = [
     "/",
     "/regions",
+    "/changes",
     "/about",
     ...data.apps.flatMap((app) => [
       `/apps/${app.id}`,

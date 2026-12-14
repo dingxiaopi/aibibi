@@ -389,18 +389,6 @@ body::before {
   color: var(--accent);
   background: var(--soft);
 }
-.catalog-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.catalog-meta small {
-  font-size: 12px;
-}
 .catalog-main {
   min-height: 55vh;
 }
@@ -457,10 +445,8 @@ body::before {
   margin-top: 18px;
   line-height: 1.9;
 }
-@media (max-width: 1199px) {
-  .catalog-meta small {
-    display: none;
-  }
+.catalog-footer > p.catalog-footer-meta {
+  margin-top: 4px;
 }
 @media (max-width: 767px) {
   .catalog-header,
@@ -500,9 +486,6 @@ body::before {
   .catalog-nav-row nav a {
     font-size: 12px;
     padding: 7px 10px;
-  }
-  .catalog-meta {
-    display: none;
   }
   .catalog-breadcrumb {
     padding: 19px 0;
