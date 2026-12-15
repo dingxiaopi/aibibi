@@ -1,9 +1,10 @@
 /** Recording and reading App Store price changes in D1. */
 import { validSnapshot, type Snapshot } from "../shared/app-prices";
-import { historyChanges, historyResponse, type HistoryRow } from "../shared/price-history";
-import { insertHistory, latestHistory, planHistory, ROWS_PER_INSERT } from "./repo/price_history";
+import { changeFeed, historyChanges, historyResponse, type HistoryRow } from "../shared/price-history";
+import { allHistory, insertHistory, latestHistory, planHistory, ROWS_PER_INSERT } from "./repo/price_history";
 import { officialBody } from "./repo/official_snapshot";
 
+export const CHANGES_API = "/api/changes";
 export const PRICE_HISTORY_API = /^\/api\/apps\/([a-z0-9-]{1,40})\/([a-z0-9-]{1,40})\/history$/;
 
 /**
@@ -40,4 +41,17 @@ export async function readHistory(env: Env, data: Snapshot, app: string, plan: s
     // Before migration 0013 runs there is simply no history yet.
   }
   return historyResponse(data, app, plan, rows);
+}
+
+/** Every recorded row; empty before migration 0013 runs. */
+export async function readAllHistory(env: Env) {
+  try {
+    return (await allHistory(env).all<HistoryRow>()).results;
+  } catch {
+    return [];
+  }
+}
+
+export async function readChanges(env: Env, data: Snapshot) {
+  return changeFeed(data, await readAllHistory(env));
 }

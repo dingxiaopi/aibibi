@@ -2,13 +2,15 @@
 import { appDetail, appsResponse, regionDetail, regionsResponse } from "../shared/app-prices";
 import { json } from "./auth";
 import { loadSnapshot } from "./official-data";
-import { PRICE_HISTORY_API, readHistory } from "./price-history";
+import { CHANGES_API, PRICE_HISTORY_API, readChanges, readHistory } from "./price-history";
 
 export const APP_STORE_API = /^\/api\/(apps|regions)(?:\/([a-z0-9-]{1,40}))?$/;
 /** Every public, read-only API path. */
-export const publicApi = (path: string) => APP_STORE_API.test(path) || PRICE_HISTORY_API.test(path);
+export const publicApi = (path: string) =>
+  APP_STORE_API.test(path) || PRICE_HISTORY_API.test(path) || path === CHANGES_API;
 
 export async function appStoreRoutes(request: Request, env: Env, url: URL) {
+  if (url.pathname === CHANGES_API) return json(await readChanges(env, await loadSnapshot(env)));
   const history = PRICE_HISTORY_API.exec(url.pathname);
   if (history) {
     const response = await readHistory(env, await loadSnapshot(env), history[1], history[2]);

@@ -35,7 +35,7 @@ before(async () => {
 });
 after(async () => mf?.dispose());
 
-const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/about"];
+const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/about"];
 
 test("production aliases redirect pages while preserving paths and leave API requests in place", async () => {
   for (const host of ["alias.test", "worker.test"]) {
@@ -169,7 +169,7 @@ test("the sitemap lists every app, plan and region page with the collection time
   const response = await call("/sitemap.xml");
   const xml = await response.text();
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=3600");
-  for (const path of ["/", "/regions", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
+  for (const path of ["/", "/regions", "/changes", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
     assert.ok(xml.includes(`<loc>https://example.test${path}</loc>`), path);
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}T/);
   assert.doesNotMatch(xml, /official|\/shops|\/sku/);
@@ -200,4 +200,13 @@ test("a private preview is not indexed, not publicly cached and blocks sitemap d
   } finally {
     await privateMf.dispose();
   }
+});
+
+test("every server-rendered page path reaches the Worker before static assets", () => {
+  const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  const list = config.match(/"run_worker_first":\s*\[([^\]]*)\]/)![1];
+  const patterns = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const covered = (path: string) =>
+    patterns.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
+  for (const path of [...PAGES, "/feed.xml", "/sitemap.xml", "/api/changes"]) assert.ok(covered(path), path);
 });

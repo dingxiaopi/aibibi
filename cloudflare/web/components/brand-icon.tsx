@@ -35,5 +35,8 @@ export function BrandIcon({
   );
 }
 
+/** Same-origin icon URL for drawing on a canvas; null for unknown apps. */
+export const brandIconSrc = (category: string) => (brands[category] ? `/brands/${brands[category].file}.svg` : null);
+
 export const brandLabel = (category: string) =>
   brands[category]?.label || (category === "other" ? "周边" : "AI");

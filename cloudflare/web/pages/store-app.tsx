@@ -28,6 +28,7 @@ import {
   usePriceHistory,
   type Currency,
 } from "../lib/app-store";
+import { ShareCardButton } from "@/components/share-card";
 import { PriceHistory } from "@/components/price-history";
 import { recentChanges } from "../../shared/price-history";
 import { NotFound } from "./store-not-found";
@@ -176,6 +177,14 @@ function RegionView({
           {region && (
             <div className="store-toolbar">
               <RegionPicker regions={regions} code={region.code} onChange={setCode} />
+              <ShareCardButton
+                app={data.app.id}
+                brand={APP_BRAND[data.app.id]}
+                board={board}
+                base={base}
+                currency={currency}
+                fxSource={data.fx.source}
+              />
             </div>
           )}
           <SummaryCards board={board} currency={currency} base={base} region={region} />

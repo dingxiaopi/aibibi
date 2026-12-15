@@ -201,3 +201,56 @@ export function trendSeries(
   }
   return series;
 }
+
+/** Changes listed by the change feed: the API, the changes page and the RSS feed. */
+export const CHANGE_FEED_ITEMS = 200;
+
+export type FeedChange = PriceChange & {
+  app: { id: string; name: string };
+  plan: PlanRef;
+  /** The new local price converted at the current rate; null without a rate. */
+  cny: number | null;
+  usd: number | null;
+};
+export type ChangesResponse = {
+  collected_at: string;
+  fx: { source: string; updated_at: string };
+  /** Earliest recorded observation of any plan, or null before the first record. */
+  since: string | null;
+  changes: FeedChange[];
+};
+
+/** Recorded local-price changes of every registered app and plan, newest first. Baselines are not changes. */
+export function changeFeed(data: Snapshot, rows: HistoryRow[], limit = CHANGE_FEED_ITEMS): ChangesResponse {
+  const changes: FeedChange[] = [];
+  let since: string | null = null;
+  for (const app of data.apps)
+    for (const plan of data.plans.filter((p) => p.app === app.id)) {
+      const history = historyResponse(data, app.id, plan.id, rows);
+      if (!history) continue;
+      if (history.since && (!since || Date.parse(history.since) < Date.parse(since))) since = history.since;
+      for (const change of history.changes) {
+        const region = history.regions.find((r) => r.code === change.code)!;
+        changes.push({
+          ...change,
+          app: { id: app.id, name: app.name },
+          plan: history.plan,
+          cny: region.cny_rate ? round(change.to.price * region.cny_rate, 2) : null,
+          usd: region.usd_rate ? round(change.to.price * region.usd_rate, 2) : null,
+        });
+      }
+    }
+  changes.sort(
+    (a, b) =>
+      Date.parse(b.at) - Date.parse(a.at) ||
+      a.app.id.localeCompare(b.app.id) ||
+      a.plan.id.localeCompare(b.plan.id) ||
+      a.code.localeCompare(b.code),
+  );
+  return {
+    collected_at: data.collected_at,
+    fx: { source: data.fx.source, updated_at: data.fx.updated_at },
+    since,
+    changes: changes.slice(0, limit),
+  };
+}
