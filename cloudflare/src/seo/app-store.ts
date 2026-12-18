@@ -42,10 +42,11 @@ import { loadSnapshot } from "../official-data";
 import { readChanges, readHistory } from "../price-history";
 import type { ChangesResponse, PriceHistoryResponse } from "../../shared/price-history";
 import { escapeHtml, safeJson } from "./content";
+import { developersPage } from "./developers";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
-const PAGE = new RegExp(`^/(?:|about|changes|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
+const PAGE = new RegExp(`^/(?:|about|changes|developers|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
 
 export const appStorePage = (path: string) => PAGE.test(path);
 
@@ -315,6 +316,8 @@ export function buildPage(data: Snapshot, path: string, now: number, origin: str
         ? aboutPage(data, origin)
         : parts[0] === "changes"
           ? changesPage(origin)
+          : parts[0] === "developers"
+            ? developersPage(data, now, origin)
           : parts[0] === "tiers"
             ? tierPage(data, parts[1], now, origin)
           : parts[0] === "apps"

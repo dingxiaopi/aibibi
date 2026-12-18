@@ -35,7 +35,7 @@ before(async () => {
 });
 after(async () => mf?.dispose());
 
-const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/about"];
+const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/developers"];
 
 test("production aliases redirect pages while preserving paths and leave API requests in place", async () => {
   for (const host of ["alias.test", "worker.test"]) {

@@ -43,6 +43,7 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
 - **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
 - **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.
+- **Open data**: `/developers` documents the read-only JSON endpoints and terms of use, with CSV downloads (all prices, per plan, per region) and an embeddable price table.
 - **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
 - **Server-side rendering**: each page has its own title, description and canonical URL; the sitemap follows the data.
 
