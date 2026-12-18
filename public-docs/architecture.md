@@ -91,8 +91,22 @@ Every price keeps its observation time and App Store source link.
 The whole state lives in the query string
 (`/planner?tier=top&period=year&apps=chatgpt:pro200-month,claude&regions=tr,ng`),
 read leniently and written back in one canonical order. The server renders the
-same state; the canonical URL is `/planner`. `web/lib/planner-regions.ts` is the
-connection point for saved "my regions".
+same state; the canonical URL is `/planner`. Opening `/planner` without a query
+preselects the reader's saved "my regions" (below); a shared link keeps its own
+regions, and 「用我的地区」 applies the saved ones at any time.
+
+## My regions
+
+Visitors can save the regions they hold an Apple account in (at most twelve).
+The list lives only in the browser's `localStorage` (`bijia-my-regions`); there is
+no account, cookie or API for it, and the Worker never reads it, so the
+server-rendered HTML, sitemap and caches are identical for everyone.
+`web/lib/my-regions.ts` keeps the list and its pure helpers; the dialog and panels
+are in `web/components/my-regions.tsx`. After the client renders, the region
+picker lists saved regions first, rankings and the plan matrix highlight them,
+and the home, plan and tier pages show the cheapest saved region per plan. Only
+ranked (comparable) prices can be that cheapest; saved regions without one show
+their recorded reason, and every price keeps its observation time.
 
 ## Tax
 

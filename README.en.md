@@ -40,6 +40,7 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
 - **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and
   rankings mark regions whose price changed in the last 30 days.
 - **Same-tier comparison**: `/tiers/{entry|main|top}` puts every app's plans of one tier side by side in one region, monthly and yearly apart, and lists each plan's cheapest region; tiers are assigned in `config/plan-tiers.json`.
+- **My regions**: save the regions you hold an Apple account in (kept only in this browser's localStorage; no sign-in, nothing uploaded); the home, plan and tier pages put them first and show the cheapest of them.
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
 - **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
 - **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.
