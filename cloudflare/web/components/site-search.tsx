@@ -60,6 +60,12 @@ export function SiteSearch() {
 
 /** Site pages that are found by name or topic once something is typed. */
 const PAGES = [
+  {
+    href: "/planner",
+    title: "省钱计算器",
+    detail: "选几款 App 和能用的地区，算最便宜的组合",
+    keywords: ["省钱", "计算", "组合", "决策", "最便宜", "planner"],
+  },
   { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
   { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
   {
@@ -69,6 +75,12 @@ const PAGES = [
     keywords: ["缺价", "待核对", "采集", "失败", "健康", "health"],
   },
   { href: "/about", title: "数据说明", detail: "数据来源与折算方法", keywords: ["汇率", "来源", "说明", "about"] },
+  {
+    href: "/developers",
+    title: "开放数据",
+    detail: "只读 API、CSV 下载与嵌入价格表",
+    keywords: ["API", "接口", "CSV", "下载", "嵌入", "iframe", "开发者", "developers"],
+  },
 ];
 
 /** Tier label of one plan ("主力档"), or "" when the plan is not placed in a tier. */

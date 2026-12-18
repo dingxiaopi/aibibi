@@ -75,6 +75,25 @@ comparable price there (with the reason), then apps without a plan in that tier
 and period. Monthly and yearly plans are never mixed, and different tiers are
 never compared. It also lists each plan's cheapest region with its observation time.
 
+## Savings planner
+
+`shared/planner.ts` works on the same tier response, so the comparability rules
+above apply unchanged. The reader picks a tier, the apps they use (one plan per
+app; apps with several plans in the tier choose one), the regions they can buy in
+(none means every region) and monthly or yearly billing. For each app it takes the
+cheapest comparable price among those regions and the comparable US price of the
+same plan; a year is twelve of the plan's own monthly prices, and yearly plans use
+yearly prices only. Apps without a plan in the tier and period, or without a
+comparable price in the chosen regions, are listed with the reason and left out of
+the totals; savings against the US cover only apps that also have a US price.
+Every price keeps its observation time and App Store source link.
+
+The whole state lives in the query string
+(`/planner?tier=top&period=year&apps=chatgpt:pro200-month,claude&regions=tr,ng`),
+read leniently and written back in one canonical order. The server renders the
+same state; the canonical URL is `/planner`. `web/lib/planner-regions.ts` is the
+connection point for saved "my regions".
+
 ## Tax
 
 Apple lists every storefront tax-inclusive except the United States and Canada.
@@ -121,6 +140,7 @@ name adds Chinese characters (tests report missing glyphs).
 | `/apps/{app}/{plan}` | Ranking of one plan across regions, trend, change log and share cards |
 | `/regions`, `/regions/{region}` | Region list; all prices in one region |
 | `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
+| `/planner` | Savings planner: cheapest region of each chosen app, the total and the yearly saving against the US; state in the query string |
 | `/tiers/{tier}` | One tier (entry, main, top): every app side by side in one region, monthly or yearly, and each plan's cheapest region; `/tiers` redirects to the default tier |
 | `/about` | Data source and rules |
 | `/apps/{app}/og.png`, `/apps/{app}/{plan}/og.png`, `/tiers/{tier}/og.png` | Share image (1200×630 PNG) of that page; `?v=` is the card version |
@@ -128,6 +148,21 @@ name adds Chinese characters (tests report missing glyphs).
 
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301
 redirects. Unknown paths return the app shell with a real 404 and `noindex`.
+
+## Open data
+
+`/developers` documents the public read-only endpoints, their fields, caching
+and terms of use. `cloudflare/shared/open-data.ts` builds CSV exports from the
+same ranking rules as the site: `/data/prices.csv` (every registered app, plan
+and region), `/data/apps/{app}/{plan}.csv` and `/data/regions/{region}.csv`.
+Only ranked prices carry an amount; every other row keeps its reason and
+original observation time. `/embed/{app}/{plan}` is a script-free table that
+any site may frame (`frame-ancestors *`) with a link back to the plan page.
+All of these are GET/HEAD only, take no free-form parameters (unknown query
+strings are redirected to one canonical address so they cannot multiply cache
+entries) and are served from the edge cache like the public pages. Public
+`/api/*` reads send `Access-Control-Allow-Origin: *`; the collector endpoint
+does not.
 
 ## Build-time site settings
 
