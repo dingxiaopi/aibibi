@@ -106,6 +106,7 @@ export function SiteShell({
                 <Link href={`/tiers/${DEFAULT_TIER}`}>同档对比</Link>
                 <Link href="/regions">按地区</Link>
                 <Link href="/changes">价格动态</Link>
+                <Link href="/data-health">数据健康</Link>
                 <Link href="/about">数据说明</Link>
               </nav>
             </div>

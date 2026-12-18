@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Globe2, Layers, Search } from "lucide-react";
+import { FileText, Globe2, Layers, Search } from "lucide-react";
 import { planName } from "../../shared/app-store-meta";
 import { TIERS, tierOf } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
@@ -10,10 +10,10 @@ import { APP_BRAND, useApps, useRegions } from "../lib/app-store";
 import { navigate } from "../lib/navigation";
 import { trackEvent } from "@/components/umami";
 
-type Kind = "app" | "tier" | "plan" | "region";
+type Kind = "app" | "tier" | "plan" | "region" | "page";
 type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string };
 const LIMIT = 6;
-const KIND_NAMES: Record<Kind, string> = { app: "应用", tier: "同档对比", plan: "套餐", region: "地区" };
+const KIND_NAMES: Record<Kind, string> = { app: "应用", tier: "同档对比", plan: "套餐", region: "地区", page: "页面" };
 /** Group headings before anything is typed, when every app and tier is listed. */
 const BROWSE_NAMES: Partial<Record<Kind, string>> = { app: "全部应用", tier: "同档对比" };
 
@@ -57,6 +57,19 @@ export function SiteSearch() {
     </>
   );
 }
+
+/** Site pages that are found by name or topic once something is typed. */
+const PAGES = [
+  { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
+  { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
+  {
+    href: "/data-health",
+    title: "数据健康",
+    detail: "缺价、待核对与采集失败",
+    keywords: ["缺价", "待核对", "采集", "失败", "健康", "health"],
+  },
+  { href: "/about", title: "数据说明", detail: "数据来源与折算方法", keywords: ["汇率", "来源", "说明", "about"] },
+];
 
 /** Tier label of one plan ("主力档"), or "" when the plan is not placed in a tier. */
 function tierName(app: string, plan: string) {
@@ -114,6 +127,9 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             kind: "region" as const,
           })),
       );
+      for (const page of PAGES)
+        if (match(page.title, ...page.keywords))
+          out.push({ href: page.href, title: page.title, detail: page.detail, kind: "page" });
     }
     return out;
   }, [apps.data, regions.data, text]);
@@ -178,6 +194,8 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
                     <Layers size={18} aria-hidden="true" />
                   ) : r.kind === "region" ? (
                     <Globe2 size={18} aria-hidden="true" />
+                  ) : r.kind === "page" ? (
+                    <FileText size={18} aria-hidden="true" />
                   ) : (
                     <Layers size={18} aria-hidden="true" />
                   )}
@@ -190,7 +208,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         })}
         {text && !results.length && (
           <li role="presentation" className="site-search-empty">
-            {apps.data && regions.data ? "没有找到匹配的应用、档位、套餐或地区。" : "正在读取…"}
+            {apps.data && regions.data ? "没有找到匹配的应用、档位、套餐、地区或页面。" : "正在读取…"}
           </li>
         )}
       </ul>
