@@ -33,7 +33,7 @@ def included(path):
     if top == '.github':
         return name in GITHUB_FILES
     if top == 'config':
-        return len(rest) == 1 and rest[0] in {'site.json', 'app-store.json'}
+        return len(rest) == 1 and rest[0] in {'site.json', 'app-store.json', 'plan-tiers.json'}
     if top == 'collector':
         return path.suffix == '.py'
     if top == 'tests':

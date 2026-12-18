@@ -7,11 +7,23 @@ import { withTax, type RegionTax } from "./region-tax";
 import type {
   AppDetailResponse,
   AppsResponse,
+  ExcludedReason,
   PlanBoard,
   PlanRef,
   RegionDetailResponse,
   RegionsResponse,
 } from "./app-prices";
+import type { TierResponse } from "./plan-tiers";
+
+/** Why a region has no comparable price for a plan. */
+export const REASON_NAMES: Record<ExcludedReason, string> = {
+  unavailable: "App Store 未上架",
+  missing: "页面没有这个套餐",
+  review: "多个价格待核对",
+  stale: "价格过期或最近采集失败",
+  failed: "最近采集失败",
+  unchecked: "尚未采集",
+};
 
 export type PageMeta = { title: string; description: string };
 
@@ -124,6 +136,21 @@ export const changesMeta = (): PageMeta => ({
   title: `App Store 价格动态 · AI 订阅调价记录 · ${SITE_NAME}`,
   description: `${APP_NAMES} 在各地区 App Store 的订阅调价记录，按本币标价计算涨跌，保留原观察时间。`,
 });
+
+/** Plan names of a tier, monthly before yearly, without repeating a plan family. */
+export function tierPlanNames(res: TierResponse) {
+  const boards = res.apps.flatMap((a) => a.plans);
+  const month = boards.filter((b) => b.plan.period === "month").map((b) => b.plan.label);
+  return month.length ? month : boards.map((b) => planName(b.plan));
+}
+
+export function tierMeta(res: TierResponse): PageMeta {
+  const names = tierPlanNames(res);
+  return {
+    title: `${res.tier.name}档 AI 订阅横向对比 · 同一地区各家 App Store 价格 · ${SITE_NAME}`,
+    description: `${res.tier.summary}。${names.length ? `把 ${names.join("、")} 放在同一地区` : "同一地区"}并排比较 App Store 标价，并列出每个套餐最便宜的地区；月付、年付分开比较，保留真实采集时间。`,
+  };
+}
 
 export const notFoundMeta = (): PageMeta => ({
   title: `页面不存在 · ${SITE_NAME}`,

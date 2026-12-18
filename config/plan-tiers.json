@@ -1,0 +1,32 @@
+{
+  "tiers": [
+    {"id": "entry", "name": "入门", "summary": "比主力档便宜的轻量订阅，例如 ChatGPT Go、Google AI Plus、SuperGrok Lite"},
+    {"id": "main", "name": "主力", "summary": "各家最常买的标准订阅，例如 ChatGPT Plus、Claude Pro、Google AI Pro", "default": true},
+    {"id": "top", "name": "顶配", "summary": "高用量的 Pro / Max / Ultra / Heavy 订阅"}
+  ],
+  "plans": [
+    {"app": "chatgpt", "plan": "go-month", "tier": "entry"},
+    {"app": "chatgpt", "plan": "plus-month", "tier": "main"},
+    {"app": "chatgpt", "plan": "plus-year", "tier": "main"},
+    {"app": "chatgpt", "plan": "pro100-month", "tier": "top"},
+    {"app": "chatgpt", "plan": "pro200-month", "tier": "top"},
+    {"app": "chatgpt", "plan": "pro500-month", "tier": "top"},
+    {"app": "claude", "plan": "pro-month", "tier": "main"},
+    {"app": "claude", "plan": "pro-year", "tier": "main"},
+    {"app": "claude", "plan": "max-month", "tier": "top"},
+    {"app": "claude", "plan": "ultra-month", "tier": "top"},
+    {"app": "gemini", "plan": "plus-month", "tier": "entry"},
+    {"app": "gemini", "plan": "pro-month", "tier": "main"},
+    {"app": "gemini", "plan": "ultra-month", "tier": "top"},
+    {"app": "grok", "plan": "lite-month", "tier": "entry"},
+    {"app": "grok", "plan": "lite-year", "tier": "entry"},
+    {"app": "grok", "plan": "supergrok-month", "tier": "main"},
+    {"app": "grok", "plan": "supergrok-year", "tier": "main"},
+    {"app": "grok", "plan": "plus-month", "tier": "top"},
+    {"app": "grok", "plan": "plus-year", "tier": "top"},
+    {"app": "grok", "plan": "heavy-month", "tier": "top"},
+    {"app": "perplexity", "plan": "pro-month", "tier": "main"},
+    {"app": "perplexity", "plan": "pro-year", "tier": "main"},
+    {"app": "perplexity", "plan": "max-month", "tier": "top"}
+  ]
+}

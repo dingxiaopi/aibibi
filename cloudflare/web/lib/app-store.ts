@@ -2,7 +2,6 @@ import * as React from "react";
 import type {
   AppDetailResponse,
   AppsResponse,
-  ExcludedReason,
   RegionDetailResponse,
   RegionsResponse,
 } from "../../shared/app-prices";
@@ -33,14 +32,8 @@ export const NAV_APPS = [
   { id: "perplexity", name: "Perplexity" },
 ];
 
-export const REASON_NAMES: Record<ExcludedReason, string> = {
-  unavailable: "App Store 未上架",
-  missing: "页面没有这个套餐",
-  review: "多个价格待核对",
-  stale: "价格过期或最近采集失败",
-  failed: "最近采集失败",
-  unchecked: "尚未采集",
-};
+/** Why a region has no comparable price; shared with the server-rendered pages. */
+export { REASON_NAMES } from "../../shared/app-store-meta";
 
 export type Currency = "CNY" | "USD";
 const CURRENCY_KEY = "bijia-currency";

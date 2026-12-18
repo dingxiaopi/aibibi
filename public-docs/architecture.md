@@ -9,7 +9,7 @@ apps.apple.com/{region}/app/{slug}/id{id}   (x-apple-store-front per region)
   -> PUT /api/collector/official (Bearer COLLECTOR_INGEST_TOKEN)
   -> Worker validates, stores the snapshot in D1 (official_snapshot)
      and records changed local prices (price_history) in the same batch
-  -> /api/apps, /api/regions, /api/apps/{app}/{plan}/history, /api/changes,
+  -> /api/apps, /api/regions, /api/tiers/{tier}, /api/apps/{app}/{plan}/history, /api/changes,
      SSR pages, sitemap, React frontend, edge cache
 ```
 
@@ -21,6 +21,9 @@ the snapshot bundled at build time (`cloudflare/shared/official-prices.json`).
 
 - `config/app-store.json`: apps, plans (name/offer patterns), regions with
   storefront IDs, currencies and continents. Adding a region or plan only edits this file.
+- `config/plan-tiers.json`: places every registered plan in one comparison tier
+  (entry, main, top). Kept apart from the app registry, so adding an app and
+  placing its plans are separate edits; tests require every registered plan to be placed.
 - `config/site.json`: public site defaults; `.local/site.json` overrides one installation.
 - `collector/`: Python standard-library collection and the Actions entry point.
 - `cloudflare/shared/app-prices.ts`: snapshot types, validation, comparability rules
@@ -61,6 +64,17 @@ Each region's yearly price is compared with twelve times its monthly price in
 the same region and currency, using local list prices only, so exchange rates
 play no part. Without a comparable monthly price the comparison is left empty.
 
+## Same-tier comparison
+
+`shared/plan-tiers.ts` reads `config/plan-tiers.json` at build time and rejects
+unknown tiers or duplicate placements. `/api/tiers/{tier}` returns, per app, the
+ordinary plan boards of that tier's plans, so the comparability rules above apply
+unchanged. The page compares one region and one billing period at a time: apps
+with a comparable price first (cheapest first), then apps whose plans have no
+comparable price there (with the reason), then apps without a plan in that tier
+and period. Monthly and yearly plans are never mixed, and different tiers are
+never compared. It also lists each plan's cheapest region with its observation time.
+
 ## Tax
 
 Apple lists every storefront tax-inclusive except the United States and Canada.
@@ -86,6 +100,7 @@ Converted amounts are never published as offers.
 | `/apps/{app}/{plan}` | Ranking of one plan across regions, trend, change log and share cards |
 | `/regions`, `/regions/{region}` | Region list; all prices in one region |
 | `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
+| `/tiers/{tier}` | One tier (entry, main, top): every app side by side in one region, monthly or yearly, and each plan's cheapest region; `/tiers` redirects to the default tier |
 | `/about` | Data source and rules |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
 

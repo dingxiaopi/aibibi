@@ -1,5 +1,6 @@
 import { siteOrigin, DEMO_MODE } from "../../shared/site";
 import { loadSnapshot } from "../official-data";
+import { TIERS } from "../../shared/plan-tiers";
 import { escapeHtml } from "./content";
 
 /** robots.txt and the sitemap of every app, plan and region page. Private and demo sites ask not to be crawled. */
@@ -21,6 +22,7 @@ export async function discovery(request: Request, env: Env) {
     "/",
     "/regions",
     "/changes",
+    ...TIERS.map((t) => `/tiers/${t.id}`),
     "/about",
     ...data.apps.flatMap((app) => [
       `/apps/${app.id}`,

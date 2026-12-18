@@ -1,8 +1,9 @@
 import { RegionPicker, usePreference } from "@/components/region-picker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ArrowRight, LayoutGrid, List } from "lucide-react";
+import { ArrowRight, Layers, LayoutGrid, List } from "lucide-react";
 import { AREAS, AREA_NAMES } from "../../shared/app-prices";
 import { homeMeta, planName } from "../../shared/app-store-meta";
+import { DEFAULT_TIER, TIERS, TIER_PLANS, findTier } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
@@ -34,6 +35,11 @@ export function StoreHome() {
           对比 {data.apps.length} 款 AI 应用在 {data.regions} 个地区的 App Store 标价，仅展示近 {data.stale_days}{" "}
           天的有效价格。
         </p>
+        <Link href={`/tiers/${DEFAULT_TIER}`} className="store-link">
+          <Layers size={14} aria-hidden="true" />
+          同档横向对比：{findTier(DEFAULT_TIER)?.name}档各家套餐在同一地区并排比价
+          <ArrowRight size={13} aria-hidden="true" />
+        </Link>
       </div>
       <div className="store-toolbar home-controls">
         {region && <RegionPicker regions={options} code={region.code} onChange={setCode} />}
@@ -134,6 +140,32 @@ export function StoreHome() {
           );
         })}
       </div>
+      <section className="store-section">
+        <h2>同档横向对比</h2>
+        <p className="store-caption">把各家同一档位的套餐放在同一个地区并排比，再看每个套餐哪个区最便宜。</p>
+        <div className="tier-entry">
+          {TIERS.map((tier) => {
+            const plans = TIER_PLANS.filter((p) => p.tier === tier.id);
+            const names = data.apps
+              .flatMap((app) =>
+                app.plans.filter((p) => p.period === "month" && plans.some((t) => t.app === app.id && t.plan === p.id)),
+              )
+              .map((p) => p.label);
+            return (
+              <Link key={tier.id} href={`/tiers/${tier.id}`}>
+                <b>
+                  <Layers size={16} aria-hidden="true" />
+                  {tier.name}档
+                </b>
+                <small>{names.length ? names.join(" · ") : tier.summary}</small>
+                <span>
+                  并排比较 <ArrowRight size={13} aria-hidden="true" />
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
       {regions.data && (
         <section className="store-section">
           <h2>按地区查看</h2>
