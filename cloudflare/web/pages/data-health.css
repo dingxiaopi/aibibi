@@ -1,0 +1,174 @@
+/* Data health page. Only the site's existing design tokens; light and dark follow them. */
+
+.health-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.health-summary > div {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.health-summary span,
+.health-summary small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.health-summary small {
+  font-size: 11px;
+}
+.health-summary strong {
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.health-summary [data-kind="ok"] strong {
+  color: var(--official-good);
+}
+.health-summary [data-kind="failed"] strong {
+  color: var(--danger);
+}
+.health-summary [data-kind="review"] strong,
+.health-summary [data-kind="missing"] strong {
+  color: var(--official-bad);
+}
+
+.health-table td {
+  font-variant-numeric: tabular-nums;
+}
+.health-table td[data-kind="failed"],
+.health-table td[data-kind="stale"] {
+  color: var(--danger);
+  font-weight: 600;
+}
+.health-table td[data-kind="review"],
+.health-table td[data-kind="missing"],
+.health-table td[data-kind="unchecked"] {
+  color: var(--official-bad);
+  font-weight: 600;
+}
+.health-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.health-app:hover,
+.health-where a:hover,
+.health-plans a:hover {
+  color: var(--accent);
+}
+
+.health-count {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.health-filters {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.health-issues {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.health-issues li {
+  display: grid;
+  grid-template-columns: 76px minmax(150px, 220px) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "kind where plans time"
+    "kind where reason reason";
+  gap: 4px 14px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.health-kind {
+  grid-area: kind;
+  align-self: start;
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--official-bad);
+}
+.health-issues li[data-kind="failed"] .health-kind,
+.health-issues li[data-kind="stale"] .health-kind {
+  color: var(--danger);
+}
+.health-issues li[data-kind="unchecked"] .health-kind {
+  color: var(--muted);
+}
+.health-where {
+  grid-area: where;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+.health-where > span {
+  color: var(--muted);
+}
+.health-plans {
+  grid-area: plans;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.health-reason {
+  grid-area: reason;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.health-time {
+  grid-area: time;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.health-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  .health-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .health-summary > div {
+    padding: 10px 12px;
+  }
+  .health-summary > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .health-summary strong {
+    font-size: 18px;
+  }
+  .health-issues li {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "kind where"
+      "plans plans"
+      "reason reason"
+      "time time";
+  }
+}

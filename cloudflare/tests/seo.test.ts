@@ -35,7 +35,7 @@ before(async () => {
 });
 after(async () => mf?.dispose());
 
-const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/about"];
+const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/data-health", "/about"];
 
 test("production aliases redirect pages while preserving paths and leave API requests in place", async () => {
   for (const host of ["alias.test", "worker.test"]) {
@@ -170,7 +170,7 @@ test("the sitemap lists every app, plan and region page with the collection time
   const response = await call("/sitemap.xml");
   const xml = await response.text();
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=3600");
-  for (const path of ["/", "/regions", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
+  for (const path of ["/", "/regions", "/changes", "/data-health", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
     assert.ok(xml.includes(`<loc>https://example.test${path}</loc>`), path);
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}T/);
   assert.doesNotMatch(xml, /official|\/shops|\/sku/);
@@ -209,5 +209,5 @@ test("every server-rendered page path reaches the Worker before static assets", 
   const patterns = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const covered = (path: string) =>
     patterns.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
-  for (const path of [...PAGES, "/tiers", "/feed.xml", "/sitemap.xml", "/api/changes", "/api/tiers/main"]) assert.ok(covered(path), path);
+  for (const path of [...PAGES, "/tiers", "/feed.xml", "/sitemap.xml", "/api/changes", "/api/tiers/main", "/api/data-health"]) assert.ok(covered(path), path);
 });

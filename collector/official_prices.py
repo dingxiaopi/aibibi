@@ -26,6 +26,12 @@ FX_URL = 'https://open.er-api.com/v6/latest/USD'
 USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)'
 SOURCE = 'App Store 公开商品页的应用内购买价格'
 RETRY_PAUSE = 3
+# Attempts per page; the pause doubles after each failure (3 s, then 6 s).
+ATTEMPTS = 3
+# Pages that still fail are read once more after the pass, after this cooldown,
+# as long as there are few enough of them to fit the run's time budget.
+RECHECK_PAUSE = 30
+RECHECK_LIMIT = 40
 
 
 def valid_tax(tax):
@@ -144,8 +150,13 @@ def unmatched(plans, items):
             and not any(re.search(x, i['name']) for x in NOT_PLANS)}
 
 
-def read_page(fetch_page, app, region, pause, attempts=2):
-    """A transient error is retried once; an explicit "not available" answer is final."""
+def backoff(attempt):
+    """Pause before retry number attempt + 1: RETRY_PAUSE, doubled after every further failure."""
+    return RETRY_PAUSE * 2 ** attempt
+
+
+def read_page(fetch_page, app, region, pause, attempts=ATTEMPTS):
+    """Transient errors are retried with exponential backoff; an explicit "not available" answer is final."""
     url = store_url(app, region)
     for attempt in range(attempts):
         try:
@@ -156,48 +167,65 @@ def read_page(fetch_page, app, region, pause, attempts=2):
         except Exception:
             if attempt + 1 == attempts:
                 raise
-            pause(RETRY_PAUSE)
+            pause(backoff(attempt))
 
 
 def collect(fetch_page=fetch, fx=None, pause=time.sleep, progress=None, apps=None, regions=None):
-    """Fresh observations only: prices, failed pages, unlisted storefronts and unknown in-app items."""
+    """Fresh observations only: prices, failed pages, unlisted storefronts and unknown in-app items.
+
+    Pages that fail every attempt are re-read once at the end of the pass, so a short
+    outage of one storefront does not cost it a whole run.
+    """
     fx = fx or fx_rates()
     prices, failures, unavailable, unknown = [], [], [], {}
     stamp = now()
-    for app in APPS if apps is None else apps:
+
+    def check(app, region, attempts=ATTEMPTS):
+        """Record one page; return the failure entry when it could not be read."""
         plans = [p for p in PLANS if p['app'] == app['id']]
-        for region in REGIONS if regions is None else regions:
-            url = store_url(app, region)
-            key = {'app': app['id'], 'region': region['code']}
-            try:
-                items = read_page(fetch_page, app, region, pause)
-            except NotAvailable:
-                unavailable.append({**key, 'source_url': url, 'checked_at': stamp})
-                if progress:
-                    progress(app['id'], region['code'], 'unavailable')
-                pause(1)
-                continue
-            except Exception as error:  # one failed page must not drop the other regions
-                failures.append({**key, 'channel': 'ios', 'source_url': url, 'attempted_at': stamp, 'error': str(error)[:200]})
-                if progress:
-                    progress(app['id'], region['code'], 'failed')
-                continue
-            for name in unmatched(plans, items):
-                unknown.setdefault(app['id'], {}).setdefault(name, []).append(region['code'])
-            for plan in plans:
-                status, item, candidates = match_plan(plan, items)
-                row = {**key, 'plan': plan['id'], 'status': status, 'source_url': url,
-                       'channel': 'ios', 'tax': 'unknown', 'observed_at': stamp, 'attempted_at': stamp, 'stale': False}
-                if item:
-                    row.update({'price': item['price'], 'currency': region['currency'], 'display_price': item['display_price'],
-                                'cny': convert(item['price'], region['currency'], fx, 'CNY'),
-                                'usd': convert(item['price'], region['currency'], fx, 'USD'), 'offer': item['offer']})
-                elif candidates:
-                    row['candidates'] = [{'name': c['name'], 'display_price': c['display_price'], 'offer': c['offer']} for c in candidates]
-                prices.append(row)
+        url = store_url(app, region)
+        key = {'app': app['id'], 'region': region['code']}
+        try:
+            items = read_page(fetch_page, app, region, pause, attempts)
+        except NotAvailable:
+            unavailable.append({**key, 'source_url': url, 'checked_at': stamp})
             if progress:
-                progress(app['id'], region['code'], 'ok')
+                progress(app['id'], region['code'], 'unavailable')
             pause(1)
+            return None
+        except Exception as error:  # one failed page must not drop the other regions
+            if progress:
+                progress(app['id'], region['code'], 'failed')
+            return {**key, 'channel': 'ios', 'source_url': url, 'attempted_at': stamp, 'error': str(error)[:200]}
+        for name in unmatched(plans, items):
+            unknown.setdefault(app['id'], {}).setdefault(name, []).append(region['code'])
+        for plan in plans:
+            status, item, candidates = match_plan(plan, items)
+            row = {**key, 'plan': plan['id'], 'status': status, 'source_url': url,
+                   'channel': 'ios', 'tax': 'unknown', 'observed_at': stamp, 'attempted_at': stamp, 'stale': False}
+            if item:
+                row.update({'price': item['price'], 'currency': region['currency'], 'display_price': item['display_price'],
+                            'cny': convert(item['price'], region['currency'], fx, 'CNY'),
+                            'usd': convert(item['price'], region['currency'], fx, 'USD'), 'offer': item['offer']})
+            elif candidates:
+                row['candidates'] = [{'name': c['name'], 'display_price': c['display_price'], 'offer': c['offer']} for c in candidates]
+            prices.append(row)
+        if progress:
+            progress(app['id'], region['code'], 'ok')
+        pause(1)
+        return None
+
+    failed = []
+    for app in APPS if apps is None else apps:
+        for region in REGIONS if regions is None else regions:
+            failure = check(app, region)
+            if failure:
+                failed.append((app, region, failure))
+    # Second chance for the failed pages: one attempt each, after a cooldown.
+    if failed and len(failed) <= RECHECK_LIMIT:
+        pause(RECHECK_PAUSE)
+        failed = [(app, region, check(app, region, attempts=1)) for app, region, _ in failed]
+    failures.extend(f for _, _, f in failed if f)
     return {'collected_at': stamp, 'fx': fx, 'prices': prices, 'failures': failures,
             'unavailable': unavailable, 'unmatched': unknown}
 
