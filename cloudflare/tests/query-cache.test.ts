@@ -47,6 +47,8 @@ test("query identity prevents different app/region data from bleeding together; 
   assert.equal(publicQuery("/api/changes"), true);
   assert.equal(publicQuery("/api/regions"), true);
   assert.equal(publicQuery("/api/regions/tr"), true);
+  assert.equal(publicQuery("/api/tiers/main"), true);
+  assert.equal(publicQuery("/api/tiers"), false);
 });
 test("background failures preserve known data, retry clears errors and authorization failure clears private preview data", async () => {
   const path = "/api/apps/cache-error";

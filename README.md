@@ -2,7 +2,7 @@
 
 [English](README.en.md) · 简体中文
 
-**订阅之前，先比比。** AI比比 对比 ChatGPT、Claude、Gemini、Grok、Perplexity 在 41 个地区 App Store 的订阅价格，
+**订阅之前，先比比。** AI比比 对比 ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character.AI 在 41 个地区 App Store 的订阅价格，
 统一换算成人民币或美元排行，并保留每条价格的来源链接与采集时间。
 
 代码可以自行部署：Python 采集（仅标准库）· React + Vite 前端 · Cloudflare Workers + D1。
@@ -34,6 +34,7 @@ npm run demo
 - **地区页**：一个地区内所有应用的全部套餐价格，以及不提供该应用的地区。
 - **未上架与失效**：App Store 明确不提供的地区单独列出；采集失败、缺价、超过七天的价格不参与排行。
 - **价格历史**：记录每次 App Store 调价，套餐页显示近 90 天走势和调价明细，排行里标出 30 天内调过价的地区。
+- **同档横向对比**：`/tiers/{入门 entry | 主力 main | 顶配 top}` 把各家同一档位的套餐放在同一地区并排比较，月付、年付分开，并列出每个套餐最便宜的地区；档位登记在 `config/plan-tiers.json`。
 - **年付 vs 月付**：年付套餐逐地区显示比月付 ×12 省多少，只用同一地区的本币标价计算。
 - **税费口径**：美国、加拿大的标价不含税，单独标出；加拿大按公布的税率显示估算含税价区间。
 - **价格动态**：`/changes` 汇总所有应用的调价记录，可按涨跌和应用筛选，并生成近 7 天调价周报图。

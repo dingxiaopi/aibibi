@@ -27,6 +27,8 @@
       "/regions",
       "/regions/*",
       "/changes",
+      "/tiers",
+      "/tiers/*",
       "/favorites",
       "/search",
       "/sitemap.xml",

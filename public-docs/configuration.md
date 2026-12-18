@@ -32,6 +32,16 @@
 采集器加载时会校验：地区与套餐不重复、正则可编译、`featured` 指向已登记套餐。
 新增地区时先用 `--dry-run` 确认 storefront 与币种，再正式采集。
 
+## 档位：`config/plan-tiers.json`
+
+同档横向对比（`/tiers/...`）用的档位，和应用登记分开放，新增应用时另在这里给它的套餐归档。
+
+- `tiers`：档位 ID（出现在网址里）、名称、一句话说明；`default: true` 的档位是 `/tiers` 跳转的目标，只能有一个。
+- `plans`：每条是 `{"app", "plan", "tier"}`，指向 `config/app-store.json` 里登记的套餐。月付和年付各自登记，页面按周期分开比较，不混排。
+
+每个登记的套餐都要归入且只归入一个档位，测试（`python3 -m unittest discover -s tests` 和 `npm test`）会检查；
+档位 ID 不存在或重复归档时，网站构建直接报错。
+
 ## 环境变量
 
 | 变量 | 用途 |

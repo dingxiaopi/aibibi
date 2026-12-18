@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-**Compare before you subscribe.** aibibi compares ChatGPT, Claude, Gemini, Grok and Perplexity subscription prices on the App Store
+**Compare before you subscribe.** aibibi compares ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot, Poe, Mistral Vibe and Character.AI subscription prices on the App Store
 in 41 regions, ranks them in CNY or USD, and keeps the source link and collection time of every price.
 
 You can deploy it yourself: Python collector (standard library only) · React + Vite frontend · Cloudflare Workers + D1.
@@ -39,6 +39,7 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
   failed, missing and prices older than seven days are excluded from rankings.
 - **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and
   rankings mark regions whose price changed in the last 30 days.
+- **Same-tier comparison**: `/tiers/{entry|main|top}` puts every app's plans of one tier side by side in one region, monthly and yearly apart, and lists each plan's cheapest region; tiers are assigned in `config/plan-tiers.json`.
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
 - **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
 - **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.

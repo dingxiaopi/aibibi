@@ -2,7 +2,6 @@ import * as React from "react";
 import type {
   AppDetailResponse,
   AppsResponse,
-  ExcludedReason,
   RegionDetailResponse,
   RegionsResponse,
 } from "../../shared/app-prices";
@@ -24,6 +23,11 @@ export const APP_BRAND: Record<string, string> = {
   gemini: "gemini",
   grok: "grok",
   perplexity: "perplexity",
+  copilot: "copilot",
+  poe: "poe",
+  mistral: "mistral",
+  // No locally stored brand mark yet; BrandIcon falls back to a generic icon.
+  characterai: "characterai",
 };
 export const NAV_APPS = [
   { id: "chatgpt", name: "ChatGPT" },
@@ -31,16 +35,14 @@ export const NAV_APPS = [
   { id: "gemini", name: "Gemini" },
   { id: "grok", name: "Grok" },
   { id: "perplexity", name: "Perplexity" },
+  { id: "copilot", name: "Copilot" },
+  { id: "poe", name: "Poe" },
+  { id: "mistral", name: "Mistral Vibe" },
+  { id: "characterai", name: "Character.AI" },
 ];
 
-export const REASON_NAMES: Record<ExcludedReason, string> = {
-  unavailable: "App Store 未上架",
-  missing: "页面没有这个套餐",
-  review: "多个价格待核对",
-  stale: "价格过期或最近采集失败",
-  failed: "最近采集失败",
-  unchecked: "尚未采集",
-};
+/** Why a region has no comparable price; shared with the server-rendered pages. */
+export { REASON_NAMES } from "../../shared/app-store-meta";
 
 export type Currency = "CNY" | "USD";
 const CURRENCY_KEY = "bijia-currency";

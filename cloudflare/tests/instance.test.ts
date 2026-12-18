@@ -60,7 +60,7 @@ test("demo instances render the bundled App Store snapshot but are never indexed
     for (const file of readdirSync("migrations").filter((f) => f.endsWith(".sql")).sort())
       await db.exec(readFileSync(`migrations/${file}`, "utf8").replace(/^--.*$/gm, "").replace(/\n/g, " "));
     const data = await (await mf.dispatchFetch("https://demo.test/api/apps")).json() as { apps: { id: string }[] };
-    assert.deepEqual(data.apps.map((app) => app.id), ["chatgpt", "claude", "gemini", "grok", "perplexity"]);
+    assert.deepEqual(data.apps.map((app) => app.id), ["chatgpt", "claude", "gemini", "grok", "perplexity", "copilot", "poe", "mistral", "characterai"]);
     const page = await (await mf.dispatchFetch("https://demo.test/")).text();
     assert.match(page, /Demo instance/);
     assert.match(page, /noindex, nofollow/);

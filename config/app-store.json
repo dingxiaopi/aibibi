@@ -4,7 +4,11 @@
     {"id": "claude", "name": "Claude", "provider": "Anthropic", "slug": "claude-by-anthropic", "app_store_id": "6473753684", "featured": "pro-month"},
     {"id": "gemini", "name": "Gemini", "provider": "Google", "slug": "google-gemini", "app_store_id": "6477489729", "featured": "pro-month"},
     {"id": "grok", "name": "Grok", "provider": "xAI", "slug": "grok", "app_store_id": "6670324846", "featured": "supergrok-month"},
-    {"id": "perplexity", "name": "Perplexity", "provider": "Perplexity AI", "slug": "perplexity-ai-agent-search", "app_store_id": "1668000334", "featured": "pro-month"}
+    {"id": "perplexity", "name": "Perplexity", "provider": "Perplexity AI", "slug": "perplexity-ai-agent-search", "app_store_id": "1668000334", "featured": "pro-month"},
+    {"id": "copilot", "name": "Copilot", "provider": "Microsoft", "slug": "microsoft-copilot", "app_store_id": "541164041", "featured": "premium-month"},
+    {"id": "poe", "name": "Poe", "provider": "Quora", "slug": "poe-fast-ai-chat", "app_store_id": "1640745955", "featured": "plus-month"},
+    {"id": "mistral", "name": "Mistral Vibe", "provider": "Mistral AI", "slug": "vibe-by-mistral-ex-le-chat", "app_store_id": "6740410176", "featured": "pro-month"},
+    {"id": "characterai", "name": "Character.AI", "provider": "Character Technologies", "slug": "character-ai-chat-talk-text", "app_store_id": "1671705818", "featured": "plus-month"}
   ],
   "plans": [
     {"app": "chatgpt", "id": "go-month", "label": "ChatGPT Go", "period": "month", "name": "^ChatGPT Go$", "offer": "_1m$"},
@@ -29,9 +33,22 @@
     {"app": "grok", "id": "heavy-month", "label": "SuperGrok Heavy", "period": "month", "name": "^SuperGrok Heavy$", "offer": "^supergrok\\.pro\\.monthly\\."},
     {"app": "perplexity", "id": "pro-month", "label": "Perplexity Pro", "period": "month", "name": "^Perplexity Pro$", "offer": "^(pro_20_m_new|pro_1_week_trial)$"},
     {"app": "perplexity", "id": "pro-year", "label": "Perplexity Pro 年付", "period": "year", "name": "^Perplexity Pro$", "offer": "^(pro_200_yr_1w_new|pro_yearly_1_week_trial)$"},
-    {"app": "perplexity", "id": "max-month", "label": "Perplexity Max", "period": "month", "name": "^Perplexity Max$", "offer": "^ios_max_200_m$"}
+    {"app": "perplexity", "id": "max-month", "label": "Perplexity Max", "period": "month", "name": "^Perplexity Max$", "offer": "^ios_max_200_m$"},
+    {"app": "copilot", "id": "premium-month", "label": "Microsoft 365 Premium", "period": "month", "name": "^Microsoft 365 Premium Monthly$", "offer": "^com\\.microsoft\\.office\\.officemobile\\.Premium\\.monthly(\\.group\\d+)?$"},
+    {"app": "copilot", "id": "premium-year", "label": "Microsoft 365 Premium 年付", "period": "year", "name": "^Microsoft 365 Premium Annual$", "offer": "^com\\.microsoft\\.office\\.officemobile\\.Premium(\\.group\\d+)?$"},
+    {"app": "copilot", "id": "personal-month", "label": "Microsoft 365 Personal", "period": "month", "name": "^Microsoft 365 Personal$", "offer": "^com\\.microsoft\\.office\\.officemobile\\.personal\\.monthly(\\.group\\d+)?$"},
+    {"app": "copilot", "id": "family-month", "label": "Microsoft 365 Family", "period": "month", "name": "^Microsoft 365 Family$", "offer": "^com\\.microsoft\\.office\\.officemobile\\.home\\.monthly(\\.group\\d+)?$"},
+    {"app": "poe", "id": "basic-month", "label": "Poe Basic", "period": "month", "name": "^Poe Monthly Subscription - Basic$", "offer": "^com\\.quora\\.app\\.poe\\.monthly_subscription\\.basic$"},
+    {"app": "poe", "id": "basic-year", "label": "Poe Basic 年付", "period": "year", "name": "^Poe Annual Subscription - Basic$", "offer": "^com\\.quora\\.app\\.poe\\.annual_subscription\\.basic$"},
+    {"app": "poe", "id": "plus-month", "label": "Poe Plus", "period": "month", "name": "^Poe Monthly Subscription( - Plus)?$", "offer": "^com\\.quora\\.app\\.poe\\.monthly_subscription\\.plus$"},
+    {"app": "poe", "id": "plus-year", "label": "Poe Plus 年付", "period": "year", "name": "^Poe (Annual Subscription - Plus|Yearly Subscription)$", "offer": "^com\\.quora\\.app\\.poe\\.annual_subscription\\.plus$"},
+    {"app": "mistral", "id": "pro-month", "label": "Vibe Pro", "period": "month", "name": "^Vibe Pro$", "offer": "^ai\\.mistral\\.chat\\.pro\\.mensual$"},
+    {"app": "mistral", "id": "pro-year", "label": "Vibe Pro 年付", "period": "year", "name": "^Vibe Pro$", "offer": "^ai\\.mistral\\.chat\\.pro\\.yearly$"},
+    {"app": "characterai", "id": "plus-month", "label": "Character.AI+", "period": "month", "name": "^Character\\.AI\\+$", "offer": "^character\\.ai_plus_999$"},
+    {"app": "characterai", "id": "plus-year", "label": "Character.AI+ 年付", "period": "year", "name": "^Character\\.AI\\+$", "offer": "^character\\.ai_plus_9499$"},
+    {"app": "characterai", "id": "lite-month", "label": "Character.AI Lite", "period": "month", "name": "^Character\\.AI Lite$", "offer": "^character\\.ai_lite_monthly$"}
   ],
-  "not_plans": ["Credits", "Tokens?\\b", "^\\d+ ?[GT][Bo]$"],
+  "not_plans": ["Credits", "Tokens?\\b", "^\\d+ ?[GT][Bo]$", "^Microsoft 365 Basic$", "^Charms\\b"],
   "regions": [
     {"code": "us", "name": "美国", "currency": "USD", "storefront": "143441", "area": "americas",
      "tax": {"included": false, "note": "结账时另加销售税，税率由州和地方决定，部分州不对数字订阅征税", "source": "https://developer.apple.com/help/glossary/price"}},

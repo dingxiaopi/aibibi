@@ -11,6 +11,7 @@ import type {
   RegionsResponse,
   Snapshot,
 } from "../shared/app-prices";
+import type { TierResponse } from "../shared/plan-tiers";
 
 const TOKEN = "t".repeat(32);
 const ORIGIN = "https://example.test";
@@ -65,9 +66,9 @@ before(async () => {
 });
 after(() => mf?.dispose());
 
-test("the app list serves the three apps with their featured plan's cheapest region", async () => {
+test("the app list serves every app with their featured plan's cheapest region", async () => {
   const list = await read<AppsResponse>("/api/apps");
-  assert.deepEqual(list.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity"]);
+  assert.deepEqual(list.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity", "copilot", "poe", "mistral", "characterai"]);
   assert.equal(list.regions, 41);
   const gpt = list.apps[0];
   assert.equal(gpt.featured?.plan.id, "plus-month");
@@ -90,7 +91,10 @@ test("app detail ranks every plan and unknown apps are 404", async () => {
 test("region views show which apps are listed in that storefront", async () => {
   const regions = await read<RegionsResponse>("/api/regions");
   assert.equal(regions.regions.length, 41);
-  assert.equal(regions.regions.find((r) => r.code === "cn")?.plans, 0);
+  // Mainland China lists none of the first five apps; Copilot sells Microsoft 365 Personal/Family and Mistral sells Vibe Pro there.
+  assert.equal(regions.regions.find((r) => r.code === "cn")?.plans, 4);
+  const cn = await read<RegionDetailResponse>("/api/regions/cn");
+  assert.deepEqual(cn.apps.filter((a) => a.status === "ok").map((a) => a.app.id), ["copilot", "mistral"]);
   const hk = await read<RegionDetailResponse>("/api/regions/hk");
   assert.deepEqual(hk.apps.map((a) => [a.app.id, a.status]), [
     ["chatgpt", "unavailable"],
@@ -98,6 +102,10 @@ test("region views show which apps are listed in that storefront", async () => {
     ["gemini", "ok"],
     ["grok", "ok"],
     ["perplexity", "ok"],
+    ["copilot", "ok"],
+    ["poe", "ok"],
+    ["mistral", "ok"],
+    ["characterai", "ok"],
   ]);
   assert.equal((await get("/api/regions/zz")).status, 404);
 });
@@ -133,13 +141,52 @@ test("home and about pages are server-rendered from the App Store data", async (
   const home = await get("/");
   assert.equal(home.status, 200);
   const html = await home.text();
-  assert.match(html, /<title>ChatGPT、Claude、Gemini、Grok、Perplexity 哪个区 App Store 订阅最便宜/);
+  assert.match(html, /<title>ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character\.AI 哪个区 App Store 订阅最便宜/);
   assert.match(html, /<div class="ssr-fallback"><main><h1>/);
   assert.match(html, /<a href="\/apps\/claude\/max-month">Claude Max 月付<\/a>/);
   assert.deepEqual(Object.keys(initialData(html)), ["/api/apps"]);
   const about = await (await get("/about")).text();
   assert.match(about, /<title>数据说明/);
   assert.match(about, /<h2>价格从哪里来<\/h2>/);
+  assert.match(about, /<h2>Copilot 为什么是 Microsoft 365 套餐<\/h2>/);
+});
+
+test("a tier lists each app's plans of that tier with full boards; the page shows one region side by side", async () => {
+  const main = await read<TierResponse>("/api/tiers/main");
+  assert.deepEqual(main.tiers.map((t) => t.id), ["entry", "main", "top"]);
+  assert.equal(main.regions.length, 41);
+  assert.deepEqual(main.apps.map((a) => [a.app.id, a.plans.map((b) => b.plan.id)]), [
+    ["chatgpt", ["plus-month", "plus-year"]],
+    ["claude", ["pro-month", "pro-year"]],
+    ["gemini", ["pro-month"]],
+    ["grok", ["supergrok-month", "supergrok-year"]],
+    ["perplexity", ["pro-month", "pro-year"]],
+    ["copilot", ["premium-month", "premium-year"]],
+    ["poe", ["plus-month", "plus-year"]],
+    ["mistral", ["pro-month", "pro-year"]],
+    ["characterai", ["plus-month", "plus-year"]],
+  ]);
+  const gpt = main.apps[0].plans[0];
+  assert.deepEqual(gpt.excluded.filter((e) => e.reason === "unavailable").map((e) => e.code).sort(), ["cn", "hk"]);
+  const entry = await read<TierResponse>("/api/tiers/entry");
+  assert.deepEqual(entry.apps.find((a) => a.app.id === "claude")!.plans, []);
+  assert.equal((await get("/api/tiers/nope")).status, 404);
+  assert.equal((await get("/api/tiers")).status, 404);
+
+  const page = await get("/tiers/main");
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<title>主力档 AI 订阅横向对比/);
+  assert.match(html, /<h2>美国 · 月付并排价格<\/h2>/);
+  assert.match(html, /<h2>美国 · 年付并排价格<\/h2>/);
+  assert.match(html, /<a href="\/apps\/claude\/pro-month">Claude Pro 月付<\/a><\/th><td>\$20\.00（不含税）/);
+  assert.match(html, /<h2>每个套餐最便宜的地区<\/h2>/);
+  assert.match(html, /<a href="\/tiers\/top">顶配档<\/a>/);
+  assert.deepEqual(Object.keys(initialData(html)), ["/api/tiers/main"]);
+  const entryHtml = await (await get("/tiers/entry")).text();
+  assert.match(entryHtml, /Claude、Perplexity、Mistral Vibe没有入门档月付套餐/);
+  const home = await (await get("/")).text();
+  assert.match(home, /<a href="\/tiers\/main">主力档<\/a>/);
 });
 
 test("former official-price pages redirect permanently to the app pages", async () => {
