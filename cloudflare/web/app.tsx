@@ -11,6 +11,7 @@ import { StoreChanges } from "./pages/store-changes";
 import { StoreTiers } from "./pages/store-tiers";
 import { StoreDataHealth } from "./pages/store-data-health";
 import { StoreDevelopers } from "./pages/store-developers";
+import { StorePlanner } from "./pages/store-planner";
 import { NotFound } from "./pages/store-not-found";
 
 const SEGMENT = "([a-z0-9-]{1,40})";
@@ -25,6 +26,7 @@ function page(path: string) {
   if (path === "/changes") return <StoreChanges />;
   if (path === "/data-health") return <StoreDataHealth />;
   if (path === "/developers") return <StoreDevelopers />;
+  if (path === "/planner") return <StorePlanner />;
   const app = APP_ROUTE.exec(path);
   if (app) return <StoreApp key={app[1]} app={app[1]} plan={app[2]} />;
   const tier = TIER_ROUTE.exec(path);
