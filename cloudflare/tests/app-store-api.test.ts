@@ -161,6 +161,10 @@ test("a tier lists each app's plans of that tier with full boards; the page show
     ["gemini", ["pro-month"]],
     ["grok", ["supergrok-month", "supergrok-year"]],
     ["perplexity", ["pro-month", "pro-year"]],
+    ["copilot", ["premium-month", "premium-year"]],
+    ["poe", ["plus-month", "plus-year"]],
+    ["mistral", ["pro-month", "pro-year"]],
+    ["characterai", ["plus-month", "plus-year"]],
   ]);
   const gpt = main.apps[0].plans[0];
   assert.deepEqual(gpt.excluded.filter((e) => e.reason === "unavailable").map((e) => e.code).sort(), ["cn", "hk"]);
@@ -180,7 +184,7 @@ test("a tier lists each app's plans of that tier with full boards; the page show
   assert.match(html, /<a href="\/tiers\/top">顶配档<\/a>/);
   assert.deepEqual(Object.keys(initialData(html)), ["/api/tiers/main"]);
   const entryHtml = await (await get("/tiers/entry")).text();
-  assert.match(entryHtml, /Claude、Perplexity没有入门档月付套餐/);
+  assert.match(entryHtml, /Claude、Perplexity、Mistral Vibe没有入门档月付套餐/);
   const home = await (await get("/")).text();
   assert.match(home, /<a href="\/tiers\/main">主力档<\/a>/);
 });
