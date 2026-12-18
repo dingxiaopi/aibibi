@@ -44,6 +44,7 @@ test("query identity prevents different app/region data from bleeding together; 
   assert.equal(publicQuery("/api/products/sku-a"), false);
   assert.equal(publicQuery("/api/apps"), true);
   assert.equal(publicQuery("/api/apps/chatgpt"), true);
+  assert.equal(publicQuery("/api/changes"), true);
   assert.equal(publicQuery("/api/regions"), true);
   assert.equal(publicQuery("/api/regions/tr"), true);
   assert.equal(publicQuery("/api/tiers/main"), true);

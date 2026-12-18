@@ -6,13 +6,14 @@ import {
   appMeta,
   beijingTime,
   boardSummary,
+  homeMeta,
   money,
   planName,
   selectedBoard,
   signedPercent,
   yuan,
 } from "../shared/app-store-meta";
-import type { AppDetailResponse, PlanBoard, RankedPrice } from "../shared/app-prices";
+import type { AppDetailResponse, AppsResponse, PlanBoard, RankedPrice } from "../shared/app-prices";
 
 const price = (code: string, name: string, cny: number, display: string): RankedPrice => ({
   code, name, currency: "X", area: null, tax: null, rank: 1, price: cny, display_price: display, cny,
@@ -82,4 +83,13 @@ test("app pages use the featured plan unless a plan is named", () => {
 test("APP_NAMES lists every configured app in order, so page copy never misses one", () => {
   const config = JSON.parse(readFileSync("../config/app-store.json", "utf8")) as { apps: { name: string }[] };
   assert.equal(APP_NAMES, config.apps.map((app) => app.name).join("、"));
+});
+
+test("home title and description stay short instead of naming every app", () => {
+  const meta = homeMeta({ apps: Array.from({ length: 9 }, () => ({})), regions: 50 } as unknown as AppsResponse);
+  assert.match(meta.title, /^ChatGPT、Claude 等 9 款 AI 订阅哪个区 App Store 最便宜 · /);
+  assert.ok(meta.title.length <= 50, meta.title);
+  assert.match(meta.description, /等 9 款 AI 应用在 50 个地区/);
+  assert.ok(meta.description.length <= 120, meta.description);
+  assert.match(homeMeta(null).title, /等 9 款/);
 });

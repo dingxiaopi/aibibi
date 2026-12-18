@@ -15,7 +15,7 @@ type Entry = {
 export const QUERY_TTL = 30_000;
 const entries = new Map<string, Entry>();
 export const publicQuery = (path: string) =>
-  /^\/api\/(apps(?:\/[a-z0-9-]+)?$|apps\/[a-z0-9-]+\/[a-z0-9-]+\/history$|regions(?:\/[a-z0-9-]+)?$|tiers\/[a-z0-9-]+$|data-health$)/.test(path);
+  /^\/api\/(apps(?:\/[a-z0-9-]+)?$|apps\/[a-z0-9-]+\/[a-z0-9-]+\/history$|regions(?:\/[a-z0-9-]+)?$|changes$|tiers\/[a-z0-9-]+$|data-health$)/.test(path);
 export function queryEntry(path: string) {
   let entry = entries.get(path);
   if (!entry) {
