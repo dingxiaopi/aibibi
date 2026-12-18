@@ -10,7 +10,10 @@ export async function routeApi(request: Request, env: Env, url = new URL(request
   }
   if (publicApi(url.pathname)) {
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "方法不支持" }, 405);
-    return appStoreRoutes(request, env, url);
+    // Public and read-only: any site may read it from the browser (no cookies are involved).
+    const response = await appStoreRoutes(request, env, url);
+    response.headers.set("Access-Control-Allow-Origin", "*");
+    return response;
   }
   return json({ error: "接口不存在" }, 404);
 }

@@ -1,4 +1,4 @@
-import { Activity, Globe2, HeartPulse, Info, Layers, LayoutGrid } from "lucide-react";
+import { Activity, Braces, Globe2, HeartPulse, Info, Layers, LayoutGrid } from "lucide-react";
 import type { AppsResponse } from "../../shared/app-prices";
 import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
@@ -13,6 +13,7 @@ const BROWSE: { href: string; section?: string; label: string; Icon: typeof Layo
   { href: "/regions", label: "按地区", Icon: Globe2 },
   { href: "/data-health", label: "数据健康", Icon: HeartPulse },
   { href: "/about", label: "数据说明", Icon: Info },
+  { href: "/developers", label: "开放数据", Icon: Braces },
 ];
 
 /** Left navigation: site sections, then every compared app with its number of plans. */

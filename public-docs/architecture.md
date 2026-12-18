@@ -107,6 +107,21 @@ Converted amounts are never published as offers.
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301
 redirects. Unknown paths return the app shell with a real 404 and `noindex`.
 
+## Open data
+
+`/developers` documents the public read-only endpoints, their fields, caching
+and terms of use. `cloudflare/shared/open-data.ts` builds CSV exports from the
+same ranking rules as the site: `/data/prices.csv` (every registered app, plan
+and region), `/data/apps/{app}/{plan}.csv` and `/data/regions/{region}.csv`.
+Only ranked prices carry an amount; every other row keeps its reason and
+original observation time. `/embed/{app}/{plan}` is a script-free table that
+any site may frame (`frame-ancestors *`) with a link back to the plan page.
+All of these are GET/HEAD only, take no free-form parameters (unknown query
+strings are redirected to one canonical address so they cannot multiply cache
+entries) and are served from the edge cache like the public pages. Public
+`/api/*` reads send `Access-Control-Allow-Origin: *`; the collector endpoint
+does not.
+
 ## Build-time site settings
 
 `prepare-instance.mjs` merges public site defaults with the optional private
