@@ -16,10 +16,28 @@ import {
   useRegions,
 } from "../lib/app-store";
 import { NotFound } from "./store-not-found";
+import { MyRegionStar, MyRegionsButton } from "@/components/my-regions";
+import { useMyRegions } from "../lib/my-regions";
+import type { RegionsResponse } from "../../shared/app-prices";
 import "./app-store.css";
+
+/** One region card with a star to save it; the star sits beside the link, not inside it. */
+function RegionCard({ region: r, mine }: { region: RegionsResponse["regions"][number]; mine: boolean }) {
+  return (
+    <div className="my-region-card" data-mine={mine || undefined}>
+      <Link href={`/regions/${r.code}`} className="store-region-card" data-empty={r.plans === 0 || undefined}>
+        <b>{r.name}</b>
+        <small>{r.currency}</small>
+        <span>{r.plans ? `${r.apps} 款应用 · ${r.plans} 个套餐有价格` : "暂无可比较价格"}</span>
+      </Link>
+      <MyRegionStar code={r.code} name={r.name} />
+    </div>
+  );
+}
 
 export function StoreRegions() {
   const { data, error, retry } = useRegions();
+  const { codes } = useMyRegions();
   usePageMeta(data ? regionsMeta(data) : null);
   if (!data)
     return error ? <RequestError message={error} retry={retry} /> : <PageSkeleton variant="table" label="正在读取地区…" />;
@@ -27,6 +45,7 @@ export function StoreRegions() {
     ...AREAS.map((area) => [AREA_NAMES[area], data.regions.filter((r) => r.area === area)] as const),
     ["其他", data.regions.filter((r) => !r.area)] as const,
   ].filter(([, items]) => items.length);
+  const mine = codes.flatMap((c) => data.regions.filter((r) => r.code === c));
   return (
     <>
       <div className="catalog-breadcrumb">
@@ -40,16 +59,29 @@ export function StoreRegions() {
           各套餐的本币标价和全球排名。
         </p>
       </div>
+      <section className="store-section">
+        <h2 className="my-region-heading">
+          我的地区
+          <MyRegionsButton />
+        </h2>
+        {mine.length ? (
+          <div className="store-region-grid">
+            {mine.map((r) => (
+              <RegionCard key={r.code} region={r} mine />
+            ))}
+          </div>
+        ) : (
+          <p className="store-caption">
+            点地区卡片右上角的星标，收藏你有 Apple 账户的地区；首页、套餐页和同档对比会优先显示它们。只保存在这个浏览器里，不会上传。
+          </p>
+        )}
+      </section>
       {groups.map(([label, items]) => (
         <section className="store-section" key={label}>
           <h2>{label}</h2>
           <div className="store-region-grid">
             {items.map((r) => (
-              <Link key={r.code} href={`/regions/${r.code}`} className="store-region-card" data-empty={r.plans === 0 || undefined}>
-                <b>{r.name}</b>
-                <small>{r.currency}</small>
-                <span>{r.plans ? `${r.apps} 款应用 · ${r.plans} 个套餐有价格` : "暂无可比较价格"}</span>
-              </Link>
+              <RegionCard key={r.code} region={r} mine={codes.includes(r.code)} />
             ))}
           </div>
         </section>
@@ -94,7 +126,10 @@ export function StoreRegion({ code }: { code: string }) {
             <StoreLink href={region.tax.source}>税率来源</StoreLink>
           </p>
         )}
-        <CurrencyToggle value={currency} onChange={setCurrency} />
+        <div className="store-toolbar">
+          <MyRegionStar code={region.code} name={region.name} label />
+          <CurrencyToggle value={currency} onChange={setCurrency} />
+        </div>
       </div>
       {data.apps.map(({ app, status, store_url, plans }) => (
         <section className="store-panel" key={app.id}>
