@@ -75,6 +75,12 @@ const PAGES = [
     keywords: ["缺价", "待核对", "采集", "失败", "健康", "health"],
   },
   { href: "/about", title: "数据说明", detail: "数据来源与折算方法", keywords: ["汇率", "来源", "说明", "about"] },
+  {
+    href: "/developers",
+    title: "开放数据",
+    detail: "只读 API、CSV 下载与嵌入价格表",
+    keywords: ["API", "接口", "CSV", "下载", "嵌入", "iframe", "开发者", "developers"],
+  },
 ];
 
 /** Tier label of one plan ("主力档"), or "" when the plan is not placed in a tier. */

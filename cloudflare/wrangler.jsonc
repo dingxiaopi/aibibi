@@ -36,6 +36,9 @@
       "/sitemap.xml",
       "/robots.txt",
       "/feed.xml",
+      "/developers",
+      "/data/*",
+      "/embed/*",
     ],
   },
   "d1_databases": [

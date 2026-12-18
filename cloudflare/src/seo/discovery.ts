@@ -26,6 +26,7 @@ export async function discovery(request: Request, env: Env) {
     "/planner",
     ...TIERS.map((t) => `/tiers/${t.id}`),
     "/about",
+    "/developers",
     ...data.apps.flatMap((app) => [
       `/apps/${app.id}`,
       ...data.plans.filter((p) => p.app === app.id).map((p) => `/apps/${app.id}/${p.id}`),
