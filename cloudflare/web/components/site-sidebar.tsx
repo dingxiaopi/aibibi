@@ -1,4 +1,4 @@
-import { Activity, Globe2, HeartPulse, Info, Layers, LayoutGrid } from "lucide-react";
+import { Activity, Calculator, Globe2, HeartPulse, Info, Layers, LayoutGrid } from "lucide-react";
 import type { AppsResponse } from "../../shared/app-prices";
 import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
@@ -9,6 +9,7 @@ import { APP_BRAND, NAV_APPS } from "../lib/app-store";
 const BROWSE: { href: string; section?: string; label: string; Icon: typeof LayoutGrid }[] = [
   { href: "/", label: "全部应用", Icon: LayoutGrid },
   { href: `/tiers/${DEFAULT_TIER}`, section: "/tiers", label: "同档对比", Icon: Layers },
+  { href: "/planner", label: "省钱计算器", Icon: Calculator },
   { href: "/changes", label: "价格动态", Icon: Activity },
   { href: "/regions", label: "按地区", Icon: Globe2 },
   { href: "/data-health", label: "数据健康", Icon: HeartPulse },

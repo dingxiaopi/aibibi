@@ -44,9 +44,10 @@ import type { ChangesResponse, PriceHistoryResponse } from "../../shared/price-h
 import { escapeHtml, safeJson } from "./content";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 import { healthPage } from "./data-health";
+import { plannerPage } from "./planner";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
-const PAGE = new RegExp(`^/(?:|about|changes|data-health|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
+const PAGE = new RegExp(`^/(?:|about|changes|data-health|planner|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
 
 export const appStorePage = (path: string) => PAGE.test(path);
 
@@ -307,7 +308,13 @@ function regionPage(data: Snapshot, code: string, now: number, origin: string): 
   };
 }
 
-export function buildPage(data: Snapshot, path: string, now: number, origin: string): Page {
+export function buildPage(
+  data: Snapshot,
+  path: string,
+  now: number,
+  origin: string,
+  search = new URLSearchParams(),
+): Page {
   const parts = path.split("/").filter(Boolean);
   const page =
     parts.length === 0
@@ -318,6 +325,8 @@ export function buildPage(data: Snapshot, path: string, now: number, origin: str
           ? changesPage(origin)
           : parts[0] === "data-health"
             ? healthPage(data, now, origin)
+          : parts[0] === "planner"
+            ? plannerPage(data, search, now, origin)
           : parts[0] === "tiers"
             ? tierPage(data, parts[1], now, origin)
           : parts[0] === "apps"
@@ -367,7 +376,7 @@ export async function renderAppStore(request: Request, env: Env) {
   const publicSite = env.PUBLIC_SITE === "true";
   const data = await loadSnapshot(env);
   const origin = siteOrigin(url.origin);
-  const page = buildPage(data, url.pathname, Date.now(), origin);
+  const page = buildPage(data, url.pathname, Date.now(), origin, url.searchParams);
   if (page.history) {
     const history = await readHistory(env, data, page.history.app, page.history.plan);
     if (history) page.initial[`/api/apps/${history.app}/${history.plan.id}/history`] = history;

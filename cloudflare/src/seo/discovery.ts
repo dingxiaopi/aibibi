@@ -23,6 +23,7 @@ export async function discovery(request: Request, env: Env) {
     "/regions",
     "/changes",
     "/data-health",
+    "/planner",
     ...TIERS.map((t) => `/tiers/${t.id}`),
     "/about",
     ...data.apps.flatMap((app) => [
