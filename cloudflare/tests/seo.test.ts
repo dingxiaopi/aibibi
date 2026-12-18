@@ -35,7 +35,7 @@ before(async () => {
 });
 after(async () => mf?.dispose());
 
-const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/about"];
+const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/about"];
 
 test("production aliases redirect pages while preserving paths and leave API requests in place", async () => {
   for (const host of ["alias.test", "worker.test"]) {
@@ -123,7 +123,7 @@ test("server text is kept for crawlers behind the styled boot shell", async () =
 });
 
 test("missing apps, plans and regions are real 404s for GET and HEAD", async () => {
-  for (const path of ["/apps/cursor", "/apps/chatgpt/nope", "/regions/zz"]) {
+  for (const path of ["/apps/cursor", "/apps/chatgpt/nope", "/regions/zz", "/tiers/nope"]) {
     const response = await call(path);
     assert.equal(response.status, 404);
     assert.match(await response.text(), /页面不存在/);
@@ -134,7 +134,7 @@ test("missing apps, plans and regions are real 404s for GET and HEAD", async () 
 });
 
 test("unknown paths return the app shell with 404 and are not indexed", async () => {
-  for (const path of ["/nonexistent", "/apps", "/apps/a/b/c", "/regions/tr/x"]) {
+  for (const path of ["/nonexistent", "/apps", "/apps/a/b/c", "/regions/tr/x", "/tiers/main/x"]) {
     const response = await call(path);
     assert.equal(response.status, 404, path);
     assert.equal(response.headers.get("X-Robots-Tag"), "noindex, nofollow");
@@ -157,6 +157,7 @@ test("former shop and official-price URLs redirect permanently", async () => {
     ["/favorites", "/"],
     ["/search?q=plus", "/"],
     ["/admin/reviews", "/"],
+    ["/tiers", "/tiers/main"],
   ]) {
     const response = await call(from);
     assert.equal(response.status, 301, from);
@@ -169,7 +170,7 @@ test("the sitemap lists every app, plan and region page with the collection time
   const response = await call("/sitemap.xml");
   const xml = await response.text();
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=3600");
-  for (const path of ["/", "/regions", "/changes", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
+  for (const path of ["/", "/regions", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
     assert.ok(xml.includes(`<loc>https://example.test${path}</loc>`), path);
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}T/);
   assert.doesNotMatch(xml, /official|\/shops|\/sku/);
@@ -208,5 +209,5 @@ test("every server-rendered page path reaches the Worker before static assets", 
   const patterns = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const covered = (path: string) =>
     patterns.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
-  for (const path of [...PAGES, "/feed.xml", "/sitemap.xml", "/api/changes"]) assert.ok(covered(path), path);
+  for (const path of [...PAGES, "/tiers", "/feed.xml", "/sitemap.xml", "/api/changes", "/api/tiers/main"]) assert.ok(covered(path), path);
 });

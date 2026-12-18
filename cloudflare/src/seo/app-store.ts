@@ -15,6 +15,7 @@ import {
 } from "../../shared/app-prices";
 import {
   DATA_NOTES,
+  REASON_NAMES,
   aboutMeta,
   appMeta,
   changesMeta,
@@ -30,10 +31,12 @@ import {
   signedPercent,
   taxLine,
   taxRange,
+  tierMeta,
   yearlySaving,
   yuan,
   type PageMeta,
 } from "../../shared/app-store-meta";
+import { DEFAULT_TIER, TIERS, tierRegion, tierResponse, type Period } from "../../shared/plan-tiers";
 import { DEMO_MODE, SITE_NAME, siteOrigin } from "../../shared/site";
 import { loadSnapshot } from "../official-data";
 import { readChanges, readHistory } from "../price-history";
@@ -42,7 +45,7 @@ import { escapeHtml, safeJson } from "./content";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
-const PAGE = new RegExp(`^/(?:|about|changes|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
+const PAGE = new RegExp(`^/(?:|about|changes|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
 
 export const appStorePage = (path: string) => PAGE.test(path);
 
@@ -141,7 +144,7 @@ function homePage(data: Snapshot, now: number, origin: string): Page {
   const meta = homeMeta(list);
   return {
     ...meta,
-    content: `<h1>${escapeHtml(meta.title.split(" · ")[0])}</h1><p>${escapeHtml(meta.description)}</p>${cards}${notes(list)}<p><a href="/regions">按地区查看</a></p>`,
+    content: `<h1>${escapeHtml(meta.title.split(" · ")[0])}</h1><p>${escapeHtml(meta.description)}</p>${cards}<h2>同档横向对比</h2><ul>${TIERS.map((t) => `<li><a href="/tiers/${t.id}">${escapeHtml(t.name)}档</a>：${escapeHtml(t.summary)}</li>`).join("")}</ul>${notes(list)}<p><a href="/regions">按地区查看</a></p>`,
     initial: { "/api/apps": list },
     missing: false,
     jsonLd: homeLd(origin, list),
@@ -194,6 +197,55 @@ function appPage(
     missing: false,
     history: { app: appId, plan: board.plan.id },
     jsonLd: [breadcrumbLd(origin, crumbs), appLd(origin, detail, board, crumbs[crumbs.length - 1].path)],
+  };
+}
+
+const PERIOD_NAMES: Record<Period, string> = { month: "月付", year: "年付" };
+/** Server text shows the US side by side; the browser remembers the reader's region. */
+const TIER_REGION = "us";
+
+function tierPage(data: Snapshot, id: string, now: number, origin: string): Page | null {
+  const res = tierResponse(data, id, now);
+  if (!res) return null;
+  const meta = tierMeta(res);
+  const region = res.regions.find((r) => r.code === TIER_REGION) ?? res.regions[0];
+  const others = TIERS.map((t) =>
+    t.id === id ? `<b>${escapeHtml(t.name)}档</b>` : `<a href="/tiers/${t.id}">${escapeHtml(t.name)}档</a>`,
+  ).join(" · ");
+  const sideBySide = (["month", "year"] as const)
+    .map((period) => {
+      const rows = region ? tierRegion(res, period, region.code) : [];
+      const body = rows
+        .flatMap(({ app, cells }) =>
+          cells.map(({ plan, price, reason, total }) =>
+            price
+              ? `<tr><th scope="row"><a href="/apps/${app.id}/${plan.id}">${escapeHtml(planName(plan))}</a></th><td>${escapeHtml(price.display_price)}${price.tax ? "（不含税）" : ""}</td><td>${yuan(price.cny)}</td><td>${dollars(price.usd)}</td><td>第 ${price.rank} / ${total}</td><td><time datetime="${escapeHtml(price.observed_at)}">${beijingTime(price.observed_at)}</time></td></tr>`
+              : `<tr><th scope="row"><a href="/apps/${app.id}/${plan.id}">${escapeHtml(planName(plan))}</a></th><td colspan="5">${escapeHtml(REASON_NAMES[reason ?? "unchecked"])}</td></tr>`,
+          ),
+        )
+        .join("");
+      const without = rows.filter((r) => !r.cells.length).map((r) => escapeHtml(r.app.name));
+      if (!body) return "";
+      return `<h2>${escapeHtml(region!.name)} · ${PERIOD_NAMES[period]}并排价格</h2><table><caption>${escapeHtml(res.tier.name)}档${PERIOD_NAMES[period]}套餐在${escapeHtml(region!.name)} App Store 的价格（按各家最低价从低到高）</caption><thead><tr><th>套餐</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>全球排名</th><th>采集时间</th></tr></thead><tbody>${body}</tbody></table>${without.length ? `<p>${without.join("、")}没有${escapeHtml(res.tier.name)}档${PERIOD_NAMES[period]}套餐。</p>` : ""}`;
+    })
+    .join("");
+  const cheapest = res.apps
+    .flatMap(({ app, plans }) => plans.map((board) => ({ app, board })))
+    .map(
+      ({ app, board }) =>
+        `<tr><th scope="row"><a href="/apps/${app.id}/${board.plan.id}">${escapeHtml(planName(board.plan))}</a></th>${
+          board.lowest
+            ? `<td><a href="/regions/${board.lowest.code}">${escapeHtml(board.lowest.name)}</a></td><td>${escapeHtml(board.lowest.display_price)}${board.lowest.tax ? "（不含税）" : ""}</td><td>${yuan(board.lowest.cny)}</td><td>${dollars(board.lowest.usd)}</td><td>${delta(board.lowest.vs_us)}</td><td><time datetime="${escapeHtml(board.lowest.observed_at)}">${beijingTime(board.lowest.observed_at)}</time></td>`
+            : `<td colspan="6">暂无可比较的 App Store 价格</td>`
+        }</tr>`,
+    )
+    .join("");
+  return {
+    ...meta,
+    content: `<h1>${escapeHtml(res.tier.name)}档 AI 订阅横向对比</h1><p>${escapeHtml(meta.description)}</p><p>${others}</p>${sideBySide}<h2>每个套餐最便宜的地区</h2><table><thead><tr><th>套餐</th><th>最便宜地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th><th>采集时间</th></tr></thead><tbody>${cheapest}</tbody></table>${notes(res)}<p><a href="/regions">按地区查看</a></p>`,
+    initial: { [`/api/tiers/${id}`]: res },
+    missing: false,
+    jsonLd: [breadcrumbLd(origin, [{ name: `${res.tier.name}档对比`, path: `/tiers/${id}` }])],
   };
 }
 
@@ -263,6 +315,8 @@ export function buildPage(data: Snapshot, path: string, now: number, origin: str
         ? aboutPage(data, origin)
         : parts[0] === "changes"
           ? changesPage(origin)
+          : parts[0] === "tiers"
+            ? tierPage(data, parts[1], now, origin)
           : parts[0] === "apps"
             ? appPage(data, parts[1], parts[2], now, origin)
             : parts.length === 1
@@ -271,7 +325,7 @@ export function buildPage(data: Snapshot, path: string, now: number, origin: str
   return (
     page ?? {
       ...notFoundMeta(),
-      content: `<h1>页面不存在</h1><p>没有找到这个应用、套餐或地区。<a href="/">返回首页</a></p>`,
+      content: `<h1>页面不存在</h1><p>没有找到这个应用、套餐、档位或地区。<a href="/">返回首页</a></p>`,
       initial: {},
       missing: true,
       jsonLd: [],
@@ -292,6 +346,7 @@ const LEGACY_SHOP = /^\/(?:c|sku|shops?|official)(?:\/|$)|^\/(?:search|favorites
 
 /** Former URLs move permanently: official prices and app categories to the app pages, the rest home. */
 export function legacyRedirect(url: URL) {
+  if (url.pathname === "/tiers") return new URL(`/tiers/${DEFAULT_TIER}`, url);
   const official = /^\/official\/([a-z0-9-]{1,40})$/.exec(url.pathname);
   if (official) return new URL(`/apps/${official[1]}`, url);
   const category = /^\/c\/([a-z0-9-]{1,40})$/.exec(url.pathname);
