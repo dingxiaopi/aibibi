@@ -222,9 +222,9 @@ test("push validation accepts the bundled snapshot and rejects unknown areas or 
     assert.equal(validSnapshot(value), false);
 });
 
-test("the bundled snapshot covers the three apps with a featured plan each", () => {
+test("the bundled snapshot covers every app with a featured plan each", () => {
   const data = bundled as unknown as Snapshot;
-  assert.deepEqual(data.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity"]);
+  assert.deepEqual(data.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity", "copilot", "poe", "mistral", "characterai"]);
   for (const app of data.apps)
     assert.ok(data.plans.some((p) => p.app === app.id && p.id === app.featured), app.id);
 });

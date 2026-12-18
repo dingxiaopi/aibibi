@@ -27,6 +27,19 @@
     {"app": "grok", "plan": "heavy-month", "tier": "top"},
     {"app": "perplexity", "plan": "pro-month", "tier": "main"},
     {"app": "perplexity", "plan": "pro-year", "tier": "main"},
-    {"app": "perplexity", "plan": "max-month", "tier": "top"}
+    {"app": "perplexity", "plan": "max-month", "tier": "top"},
+    {"app": "copilot", "plan": "premium-month", "tier": "main"},
+    {"app": "copilot", "plan": "premium-year", "tier": "main"},
+    {"app": "copilot", "plan": "personal-month", "tier": "entry"},
+    {"app": "copilot", "plan": "family-month", "tier": "entry"},
+    {"app": "poe", "plan": "basic-month", "tier": "entry"},
+    {"app": "poe", "plan": "basic-year", "tier": "entry"},
+    {"app": "poe", "plan": "plus-month", "tier": "main"},
+    {"app": "poe", "plan": "plus-year", "tier": "main"},
+    {"app": "mistral", "plan": "pro-month", "tier": "main"},
+    {"app": "mistral", "plan": "pro-year", "tier": "main"},
+    {"app": "characterai", "plan": "plus-month", "tier": "main"},
+    {"app": "characterai", "plan": "plus-year", "tier": "main"},
+    {"app": "characterai", "plan": "lite-month", "tier": "entry"}
   ]
 }

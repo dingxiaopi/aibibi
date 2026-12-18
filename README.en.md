@@ -2,7 +2,7 @@
 
 English · [简体中文](README.md)
 
-**Compare before you subscribe.** aibibi compares ChatGPT, Claude, Gemini, Grok and Perplexity subscription prices on the App Store
+**Compare before you subscribe.** aibibi compares ChatGPT, Claude, Gemini, Grok, Perplexity, Copilot, Poe, Mistral Vibe and Character.AI subscription prices on the App Store
 in 41 regions, ranks them in CNY or USD, and keeps the source link and collection time of every price.
 
 You can deploy it yourself: Python collector (standard library only) · React + Vite frontend · Cloudflare Workers + D1.

@@ -50,7 +50,8 @@ def by_key(rows):
 
 class ConfigTests(unittest.TestCase):
     def test_scope_is_the_registered_ai_apps_on_the_app_store_only(self):
-        self.assertEqual([a['id'] for a in APPS], ['chatgpt', 'claude', 'gemini', 'grok', 'perplexity'])
+        self.assertEqual([a['id'] for a in APPS], ['chatgpt', 'claude', 'gemini', 'grok', 'perplexity',
+                                                   'copilot', 'poe', 'mistral', 'characterai'])
         self.assertTrue(all(set(p) == {'app', 'id', 'label', 'period', 'name', 'offer'} for p in PLANS))
         self.assertGreaterEqual(len(REGIONS), 40)
         self.assertEqual({r['area'] for r in REGIONS}, {'americas', 'europe', 'asia', 'africa', 'oceania'})
@@ -115,6 +116,80 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(match_plan(claude['max-month'], items)[1]['price'], 124.99)
         self.assertEqual(match_plan(claude['ultra-month'], items)[1]['price'], 249.99)
         self.assertEqual(unmatched(list(claude.values()), items), set())
+
+
+def app_items(app_id, rows):
+    """Fixed in-app purchase lists shaped like the public product pages (names and offerNames as listed)."""
+    app = next(a for a in APPS if a['id'] == app_id)
+    region = next(r for r in REGIONS if r['code'] == 'jp')
+    items = [(name, shown, milli, offer, None) for name, shown, milli, offer in rows]
+    url = f"https://apps.apple.com/jp/app/{app['slug']}/id{app['app_store_id']}"
+    return parse_add_ons(page(items, region, app), app, region, url)
+
+
+def matched(app_id, items):
+    plans = [p for p in PLANS if p['app'] == app_id]
+    return {p['id']: (lambda r: r[1]['price'] if r[1] else r[0])(match_plan(p, items)) for p in plans}
+
+
+class NewAppPlanTests(unittest.TestCase):
+    OFFICE = 'com.microsoft.office.officemobile.'
+
+    def test_copilot_tracks_microsoft_365_premium_personal_and_family(self):
+        items = app_items('copilot', [
+            ('Microsoft 365 Personal', '¥2,100', 2100000, self.OFFICE + 'personal.monthly'),
+            ('Microsoft 365 Personal', '¥2,100', 2100000, self.OFFICE + 'personal.monthly.group3'),
+            ('Microsoft 365 Personal', '¥1,500', 1500000, self.OFFICE + 'solo.monthly'),
+            ('Microsoft 365 Personal', '¥21,000', 21000000, self.OFFICE + 'personal'),
+            ('Microsoft 365 Family', '¥2,700', 2700000, self.OFFICE + 'home.monthly'),
+            ('Microsoft 365 Premium Monthly', '¥3,200', 3200000, self.OFFICE + 'Premium.monthly'),
+            ('Microsoft 365 Premium Monthly', '¥3,200', 3200000, self.OFFICE + 'Premium.monthly.group1'),
+            ('Microsoft 365 Premium Annual', '¥32,000', 32000000, self.OFFICE + 'Premium.group1'),
+            ('Microsoft 365 Basic', '¥260', 260000, self.OFFICE + 'onedrive.100gb.monthly'),
+        ])
+        self.assertEqual(matched('copilot', items), {'premium-month': 3200.0, 'premium-year': 32000.0,
+                                                     'personal-month': 2100.0, 'family-month': 2700.0})
+        self.assertEqual(unmatched([p for p in PLANS if p['app'] == 'copilot'], items), set())
+
+    def test_copilot_subscription_groups_that_disagree_need_review(self):
+        items = app_items('copilot', [
+            ('Microsoft 365 Personal', 'R$ 50,90', 50900, self.OFFICE + 'personal.monthly'),
+            ('Microsoft 365 Personal', 'R$ 59,90', 59900, self.OFFICE + 'personal.monthly.group3'),
+        ])
+        self.assertEqual(matched('copilot', items)['personal-month'], 'review')
+        self.assertEqual(matched('copilot', items)['premium-month'], 'missing')
+
+    def test_poe_plus_ignores_the_legacy_subscription_without_reporting_it(self):
+        poe = 'com.quora.app.poe.'
+        items = app_items('poe', [
+            ('Poe Monthly Subscription', '₺799,99', 799990, poe + 'monthly_subscription'),
+            ('Poe Yearly Subscription', '₺7.999,99', 7999990, poe + 'annual_subscription'),
+            ('Poe Monthly Subscription - Basic', '₺249,99', 249990, poe + 'monthly_subscription.basic'),
+            ('Poe Monthly Subscription - Plus', '₺999,99', 999990, poe + 'monthly_subscription.plus'),
+            ('Poe Annual Subscription - Basic', '₺2.499,99', 2499990, poe + 'annual_subscription.basic'),
+            ('Poe Annual Subscription - Plus', '₺9.999,99', 9999990, poe + 'annual_subscription.plus'),
+        ])
+        self.assertEqual(matched('poe', items), {'basic-month': 249.99, 'basic-year': 2499.99,
+                                                 'plus-month': 999.99, 'plus-year': 9999.99})
+        self.assertEqual(unmatched([p for p in PLANS if p['app'] == 'poe'], items), set())
+
+    def test_mistral_vibe_pro_monthly_and_yearly(self):
+        items = app_items('mistral', [('Vibe Pro', '¥2,500', 2500000, 'ai.mistral.chat.pro.mensual'),
+                                      ('Vibe Pro', '¥25,000', 25000000, 'ai.mistral.chat.pro.yearly')])
+        self.assertEqual(matched('mistral', items), {'pro-month': 2500.0, 'pro-year': 25000.0})
+
+    def test_character_ai_skips_weekly_lite_and_charm_packs(self):
+        items = app_items('characterai', [
+            ('Character.AI+', '¥1,500', 1500000, 'character.ai_plus_999'),
+            ('Character.AI+', '¥15,000', 15000000, 'character.ai_plus_9499'),
+            ('Character.AI Lite', '¥800', 800000, 'character.ai_lite_monthly'),
+            ('Character.AI Lite', '¥400', 400000, 'character.ai_lite_weekly'),
+            ('Charms Starter Pack', '¥150', 150000, 'charms_099'),
+            ('Charms Extra Large Pack', '¥4,000', 4000000, 'charms_2499'),
+        ])
+        self.assertEqual(matched('characterai', items), {'plus-month': 1500.0, 'plus-year': 15000.0,
+                                                         'lite-month': 800.0})
+        self.assertEqual(unmatched([p for p in PLANS if p['app'] == 'characterai'], items), set())
 
 
 class CollectTests(unittest.TestCase):
