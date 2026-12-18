@@ -91,6 +91,27 @@ SSR pages add JSON-LD: breadcrumbs, the home page's app list, a
 currency, `validFrom` = observation time, `valueAddedTaxIncluded`) and the data notes as `FAQPage`.
 Converted amounts are never published as offers.
 
+## Share images
+
+Plan, app and tier pages print `og:image` and `twitter:image` (`summary_large_image`).
+`shared/og-card.ts` picks the text from the same plan boards as the page: the
+cheapest region, its App Store list price (with the CNY/USD conversion), the
+board's percentage against the US price, the original observation time and the
+site name. A plan without a comparable price says so; nothing is estimated. Tier
+images list each plan's cheapest region for one billing period (monthly when the
+tier has monthly plans).
+
+The Worker draws the image (`src/og/`) with satori (layout to SVG) and
+resvg-wasm (SVG to PNG), using font subsets served from `/fonts/og/`. The image
+address carries a version derived from the card text (`og.png?v=...`), so it
+changes exactly when a pushed snapshot, or a price ageing out of the comparison,
+changes what the image shows. A matching request is drawn once and then served
+from the isolate and the colo's edge cache as `immutable`; a missing or outdated
+version redirects to the current one. Drawing takes roughly 50–150 ms of CPU, so
+it needs the Workers Paid CPU limit; the pages themselves do not depend on it.
+`npm run og:fonts` rebuilds the font subsets after a new region, app, plan or tier
+name adds Chinese characters (tests report missing glyphs).
+
 ## Pages and URLs
 
 | Path | Content |
@@ -102,6 +123,7 @@ Converted amounts are never published as offers.
 | `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
 | `/tiers/{tier}` | One tier (entry, main, top): every app side by side in one region, monthly or yearly, and each plan's cheapest region; `/tiers` redirects to the default tier |
 | `/about` | Data source and rules |
+| `/apps/{app}/og.png`, `/apps/{app}/{plan}/og.png`, `/tiers/{tier}/og.png` | Share image (1200×630 PNG) of that page; `?v=` is the card version |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
 
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301
