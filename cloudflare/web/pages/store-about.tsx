@@ -1,6 +1,7 @@
 import { ANALYTICS_ID, ANALYTICS_SCRIPT } from "../../shared/site";
 import { DATA_NOTES, aboutMeta } from "../../shared/app-store-meta";
 import { usePageMeta } from "../lib/app-store";
+import { Link } from "@/components/link";
 
 export function StoreAbout() {
   usePageMeta(aboutMeta());
@@ -23,6 +24,13 @@ export function StoreAbout() {
           <p>{p}</p>
         </section>
       ))}
+      <p className="mt-9">
+        各地区的缺价、待核对和采集失败情况及原因见
+        <Link href="/data-health" className="text-primary">
+          数据健康
+        </Link>
+        。
+      </p>
     </article>
   );
 }
