@@ -1,17 +1,20 @@
 # Install in a PRIVATE state repository. Never deploys site code; an accepted collection can
 # push its snapshot to the site's data when OFFICIAL_PUBLISH is 'true'.
+# Every run writes a difference report (diff.md, diff.json) against the saved snapshot. With
+# OFFICIAL_HOLD_ON_ANOMALY 'true', a collection whose report lists anomalies is kept in
+# official-prices/held/ instead of being saved and published; run mode 'confirm' to accept it.
 name: Official prices
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Probe checks sources; collect saves an accepted snapshot privately
+        description: Probe checks sources; collect saves an accepted snapshot privately; confirm accepts a held collection
         type: choice
-        options: [probe, collect]
+        options: [probe, collect, confirm]
         default: probe
       regions:
-        description: Optional comma-separated region codes; probe defaults us,ph; collect defaults all configured regions
+        description: Optional comma-separated region codes, or "failed" for the regions that failed last time; probe defaults us,ph; collect defaults all configured regions
         type: string
         default: ''
   # Optional daily schedule (UTC). Scheduled runs collect every app in all regions and
@@ -67,7 +70,13 @@ jobs:
           fi
       - name: Check or collect App Store prices
         id: collect
+        if: env.MODE != 'confirm'
         working-directory: app
+        env:
+          # Optional: 'true' holds back an accepted collection whose difference report lists anomalies.
+          OFFICIAL_HOLD_ON_ANOMALY: ${{ vars.OFFICIAL_HOLD_ON_ANOMALY }}
+          # Optional: report local price moves of at least this fraction (default 0.2).
+          OFFICIAL_DIFF_THRESHOLD: ${{ vars.OFFICIAL_DIFF_THRESHOLD }}
         run: python3 -m collector.official_actions --mode "$MODE" --regions "$REGIONS"
       - name: Retain source diagnostics and candidate snapshot
         if: always() && steps.collect.outcome != 'skipped'
@@ -79,17 +88,42 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
       - name: Save accepted collection
-        if: success() && env.MODE == 'collect'
+        if: success() && (env.MODE == 'collect' || env.MODE == 'confirm')
         working-directory: state
+        env:
+          HELD: ${{ steps.collect.outputs.held }}
         run: |
           mkdir -p official-prices
-          cp ../app/.local/official-prices/snapshot.json official-prices/snapshot.json
-          cp ../app/.local/official-prices/report.json official-prices/report.json
+          if [ "$MODE" = confirm ]; then
+            # A reviewer accepted the held collection: it becomes the saved snapshot.
+            if [ ! -f official-prices/held/snapshot.json ]; then
+              echo 'No held collection to confirm.'; exit 1
+            fi
+            for name in snapshot.json report.json diff.md diff.json; do
+              [ ! -f "official-prices/held/$name" ] || cp "official-prices/held/$name" "official-prices/$name"
+            done
+            git rm -rq --ignore-unmatch official-prices/held
+            message="Confirm held official prices (run $GITHUB_RUN_ID)"
+          elif [ "$HELD" = true ]; then
+            # Anomalies found: keep the candidate for review; the saved snapshot stays the baseline.
+            mkdir -p official-prices/held
+            for name in snapshot.json report.json diff.md diff.json; do
+              cp "../app/.local/official-prices/$name" "official-prices/held/$name"
+            done
+            message="Hold official prices for review (run $GITHUB_RUN_ID)"
+          else
+            for name in snapshot.json report.json diff.md diff.json; do
+              [ ! -f "../app/.local/official-prices/$name" ] || cp "../app/.local/official-prices/$name" "official-prices/$name"
+            done
+            # A newer accepted collection supersedes one still waiting for review.
+            git rm -rq --ignore-unmatch official-prices/held
+            message="Save official prices (run $GITHUB_RUN_ID)"
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- official-prices/snapshot.json official-prices/report.json
+          git add -A -- official-prices
           if ! git diff --cached --quiet; then
-            git commit -m "Save official prices (run $GITHUB_RUN_ID)"
+            git commit -m "$message"
             for attempt in 1 2 3 4 5; do
               git -c http.version=HTTP/1.1 push origin HEAD:main && exit 0
               [ "$attempt" -lt 5 ] || exit 1
@@ -99,7 +133,7 @@ jobs:
             done
           fi
       - name: Publish the saved snapshot to the site
-        if: success() && env.MODE == 'collect' && vars.OFFICIAL_PUBLISH == 'true'
+        if: success() && (env.MODE == 'confirm' || (env.MODE == 'collect' && steps.collect.outputs.held != 'true')) && vars.OFFICIAL_PUBLISH == 'true'
         working-directory: app
         env:
           BIJIA_URL: ${{ vars.COLLECTOR_URL }}

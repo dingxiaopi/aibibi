@@ -1,12 +1,16 @@
 import copy
 import io
 import json
+import os
+from pathlib import Path
+import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from collector.official_actions import assess, publish, run, scope_for
+from collector.official_actions import assess, failed_regions, held, main, publish, run, scope_for
 from collector.official_prices import APPS, REGIONS
 
 
@@ -77,6 +81,82 @@ class OfficialActionsTests(unittest.TestCase):
         with patch('collector.official_actions.urlopen', side_effect=refused), \
                 self.assertRaisesRegex(RuntimeError, '409 快照早于线上版本'):
             publish({}, 'https://site.test', token)
+
+
+    def test_hold_only_when_enabled_accepted_and_anomalous(self):
+        report = {'accepted': True, 'diff': {'anomalous': True}}
+        self.assertTrue(held(report, True))
+        self.assertFalse(held(report, False))  # default: publish as before
+        self.assertFalse(held({**report, 'accepted': False}, True))
+        self.assertFalse(held({'accepted': True, 'diff': {'anomalous': False}}, True))
+
+    def test_failed_keyword_selects_the_regions_that_failed_last_time(self):
+        previous = {'failures': [{'app': 'chatgpt', 'region': 'tr'}, {'app': 'claude', 'region': 'zz'},
+                                 {'app': 'claude', 'region': 'ph', 'channel': 'web'}]}
+        self.assertEqual(failed_regions(previous), {'tr'})
+
+
+def candidate(previous, started):
+    """The previous snapshot re-observed now, with the US Plus price raised by half."""
+    stamp = started.isoformat()
+    prices = [{**p, 'observed_at': stamp, 'attempted_at': stamp, 'stale': False} for p in previous['prices']]
+    for p in prices:
+        if (p['app'], p['plan'], p['region']) == ('chatgpt', 'plus-month', 'us'):
+            p.update(price=p['price'] * 1.5, display_price='raised')
+    return {**previous, 'collected_at': stamp, 'prices': prices}
+
+
+class ActionsMainTests(unittest.TestCase):
+    def collect(self, env, previous):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / 'previous.json').write_text(json.dumps(previous))
+            out = tmp / 'github-output'
+            started = datetime.now(timezone.utc).replace(microsecond=0)
+            argv = ['official_actions', '--mode', 'collect', '--regions', 'us',
+                    '--previous', str(tmp / 'previous.json'), '--output-dir', str(tmp / 'out')]
+            fake = lambda prev, regions, **kw: candidate(prev, started)
+            with patch.object(sys, 'argv', argv), patch.dict(os.environ, {**env, 'GITHUB_OUTPUT': str(out)}), \
+                    patch('collector.official_actions.run', side_effect=fake), \
+                    patch('collector.official_actions.fx_rates', return_value={}), \
+                    patch('sys.stdout', new=io.StringIO()):
+                code = main()
+            report = json.loads((tmp / 'out/report.json').read_text())
+            return code, report, out.read_text(), (tmp / 'out/diff.md').read_text()
+
+    def setUp(self):
+        # Fixed fixture: each app's featured plan priced in the US, a week ago.
+        old = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec='seconds')
+        self.previous = {
+            'schema_version': 2, 'collected_at': old,
+            'apps': [{'id': a['id'], 'name': a['name']} for a in APPS],
+            'plans': [{'app': a['id'], 'id': a['featured'], 'label': a['featured'], 'period': 'month'} for a in APPS],
+            'regions': [{'code': 'us', 'name': '美国', 'currency': 'USD'}],
+            'prices': [{'app': a['id'], 'plan': a['featured'], 'region': 'us', 'status': 'ok', 'channel': 'ios',
+                        'price': 20.0, 'currency': 'USD', 'display_price': '$20.00', 'observed_at': old,
+                        'source_url': 'https://apps.apple.com/us/app/x/id1'} for a in APPS],
+            'failures': [], 'unavailable': [], 'unmatched': {},
+        }
+
+    def test_collect_writes_the_difference_report_and_publishes_by_default(self):
+        env = {'OFFICIAL_HOLD_ON_ANOMALY': '', 'OFFICIAL_DIFF_THRESHOLD': ''}
+        code, report, output, text = self.collect(env, self.previous)
+        self.assertEqual(code, 0)
+        self.assertTrue(report['accepted'])
+        self.assertTrue(report['diff']['anomalous'])
+        self.assertEqual(report['diff']['counts']['price_moves'], 1)
+        self.assertFalse(report['held'])
+        self.assertIn('held=false', output)
+        self.assertIn('+50.0%', text)
+
+    def test_collect_holds_an_anomalous_run_when_asked(self):
+        env = {'OFFICIAL_HOLD_ON_ANOMALY': 'true', 'OFFICIAL_DIFF_THRESHOLD': '0.6'}
+        code, report, output, _ = self.collect(env, self.previous)
+        self.assertEqual((code, report['held'], report['diff']['threshold']), (0, False, 0.6))
+        env['OFFICIAL_DIFF_THRESHOLD'] = '0.3'
+        code, report, output, _ = self.collect(env, self.previous)
+        self.assertEqual((code, report['held']), (0, True))
+        self.assertIn('held=true', output)
 
 
 if __name__ == '__main__':
