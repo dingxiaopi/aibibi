@@ -141,7 +141,7 @@ test("home and about pages are server-rendered from the App Store data", async (
   const home = await get("/");
   assert.equal(home.status, 200);
   const html = await home.text();
-  assert.match(html, /<title>ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character\.AI 哪个区 App Store 订阅最便宜/);
+  assert.match(html, /<title>ChatGPT、Claude 等 9 款 AI 订阅哪个区 App Store 最便宜 · /);
   assert.match(html, /<div class="ssr-fallback"><main><h1>/);
   assert.match(html, /<a href="\/apps\/claude\/max-month">Claude Max 月付<\/a>/);
   assert.deepEqual(Object.keys(initialData(html)), ["/api/apps"]);

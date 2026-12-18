@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from collector.official_prices import (APPS, CONFIG, PLANS, REGIONS, collect, load_config, match_plan,
-                                       parse_add_ons, refresh, unmatched)
+from collector.official_prices import (APPS, CONFIG, PLANS, RECHECK_LIMIT, RECHECK_PAUSE, REGIONS, collect,
+                                       load_config, match_plan, parse_add_ons, refresh, unmatched)
 
 APP = APPS[0]
 US = REGIONS[0]
@@ -212,6 +212,48 @@ class CollectTests(unittest.TestCase):
         result = collect(fetch_page=store(flaky=flaky), fx=FX, pause=lambda s: None, apps=[APP], regions=[US])
         self.assertEqual(result['failures'], [])
         self.assertEqual(by_key(result['prices'])['chatgpt', 'plus-month', 'us']['status'], 'ok')
+
+    def test_retries_back_off_exponentially(self):
+        pauses = []
+        calls = {'n': 0}
+
+        def failing(url, headers):
+            calls['n'] += 1
+            raise OSError('reset')
+        result = collect(fetch_page=failing, fx=FX, pause=pauses.append, apps=[APP], regions=[US])
+        self.assertEqual([f['error'] for f in result['failures']], ['reset'])
+        # Three attempts with 3 s and 6 s pauses, then one more attempt after the cooldown.
+        self.assertEqual(pauses, [3, 6, RECHECK_PAUSE])
+        self.assertEqual(calls['n'], 4)
+
+    def test_failed_pages_are_read_again_after_the_pass(self):
+        fake = store()
+        down = {('chatgpt', 'tr'): 3}
+
+        def flaky(url, headers):
+            app = next(a for a in APPS if a['app_store_id'] in url)
+            region = next(r for r in REGIONS if f"/{r['code']}/" in url)
+            if down.get((app['id'], region['code'])):
+                down[app['id'], region['code']] -= 1
+                raise OSError('timeout')
+            return fake(url, headers)
+        tr = next(r for r in REGIONS if r['code'] == 'tr')
+        pauses = []
+        result = collect(fetch_page=flaky, fx=FX, pause=pauses.append, apps=[APP], regions=[US, tr])
+        self.assertEqual(result['failures'], [])
+        self.assertEqual(by_key(result['prices'])['chatgpt', 'plus-month', 'tr']['status'], 'ok')
+        self.assertIn(RECHECK_PAUSE, pauses)
+
+    def test_a_widespread_outage_is_not_read_twice(self):
+        calls = []
+
+        def failing(url, headers):
+            calls.append(url)
+            raise OSError('down')
+        regions = REGIONS[:RECHECK_LIMIT // len(APPS) + 1]
+        result = collect(fetch_page=failing, fx=FX, pause=lambda s: None, regions=regions)
+        self.assertGreater(len(result['failures']), RECHECK_LIMIT)
+        self.assertEqual(len(calls), 3 * len(result['failures']))
 
     def test_unknown_in_app_items_are_listed_per_app(self):
         result = collect(fetch_page=store(), fx=FX, pause=lambda s: None, regions=[US])

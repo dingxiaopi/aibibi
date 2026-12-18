@@ -67,6 +67,9 @@ export const planName = (plan: PlanRef) =>
 
 /** Every compared app, in config order; a test keeps it in step with config/app-store.json. */
 export const APP_NAMES = "ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character.AI";
+/** The first few app names, for titles and descriptions too short to name every app. */
+const leadingApps = (count: number) => APP_NAMES.split("、").slice(0, count).join("、");
+const APP_COUNT = APP_NAMES.split("、").length;
 
 export function boardSummary(board: PlanBoard) {
   const { lowest, highest, us } = board;
@@ -85,9 +88,10 @@ export function boardSummary(board: PlanBoard) {
 
 export function homeMeta(list: AppsResponse | null): PageMeta {
   const regions = list ? `${list.regions} 个地区` : "各地区";
+  const count = list?.apps.length || APP_COUNT;
   return {
-    title: `${APP_NAMES} 哪个区 App Store 订阅最便宜 · ${SITE_NAME}`,
-    description: `对比 ${APP_NAMES} 在 ${regions} App Store 的订阅价格，本币标价折算人民币与美元，标注最低价、相对美区价格和真实采集时间。`,
+    title: `${leadingApps(2)} 等 ${count} 款 AI 订阅哪个区 App Store 最便宜 · ${SITE_NAME}`,
+    description: `对比 ${leadingApps(5)} 等 ${count} 款 AI 应用在 ${regions} App Store 的订阅价格，本币标价折算人民币与美元，标注最低价、相对美区价格和真实采集时间。`,
   };
 }
 
@@ -120,7 +124,7 @@ export function regionMeta(detail: RegionDetailResponse): PageMeta {
   const region = detail.region;
   const listed = detail.apps.filter((a) => a.status !== "unavailable").map((a) => a.app.name);
   return {
-    title: `${region.name} App Store AI 订阅价格 · ${APP_NAMES} · ${SITE_NAME}`,
+    title: `${region.name} App Store AI 订阅价格 · ${SITE_NAME}`,
     description: listed.length
       ? `${region.name} App Store 的 ${listed.join("、")} 订阅价格（${region.currency}），附人民币折算、相对美区价格与各套餐全球排名。`
       : `${region.name} App Store 目前未上架 ${APP_NAMES}。`,

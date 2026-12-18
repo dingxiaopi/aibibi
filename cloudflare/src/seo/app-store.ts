@@ -44,9 +44,10 @@ import type { ChangesResponse, PriceHistoryResponse } from "../../shared/price-h
 import { escapeHtml, safeJson } from "./content";
 import { developersPage } from "./developers";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
+import { healthPage } from "./data-health";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
-const PAGE = new RegExp(`^/(?:|about|changes|developers|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
+const PAGE = new RegExp(`^/(?:|about|changes|data-health|developers|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
 
 export const appStorePage = (path: string) => PAGE.test(path);
 
@@ -156,7 +157,7 @@ function aboutPage(data: Snapshot, origin: string): Page {
   return {
     jsonLd: [aboutLd(), breadcrumbLd(origin, [{ name: "数据说明", path: "/about" }])],
     ...aboutMeta(),
-    content: `<h1>数据说明</h1>${DATA_NOTES.map(([h, p]) => `<h2>${escapeHtml(h)}</h2><p>${escapeHtml(p)}</p>`).join("")}<p>最近采集：${escapeHtml(beijingTime(data.collected_at))}</p>`,
+    content: `<h1>数据说明</h1>${DATA_NOTES.map(([h, p]) => `<h2>${escapeHtml(h)}</h2><p>${escapeHtml(p)}</p>`).join("")}<p>最近采集：${escapeHtml(beijingTime(data.collected_at))}。<a href="/data-health">数据健康</a>列出各地区的缺价、待核对和采集失败。</p>`,
     initial: {},
     missing: false,
   };
@@ -316,6 +317,8 @@ export function buildPage(data: Snapshot, path: string, now: number, origin: str
         ? aboutPage(data, origin)
         : parts[0] === "changes"
           ? changesPage(origin)
+          : parts[0] === "data-health"
+            ? healthPage(data, now, origin)
           : parts[0] === "developers"
             ? developersPage(data, now, origin)
           : parts[0] === "tiers"

@@ -251,6 +251,7 @@ export const ENDPOINTS: Endpoint[] = [
   { path: "/api/regions/{region}", summary: "一个地区内全部应用和套餐的价格、排名，以及未上架或未采集的状态" },
   { path: "/api/tiers/{tier}", summary: "同档对比（entry、main、top）：该档每个套餐的各地区排行" },
   { path: "/api/changes", summary: "全部应用最近的调价记录（最多 200 条，新的在前）" },
+  { path: "/api/data-health", summary: "数据健康：各应用、套餐和地区的缺价、待核对、过期和采集失败，以及原因和原观察时间" },
   { path: "/feed.xml", summary: "调价 RSS，每次 App Store 调价一条" },
 ];
 

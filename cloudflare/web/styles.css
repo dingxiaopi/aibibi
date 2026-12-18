@@ -321,73 +321,22 @@ html[data-background="true"] .skeleton::after {
 body::before {
   display: none;
 }
-.catalog-header,
-.catalog-nav-row,
 .catalog-main,
 .catalog-footer {
   max-width: 1360px;
   padding-inline: 24px;
 }
-.catalog-header {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  min-height: 80px;
-}
 .catalog-logo {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
-  margin-right: auto;
   flex-shrink: 0;
 }
 .catalog-logo b {
   display: block;
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.015em;
-}
-.catalog-logo small {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  margin-top: 2px;
-}
-.catalog-nav-wrap {
-  border-block: 1px solid var(--line);
-  background: var(--panel);
-}
-.catalog-nav-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  min-height: 51px;
-}
-.catalog-nav-row > nav {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-shrink: 1;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.catalog-nav-row nav a {
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: 13.5px;
-  white-space: nowrap;
-}
-.catalog-nav-row nav a:hover,
-.catalog-nav-row nav a[aria-current="page"] {
-  color: var(--accent);
-  background: var(--soft);
 }
 .catalog-main {
   min-height: 55vh;
@@ -449,43 +398,9 @@ body::before {
   margin-top: 4px;
 }
 @media (max-width: 767px) {
-  .catalog-header,
-  .catalog-nav-row,
   .catalog-main,
   .catalog-footer {
     padding-inline: 18px;
-  }
-  .catalog-header {
-    min-height: 73px;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding-block: 12px;
-  }
-  .catalog-logo {
-    gap: 9px;
-  }
-  .catalog-logo b {
-    font-size: 22px;
-  }
-  .catalog-logo small {
-    display: none;
-  }
-  .catalog-header .brand-mark {
-    width: 40px;
-    height: 26px;
-  }
-  .catalog-nav-row {
-    min-height: 47px;
-  }
-  .catalog-nav-row > nav {
-    overflow-x: auto;
-    min-width: 0;
-    width: 100%;
-    gap: 3px;
-  }
-  .catalog-nav-row nav a {
-    font-size: 12px;
-    padding: 7px 10px;
   }
   .catalog-breadcrumb {
     padding: 19px 0;
@@ -523,7 +438,6 @@ html[data-background="true"] [data-slot="skeleton"], html[data-background="true"
  [data-slot="button"], [data-slot="select-trigger"] { min-height: 36px; }
  [data-slot="button"][data-size^="icon"] { min-width: 36px; }
 }
-.catalog-nav-wrap { position: relative; }
 .query-route-progress { position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; overflow: hidden; z-index: 1; }
 .query-route-progress::after { content: ""; display: block; width: 28%; height: 100%; background: var(--accent); animation: query-progress 1.2s ease-in-out infinite; }
 @keyframes query-progress { from { transform: translateX(-100%); } to { transform: translateX(460%); } }

@@ -1,6 +1,7 @@
 /** Public App Store price API, computed from the latest pushed (or bundled) snapshot. */
 import { appDetail, appsResponse, regionDetail, regionsResponse } from "../shared/app-prices";
 import { tierResponse } from "../shared/plan-tiers";
+import { HEALTH_API, healthResponse } from "../shared/data-health";
 import { json } from "./auth";
 import { loadSnapshot } from "./official-data";
 import { CHANGES_API, PRICE_HISTORY_API, readChanges, readHistory } from "./price-history";
@@ -9,10 +10,11 @@ export const APP_STORE_API = /^\/api\/(apps|regions)(?:\/([a-z0-9-]{1,40}))?$/;
 export const TIERS_API = /^\/api\/tiers\/([a-z0-9-]{1,40})$/;
 /** Every public, read-only API path. */
 export const publicApi = (path: string) =>
-  APP_STORE_API.test(path) || TIERS_API.test(path) || PRICE_HISTORY_API.test(path) || path === CHANGES_API;
+  APP_STORE_API.test(path) || TIERS_API.test(path) || PRICE_HISTORY_API.test(path) || path === CHANGES_API || path === HEALTH_API;
 
 export async function appStoreRoutes(request: Request, env: Env, url: URL) {
   if (url.pathname === CHANGES_API) return json(await readChanges(env, await loadSnapshot(env)));
+  if (url.pathname === HEALTH_API) return json(healthResponse(await loadSnapshot(env), Date.now()));
   const history = PRICE_HISTORY_API.exec(url.pathname);
   if (history) {
     const response = await readHistory(env, await loadSnapshot(env), history[1], history[2]);

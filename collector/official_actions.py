@@ -10,7 +10,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from . import diff_report
 from .official_prices import APPS, REGIONS, OUTPUT, fx_rates, refresh
+
+TRUE = {'1', 'true', 'yes', 'on'}
 
 
 def scope_for(regions, apps=APPS):
@@ -96,42 +99,99 @@ def write_json(path, value):
     temp.replace(path)
 
 
+def failed_regions(previous):
+    """Codes of the registered regions with a failed page in the previous snapshot."""
+    return {f['region'] for f in previous.get('failures', []) if f.get('channel', 'ios') == 'ios'} \
+        & {r['code'] for r in REGIONS}
+
+
+def held(report, hold_on_anomaly):
+    """Hold back publication only when asked to and an accepted run differs unexpectedly."""
+    return bool(hold_on_anomaly and report.get('accepted') and report.get('diff', {}).get('anomalous'))
+
+
+def set_output(name, value):
+    if os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            output.write(f'{name}={value}\n')
+
+
+def threshold_value(text):
+    value = float(text)
+    if not 0 < value < 10:
+        raise argparse.ArgumentTypeError('threshold must be a fraction such as 0.2')
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     # Kept so existing workflows that pass --source keep working; the web sources were removed.
     parser.add_argument('--source', choices=['supported', 'ios'], default='supported', help=argparse.SUPPRESS)
     parser.add_argument('--mode', choices=['probe', 'collect', 'publish'], default='probe',
                         help='publish pushes the saved --previous snapshot to BIJIA_URL')
-    parser.add_argument('--regions', default='', help='Comma-separated allowlisted codes; probe defaults us,ph; collect defaults all')
+    parser.add_argument('--regions', default='',
+                        help='Comma-separated allowlisted codes, or "failed" for the regions that failed last time; '
+                             'probe defaults us,ph; collect defaults all')
     parser.add_argument('--previous', type=Path, default=OUTPUT)
     parser.add_argument('--output-dir', type=Path, default=Path('.local/official-prices'))
+    parser.add_argument('--change-threshold', type=threshold_value,
+                        default=threshold_value(os.environ.get('OFFICIAL_DIFF_THRESHOLD') or diff_report.DEFAULT_THRESHOLD),
+                        help='Difference report: list local price moves of at least this fraction (default 0.2, '
+                             'or OFFICIAL_DIFF_THRESHOLD)')
+    parser.add_argument('--hold-on-anomaly', action='store_true',
+                        default=os.environ.get('OFFICIAL_HOLD_ON_ANOMALY', '').strip().lower() in TRUE,
+                        help='Mark an accepted collection with anomalies as held (GitHub output held=true) so it '
+                             'is not published until confirmed; off by default (or OFFICIAL_HOLD_ON_ANOMALY=true)')
     args = parser.parse_args()
     if args.mode == 'publish':
         return publish_saved(args.previous)
-    codes = set(args.regions.split(',')) if args.regions.strip() else ({'us', 'ph'} if args.mode == 'probe' else {r['code'] for r in REGIONS})
+    try:
+        previous = json.loads(args.previous.read_text()) if args.previous.exists() else {}
+        unreadable = None
+    except (OSError, ValueError) as error:
+        previous, unreadable = {}, f'Previous snapshot unreadable: {error}'
+    if args.regions.strip() == 'failed':
+        codes = failed_regions(previous)
+        if not codes:
+            print('No failed regions in the previous snapshot; nothing to re-collect.')
+            return 0
+    else:
+        codes = set(args.regions.split(',')) if args.regions.strip() else ({'us', 'ph'} if args.mode == 'probe' else {r['code'] for r in REGIONS})
     if codes - {r['code'] for r in REGIONS}:
         parser.error('Unknown region code')
     regions = [r for r in REGIONS if r['code'] in codes]
     scope = scope_for(regions)
     started = datetime.now(timezone.utc).replace(microsecond=0)
     report = {'mode': args.mode, 'started_at': started.isoformat(), 'accepted': False}
+    differences = None
     try:
-        previous = json.loads(args.previous.read_text()) if args.previous.exists() else {}
+        if unreadable:
+            raise ValueError(unreadable)
         result = run(previous, regions, fx=fx_rates(),
                      progress=lambda app, region, status: print(f'{app}/{region}: {status}', flush=True))
         report.update(assess(result, scope, started))
         write_json(args.output_dir / 'snapshot.json', result)
+        differences = diff_report.diff(previous, result, args.change_threshold)
+        diff_report.write(differences, args.output_dir)
+        report['diff'] = {k: differences[k] for k in ('anomalous', 'anomalies', 'counts', 'threshold', 'baseline')}
     except Exception as error:
         report['error'] = str(error)[:300]
+    report['held'] = held(report, args.hold_on_anomaly)
     report['completed_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     write_json(args.output_dir / 'report.json', report)
+    set_output('held', 'true' if report['held'] else 'false')
     summary = f"App Store prices: {args.mode}\n\n"
     summary += f"Accepted: {report['accepted']}; checked pages: {report.get('successful_sources', 0)}/{len(scope)}.\n\n"
     for group in report.get('groups', []):
         summary += f"- {group['app']}: {group['successful_regions']}/{group['requested_regions']} regions\n"
     summary += '\nProbe never saves the durable snapshot. Collection requires at least 80% freshly checked regions for every app. Publish mode pushes the saved snapshot to the site.\n'
+    if report['held']:
+        summary += ('\nHeld: the difference report lists anomalies, so this collection is not published. '
+                    'Review diff.md, then run the workflow in confirm mode to publish it.\n')
     if report.get('error'):
         summary += '\nError: ' + report['error'] + '\n'
+    if differences:
+        summary += '\n' + diff_report.markdown(differences, limit=50)
     print(summary)
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:

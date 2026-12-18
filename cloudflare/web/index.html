@@ -30,6 +30,9 @@
       .boot-main { display: grid; gap: 12px; padding-top: 28px; padding-inline: 24px; }
       .boot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
       .boot-card { height: 180px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+      .boot-search { height: 40px; width: min(560px, 100%); margin-inline: auto; border-radius: 999px; }
+      .boot-side { display: grid; gap: 10px; padding: 4px; }
+      .boot-side .boot-bar { height: 34px; }
       @keyframes boot-pulse { 50% { opacity: 0.55; } }
       @media (prefers-reduced-motion: reduce) { .boot-bar { animation: none; } }
       @media (max-width: 640px) { .boot-main.page-shell, .boot-shell .page-shell { padding-inline: 16px; } }
@@ -43,21 +46,25 @@
   </head>
   <body>
     <div id="root"><div class="boot-shell" aria-hidden="true">
-      <header class="page-shell catalog-header">
-        <a href="/" class="catalog-logo" tabindex="-1">
+      <header class="site-topbar">
+        <a href="/" class="site-topbar-brand catalog-logo" tabindex="-1" style="padding-left: 46px">
           <img class="brand-mark" src="%SITE_LOGO%" width="100" height="64" alt="" />
-          <div><b class="brand-wordmark">%SITE_NAME%</b><small>%SITE_TAGLINE%</small></div>
+          <b class="brand-wordmark">%SITE_NAME%</b>
         </a>
+        <div class="boot-bar boot-search"></div>
       </header>
-      <div class="catalog-nav-wrap"><div class="page-shell catalog-nav-row">
-        <div class="boot-bar" style="height: 30px; width: min(560px, 80%)"></div>
-      </div></div>
+      <div class="site-body">
+      <aside class="site-sidebar"><div class="boot-side">
+        <div class="boot-bar"></div><div class="boot-bar"></div><div class="boot-bar"></div><div class="boot-bar"></div>
+      </div></aside>
+      <div class="site-content">
       <main class="page-shell boot-main">
         <div class="boot-bar" style="height: 12px; width: 128px"></div>
         <div class="boot-bar" style="height: 32px; width: min(420px, 90%)"></div>
         <div class="boot-bar" style="height: 16px; width: min(560px, 100%)"></div>
         <div class="boot-grid"><div class="boot-card"></div><div class="boot-card"></div><div class="boot-card"></div></div>
       </main>
+      </div></div>
     </div></div>
     <script type="module" src="/main.tsx"></script>
   </body>

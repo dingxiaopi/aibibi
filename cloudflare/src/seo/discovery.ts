@@ -22,6 +22,7 @@ export async function discovery(request: Request, env: Env) {
     "/",
     "/regions",
     "/changes",
+    "/data-health",
     ...TIERS.map((t) => `/tiers/${t.id}`),
     "/about",
     "/developers",
