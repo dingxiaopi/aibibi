@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FileText, Globe2, Layers, Search } from "lucide-react";
+import { FileText, Globe2, Layers, Search, Star } from "lucide-react";
 import { planName } from "../../shared/app-store-meta";
 import { TIERS, tierOf } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
@@ -9,9 +9,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { APP_BRAND, useApps, useRegions } from "../lib/app-store";
 import { navigate } from "../lib/navigation";
 import { trackEvent } from "@/components/umami";
+import { MY_REGIONS_SEARCH, mineFirst, openMyRegions, useMyRegions } from "../lib/my-regions";
 
 type Kind = "app" | "tier" | "plan" | "region" | "page";
-type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string };
+/** `action` runs instead of following `href` (e.g. opening the "my regions" dialog). */
+type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string; action?: () => void };
 const LIMIT = 6;
 const KIND_NAMES: Record<Kind, string> = { app: "应用", tier: "同档对比", plan: "套餐", region: "地区", page: "页面" };
 /** Group headings before anything is typed, when every app and tier is listed. */
@@ -80,6 +82,7 @@ function tierName(app: string, plan: string) {
 function SearchPanel({ onDone }: { onDone: () => void }) {
   const apps = useApps();
   const regions = useRegions();
+  const { codes: mine } = useMyRegions();
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
   const text = query.trim().toLowerCase();
@@ -117,27 +120,36 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             });
       out.push(...plans.slice(0, LIMIT));
       out.push(
-        ...(regions.data?.regions ?? [])
+        ...mineFirst(regions.data?.regions ?? [], mine)
           .filter((r) => match(r.name, r.code, r.currency))
           .slice(0, LIMIT)
           .map((r) => ({
             href: `/regions/${r.code}`,
             title: r.name,
-            detail: r.currency,
+            detail: mine.includes(r.code) ? `我的地区 · ${r.currency}` : r.currency,
             kind: "region" as const,
           })),
       );
+      if (match(...MY_REGIONS_SEARCH))
+        out.push({
+          href: "/regions",
+          title: "我的地区",
+          detail: mine.length ? `已收藏 ${mine.length} 个地区` : "收藏你有账号的地区",
+          kind: "page",
+          action: openMyRegions,
+        });
       for (const page of PAGES)
         if (match(page.title, ...page.keywords))
           out.push({ href: page.href, title: page.title, detail: page.detail, kind: "page" });
     }
     return out;
-  }, [apps.data, regions.data, text]);
+  }, [apps.data, regions.data, text, mine]);
   const go = (result: Result | undefined) => {
     if (!result) return;
     trackEvent("site_search", { kind: result.kind });
     onDone();
-    navigate(result.href);
+    if (result.action) result.action();
+    else navigate(result.href);
   };
   let last = "";
   return (
@@ -172,7 +184,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           const heading = r.kind !== last ? KIND_NAMES[r.kind] : null;
           last = r.kind;
           return (
-            <React.Fragment key={r.href}>
+            <React.Fragment key={`${r.kind}:${r.href}:${r.title}`}>
               {heading && (
                 <li role="presentation" className="site-search-group">
                   {text ? heading : BROWSE_NAMES[r.kind]}
@@ -183,13 +195,19 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
                   href={r.href}
                   tabIndex={-1}
                   onMouseEnter={() => setActive(i)}
-                  onClick={() => {
+                  onClick={(event) => {
                     trackEvent("site_search", { kind: r.kind });
                     onDone();
+                    if (r.action) {
+                      event.preventDefault();
+                      r.action();
+                    }
                   }}
                 >
                   {r.icon ? (
                     <BrandIcon category={r.icon} size={18} />
+                  ) : r.action ? (
+                    <Star size={18} aria-hidden="true" data-filled />
                   ) : r.kind === "tier" ? (
                     <Layers size={18} aria-hidden="true" />
                   ) : r.kind === "region" ? (

@@ -75,6 +75,19 @@ comparable price there (with the reason), then apps without a plan in that tier
 and period. Monthly and yearly plans are never mixed, and different tiers are
 never compared. It also lists each plan's cheapest region with its observation time.
 
+## My regions
+
+Visitors can save the regions they hold an Apple account in (at most twelve).
+The list lives only in the browser's `localStorage` (`bijia-my-regions`); there is
+no account, cookie or API for it, and the Worker never reads it, so the
+server-rendered HTML, sitemap and caches are identical for everyone.
+`web/lib/my-regions.ts` keeps the list and its pure helpers; the dialog and panels
+are in `web/components/my-regions.tsx`. After the client renders, the region
+picker lists saved regions first, rankings and the plan matrix highlight them,
+and the home, plan and tier pages show the cheapest saved region per plan. Only
+ranked (comparable) prices can be that cheapest; saved regions without one show
+their recorded reason, and every price keeps its observation time.
+
 ## Tax
 
 Apple lists every storefront tax-inclusive except the United States and Canada.

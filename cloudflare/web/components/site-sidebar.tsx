@@ -4,6 +4,7 @@ import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { APP_BRAND, NAV_APPS } from "../lib/app-store";
+import { MyRegionsNavItem } from "@/components/my-region-star";
 
 /** `section` is the path prefix that marks the entry current, when it differs from `href`. */
 const BROWSE: { href: string; section?: string; label: string; Icon: typeof LayoutGrid }[] = [
@@ -45,6 +46,7 @@ export function SiteSidebar({
             </Link>
           </li>
         ))}
+        <MyRegionsNavItem onNavigate={onNavigate} />
       </ul>
       <h2>AI 应用</h2>
       <ul>

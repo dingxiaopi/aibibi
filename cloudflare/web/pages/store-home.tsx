@@ -10,6 +10,8 @@ import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { CurrencyToggle, converted } from "@/components/app-prices";
 import { REASON_NAMES, APP_BRAND, useApps, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
+import { MyRegionsCheapest } from "@/components/my-regions";
+import { useMyRegions } from "../lib/my-regions";
 import "./app-store.css";
 
 export function StoreHome() {
@@ -18,6 +20,7 @@ export function StoreHome() {
   const [currency, setCurrency] = useCurrency();
   const [code, setCode] = usePreference("bijia-region", "us");
   const [layout, setLayout] = usePreference("bijia-layout", "cards");
+  const { codes: mine } = useMyRegions();
   const options = regions.data?.regions ?? [];
   const region = options.find((r) => r.code === code) ?? options.find((r) => r.code === "us") ?? options[0];
   usePageMeta(homeMeta(data));
@@ -61,6 +64,12 @@ export function StoreHome() {
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
+      <MyRegionsCheapest
+        rows={data.apps.flatMap((app) => (app.featured ? [{ app, board: app.featured }] : []))}
+        currency={currency}
+        title="你的地区里最便宜的"
+        caption={`每款应用的主推套餐在你收藏的地区里最便宜的标价，按折算价从低到高；只比较近 ${data.stale_days} 天采集成功的价格。`}
+      />
       <div className="store-apps" data-layout={layout}>
         {data.apps.map((app) => {
           const board = app.featured;
@@ -179,7 +188,12 @@ export function StoreHome() {
                   <h3>{AREA_NAMES[area]}</h3>
                   <div className="store-chips">
                     {items.map((r) => (
-                      <Link key={r.code} href={`/regions/${r.code}`} data-empty={r.plans === 0 || undefined}>
+                      <Link
+                        key={r.code}
+                        href={`/regions/${r.code}`}
+                        data-empty={r.plans === 0 || undefined}
+                        data-mine={mine.includes(r.code) || undefined}
+                      >
                         {r.name}
                       </Link>
                     ))}

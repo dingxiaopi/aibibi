@@ -3,6 +3,7 @@ import { readRoute, routePath } from "./lib/navigation";
 import { SiteShell } from "./components/site-shell";
 import { Loading } from "./components/loading";
 import { UmamiAnalytics } from "./components/umami";
+import { MyRegionsDialog } from "./components/my-regions";
 import { StoreHome } from "./pages/store-home";
 import { StoreApp } from "./pages/store-app";
 import { StoreRegion, StoreRegions } from "./pages/store-regions";
@@ -75,6 +76,7 @@ export function App() {
       <SiteShell path={path} dark={dark} onTheme={() => setDark((v) => !v)}>
         <React.Suspense fallback={<Loading />}>{page(path)}</React.Suspense>
       </SiteShell>
+      <MyRegionsDialog />
       <UmamiAnalytics path={route} />
     </>
   );
