@@ -24,10 +24,12 @@ export async function discovery(request: Request, env: Env) {
     "/regions",
     "/changes",
     "/data-health",
+    "/planner",
     MAP_PATH,
     ...data.apps.map((app) => mapPath(app.id)),
     ...TIERS.map((t) => `/tiers/${t.id}`),
     "/about",
+    "/developers",
     ...data.apps.flatMap((app) => [
       `/apps/${app.id}`,
       ...data.plans.filter((p) => p.app === app.id).map((p) => `/apps/${app.id}/${p.id}`),

@@ -35,7 +35,7 @@ before(async () => {
 });
 after(async () => mf?.dispose());
 
-const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/data-health", "/map", "/map/claude", "/map/chatgpt/plus-year", "/about"];
+const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/apps/gemini", "/regions", "/regions/tr", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/data-health", "/planner", "/map", "/map/claude", "/map/chatgpt/plus-year", "/about", "/developers"];
 
 test("production aliases redirect pages while preserving paths and leave API requests in place", async () => {
   for (const host of ["alias.test", "worker.test"]) {
@@ -115,6 +115,24 @@ test("a yearly plan page compares each region with twelve months of the monthly 
   assert.doesNotMatch(await (await call("/apps/chatgpt/plus-month")).text(), /年付对比月付/);
 });
 
+test("the planner renders the state of its query string and keeps /planner as the canonical", async () => {
+  const response = await call("/planner?tier=top&apps=chatgpt:pro200-month,claude&regions=tr,ng,us");
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.ok(html.includes('<link rel="canonical" href="https://example.test/planner">'));
+  assert.match(html, /顶配档 · 月付 · 地区限 美国、土耳其、尼日利亚/);
+  assert.match(html, /ChatGPT Pro 200 月付/);
+  assert.match(html, /<time datetime="[^"]+">\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(UTC\+8\)<\/time><br><a href="https:\/\/apps\.apple\.com\//);
+  const initial = JSON.parse(/<script type="application\/json" id="initial-data">(.*?)<\/script>/.exec(html)![1]);
+  assert.deepEqual(Object.keys(initial), ["/api/tiers/top"]);
+  assert.deepEqual(jsonLd(html)[0].itemListElement.at(-1).item, "https://example.test/planner");
+  // Hostile query values are dropped, never echoed.
+  const hostile = await (await call("/planner?tier=%3Cscript%3E&apps=%3Cimg%3E&regions=%22%3E")).text();
+  assert.doesNotMatch(hostile, /<img>|<script>alert|%3C/);
+  assert.match(hostile, /主力档 · 月付 · 不限地区/);
+  assert.match(hostile, /还没有选择 App/);
+});
+
 test("server text is kept for crawlers behind the styled boot shell", async () => {
   for (const path of PAGES) {
     const html = await (await call(path)).text();
@@ -170,7 +188,7 @@ test("the sitemap lists every app, plan and region page with the collection time
   const response = await call("/sitemap.xml");
   const xml = await response.text();
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=3600");
-  for (const path of ["/", "/regions", "/changes", "/data-health", "/map", "/map/claude", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
+  for (const path of ["/", "/regions", "/changes", "/data-health", "/planner", "/map", "/map/claude", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
     assert.ok(xml.includes(`<loc>https://example.test${path}</loc>`), path);
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}T/);
   assert.doesNotMatch(xml, /official|\/shops|\/sku/);
