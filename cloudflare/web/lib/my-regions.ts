@@ -74,6 +74,11 @@ export function aboveLowest(mine: RankedPrice, lowest: RankedPrice | null): numb
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; codes: string[] } = { raw: null, codes: [] };
 
+/** The saved regions right now, outside React (e.g. to seed a page's initial state). */
+export function readMyRegions(): string[] {
+  return read();
+}
+
 function read(): string[] {
   let raw: string | null = null;
   try {

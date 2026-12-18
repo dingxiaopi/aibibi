@@ -108,6 +108,7 @@ export function SiteShell({
                 <Link href="/changes">价格动态</Link>
                 <Link href="/data-health">数据健康</Link>
                 <Link href="/about">数据说明</Link>
+                <Link href="/developers">开放数据</Link>
               </nav>
             </div>
             <p>

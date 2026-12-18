@@ -45,7 +45,7 @@ export function MyRegionsDialog() {
         </DialogTitle>
         <DialogDescription className="my-regions-dialog-description">
           选出你有 Apple 账户的地区（最多 {MY_REGIONS_LIMIT}{" "}
-          个），首页、套餐页和同档对比会把它们排在前面，并找出其中最便宜的。
+          个），首页、套餐页和同档对比会把它们排在前面并找出其中最便宜的，省钱计算器会预选它们。
           {PRIVACY}
         </DialogDescription>
         {open && <RegionChooser onDone={() => setOpen(false)} />}
