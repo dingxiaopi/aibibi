@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Globe2, Layers, Search } from "lucide-react";
 import { planName } from "../../shared/app-store-meta";
+import { TIERS, tierOf } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { Input } from "@/components/ui/input";
@@ -9,11 +10,14 @@ import { APP_BRAND, useApps, useRegions } from "../lib/app-store";
 import { navigate } from "../lib/navigation";
 import { trackEvent } from "@/components/umami";
 
-type Result = { href: string; title: string; detail: string; kind: "app" | "plan" | "region"; icon?: string };
+type Kind = "app" | "tier" | "plan" | "region";
+type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string };
 const LIMIT = 6;
-const KIND_NAMES = { app: "应用", plan: "套餐", region: "地区" } as const;
+const KIND_NAMES: Record<Kind, string> = { app: "应用", tier: "同档对比", plan: "套餐", region: "地区" };
+/** Group headings before anything is typed, when every app and tier is listed. */
+const BROWSE_NAMES: Partial<Record<Kind, string>> = { app: "全部应用", tier: "同档对比" };
 
-/** Top bar search box; opens a quick finder for apps, plans and regions. "/" or Ctrl/⌘+K opens it. */
+/** Top bar search box; opens a quick finder for apps, tiers, plans and regions. "/" or Ctrl/⌘+K opens it. */
 export function SiteSearch() {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
@@ -35,7 +39,7 @@ export function SiteSearch() {
     <>
       <button type="button" className="site-search-trigger" onClick={() => setOpen(true)} aria-label="搜索">
         <Search size={16} aria-hidden="true" />
-        <span>搜索应用、套餐或地区…</span>
+        <span>搜索应用、档位、套餐或地区…</span>
         <kbd aria-hidden="true">/</kbd>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -45,13 +49,19 @@ export function SiteSearch() {
         >
           <DialogTitle className="sr-only">搜索</DialogTitle>
           <DialogDescription className="sr-only">
-            输入应用、套餐、地区名称或币种，回车打开第一个结果。
+            输入应用、档位、套餐、地区名称或币种，回车打开第一个结果。
           </DialogDescription>
           {open && <SearchPanel onDone={() => setOpen(false)} />}
         </DialogContent>
       </Dialog>
     </>
   );
+}
+
+/** Tier label of one plan ("主力档"), or "" when the plan is not placed in a tier. */
+function tierName(app: string, plan: string) {
+  const tier = TIERS.find((t) => t.id === tierOf(app, plan));
+  return tier ? `${tier.name}档` : "";
 }
 
 function SearchPanel({ onDone }: { onDone: () => void }) {
@@ -72,11 +82,19 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           kind: "app",
           icon: APP_BRAND[app.id],
         });
+    for (const tier of TIERS)
+      if (match(`${tier.name}档`, tier.id, "同档对比", "档位"))
+        out.push({
+          href: `/tiers/${tier.id}`,
+          title: `${tier.name}档横向对比`,
+          detail: "同一地区各家并排比价",
+          kind: "tier",
+        });
     if (text) {
       const plans: Result[] = [];
       for (const app of apps.data?.apps ?? [])
         for (const plan of app.plans)
-          if (match(planName(plan), plan.label, app.name))
+          if (match(planName(plan), plan.label, app.name, tierName(app.id, plan.id)))
             plans.push({
               href: `/apps/${app.id}/${plan.id}`,
               title: planName(plan),
@@ -127,8 +145,8 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
               go(results[active]);
             }
           }}
-          placeholder="ChatGPT、Claude Pro、土耳其、TRY…"
-          aria-label="搜索应用、套餐或地区"
+          placeholder="ChatGPT、主力档、土耳其、TRY…"
+          aria-label="搜索应用、档位、套餐或地区"
           aria-controls="site-search-results"
           aria-activedescendant={results[active] ? `site-search-${active}` : undefined}
         />
@@ -141,7 +159,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             <React.Fragment key={r.href}>
               {heading && (
                 <li role="presentation" className="site-search-group">
-                  {text ? heading : "全部应用"}
+                  {text ? heading : BROWSE_NAMES[r.kind]}
                 </li>
               )}
               <li id={`site-search-${i}`} role="option" aria-selected={i === active}>
@@ -156,6 +174,8 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
                 >
                   {r.icon ? (
                     <BrandIcon category={r.icon} size={18} />
+                  ) : r.kind === "tier" ? (
+                    <Layers size={18} aria-hidden="true" />
                   ) : r.kind === "region" ? (
                     <Globe2 size={18} aria-hidden="true" />
                   ) : (
@@ -170,7 +190,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         })}
         {text && !results.length && (
           <li role="presentation" className="site-search-empty">
-            {apps.data && regions.data ? "没有找到匹配的应用、套餐或地区。" : "正在读取…"}
+            {apps.data && regions.data ? "没有找到匹配的应用、档位、套餐或地区。" : "正在读取…"}
           </li>
         )}
       </ul>

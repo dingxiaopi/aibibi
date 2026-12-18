@@ -2,6 +2,7 @@ import * as React from "react";
 import { Menu, Moon, Sun } from "lucide-react";
 import { SITE_LOGO, SITE_NAME, SITE_TAGLINE, DEMO_MODE } from "../../shared/site";
 import { APP_NAMES, beijingTime } from "../../shared/app-store-meta";
+import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { Button } from "@/components/ui/button";
 import { TelegramGroup } from "@/components/telegram-group";
@@ -11,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { SiteSidebar } from "@/components/site-sidebar";
 import { SiteSearch } from "@/components/site-search";
 import { usePreference } from "@/components/region-picker";
+import "./site-layout.css";
 
 /** Site frame: top bar (brand, search, actions), left navigation and the page. */
 export function SiteShell({
@@ -101,6 +103,7 @@ export function SiteShell({
                     {app.name}
                   </Link>
                 ))}
+                <Link href={`/tiers/${DEFAULT_TIER}`}>同档对比</Link>
                 <Link href="/regions">按地区</Link>
                 <Link href="/changes">价格动态</Link>
                 <Link href="/about">数据说明</Link>
