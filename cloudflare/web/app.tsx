@@ -8,11 +8,13 @@ import { StoreApp } from "./pages/store-app";
 import { StoreRegion, StoreRegions } from "./pages/store-regions";
 import { StoreAbout } from "./pages/store-about";
 import { StoreChanges } from "./pages/store-changes";
+import { StoreTiers } from "./pages/store-tiers";
 import { NotFound } from "./pages/store-not-found";
 
 const SEGMENT = "([a-z0-9-]{1,40})";
 const APP_ROUTE = new RegExp(`^/apps/${SEGMENT}(?:/${SEGMENT})?$`);
 const REGION_ROUTE = new RegExp(`^/regions/${SEGMENT}$`);
+const TIER_ROUTE = new RegExp(`^/tiers(?:/${SEGMENT})?$`);
 
 function page(path: string) {
   if (path === "/") return <StoreHome />;
@@ -21,6 +23,8 @@ function page(path: string) {
   if (path === "/changes") return <StoreChanges />;
   const app = APP_ROUTE.exec(path);
   if (app) return <StoreApp key={app[1]} app={app[1]} plan={app[2]} />;
+  const tier = TIER_ROUTE.exec(path);
+  if (tier) return <StoreTiers tier={tier[1]} />;
   const region = REGION_ROUTE.exec(path);
   if (region) return <StoreRegion key={region[1]} code={region[1]} />;
   return <NotFound />;
@@ -59,8 +63,8 @@ export function App() {
       localStorage.setItem("bijia-theme-v2", dark ? "dark" : "light");
     } catch {}
   }, [dark]);
-  // Switching plans keeps the scroll position; changing page starts at the top.
-  const pageKey = path.replace(/^(\/apps\/[^/]+)\/.*/, "$1");
+  // Switching plans or tiers keeps the scroll position; changing page starts at the top.
+  const pageKey = path.replace(/^(\/apps\/[^/]+)\/.*/, "$1").replace(/^\/tiers\/.*/, "/tiers");
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pageKey]);
