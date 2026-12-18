@@ -2,7 +2,7 @@
 
 [English](README.en.md) · 简体中文
 
-**订阅之前，先比比。** AI比比 对比 ChatGPT、Claude、Gemini、Grok、Perplexity 在 41 个地区 App Store 的订阅价格，
+**订阅之前，先比比。** AI比比 对比 ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character.AI 在 41 个地区 App Store 的订阅价格，
 统一换算成人民币或美元排行，并保留每条价格的来源链接与采集时间。
 
 代码可以自行部署：Python 采集（仅标准库）· React + Vite 前端 · Cloudflare Workers + D1。

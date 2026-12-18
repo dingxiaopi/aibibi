@@ -2,7 +2,7 @@
   "name": "AI比比",
   "url": "http://127.0.0.1:8787",
   "tagline": "订阅之前，先比比。",
-  "description": "订阅之前，先比比。对比 ChatGPT、Claude、Gemini、Grok、Perplexity 在各地区 App Store 的订阅价格，保留来源与采集时间。",
+  "description": "订阅之前，先比比。对比 ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character.AI 在各地区 App Store 的订阅价格，保留来源与采集时间。",
   "logo": "/brand/ai-bibi-mark.svg",
   "favicon": "/brand/favicon.svg",
   "redirectHosts": [],

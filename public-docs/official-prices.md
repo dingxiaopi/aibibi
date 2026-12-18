@@ -1,6 +1,6 @@
 # App Store 地区价格与更新
 
-网站比较 ChatGPT、Claude、Gemini、Grok、Perplexity 在各地区 App Store 的订阅价格。
+网站比较 ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character.AI 在各地区 App Store 的订阅价格。
 应用、套餐和地区登记在 [`config/app-store.json`](../config/app-store.json)，新增地区或套餐只改这个文件。
 
 ## 来源
@@ -11,7 +11,7 @@
 - **价格**：取 App Store 给出的本币金额，同时保存页面显示的原文（如 `₱ 999.00`）。
   App Store 标价的税费口径因地区而异（如美国、加拿大不含销售税），统一显示为标价。
 - **未上架**：App Store 明确回答"该地区不提供"（`itemNotAvailable`）时记为未上架，
-  例如中国大陆的全部应用、中国香港的 ChatGPT 与 Claude。它不是失败，也不会出现在价格排行里。
+  例如中国大陆的 ChatGPT、Claude、Gemini 等、中国香港的 ChatGPT 与 Claude。它不是失败，也不会出现在价格排行里。
 - **失败**：网络错误或页面不符时重试一次；仍失败则保留旧价格，标记失效，并保留原观察时间。
 - **缺价 / 待核对**：页面里找不到该套餐记为缺价；同一套餐出现多个不同价格记为待核对，不猜测。
 - **新套餐**：未登记、也不属于点数包等非订阅项目的内购名称会在命令行提示，需人工补到配置里。

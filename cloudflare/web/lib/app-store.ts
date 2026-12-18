@@ -24,6 +24,11 @@ export const APP_BRAND: Record<string, string> = {
   gemini: "gemini",
   grok: "grok",
   perplexity: "perplexity",
+  copilot: "copilot",
+  poe: "poe",
+  mistral: "mistral",
+  // No locally stored brand mark yet; BrandIcon falls back to a generic icon.
+  characterai: "characterai",
 };
 export const NAV_APPS = [
   { id: "chatgpt", name: "ChatGPT" },
@@ -31,6 +36,10 @@ export const NAV_APPS = [
   { id: "gemini", name: "Gemini" },
   { id: "grok", name: "Grok" },
   { id: "perplexity", name: "Perplexity" },
+  { id: "copilot", name: "Copilot" },
+  { id: "poe", name: "Poe" },
+  { id: "mistral", name: "Mistral Vibe" },
+  { id: "characterai", name: "Character.AI" },
 ];
 
 export const REASON_NAMES: Record<ExcludedReason, string> = {

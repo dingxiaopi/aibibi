@@ -8,6 +8,9 @@ const brands: Record<string, { file: string; label: string; mono?: boolean }> =
     gemini: { file: "gemini-color", label: "Gemini" },
     grok: { file: "grok", label: "Grok", mono: true },
     perplexity: { file: "perplexity-color", label: "Perplexity" },
+    copilot: { file: "copilot-color", label: "Copilot" },
+    poe: { file: "poe-color", label: "Poe" },
+    mistral: { file: "mistral-color", label: "Mistral Vibe" },
   };
 
 export function BrandIcon({
