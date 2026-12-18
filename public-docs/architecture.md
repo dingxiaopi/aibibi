@@ -75,6 +75,16 @@ comparable price there (with the reason), then apps without a plan in that tier
 and period. Monthly and yearly plans are never mixed, and different tiers are
 never compared. It also lists each plan's cheapest region with its observation time.
 
+## Region price map
+
+`shared/price-map.ts` turns an ordinary plan board into map cells: a region is
+coloured only when it has a comparable price and the US has one too, in bands of
+its `vs_us` difference (±5% is neutral). App Store "not offered" and every other
+reason without a comparable price keep their own style and reason; nothing is
+estimated. The outlines in `web/maps/world.json` are Natural Earth (public
+domain), projected and simplified once by `scripts/build-world-map.mjs` and
+committed, so the site has no map dependency; the map component is loaded lazily.
+
 ## Tax
 
 Apple lists every storefront tax-inclusive except the United States and Canada.
@@ -101,6 +111,7 @@ Converted amounts are never published as offers.
 | `/regions`, `/regions/{region}` | Region list; all prices in one region |
 | `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
 | `/tiers/{tier}` | One tier (entry, main, top): every app side by side in one region, monthly or yearly, and each plan's cheapest region; `/tiers` redirects to the default tier |
+| `/map`, `/map/{app}`, `/map/{app}/{plan}` | World map of one plan, regions coloured by their difference from the US price; `/map` shows the first app's featured plan |
 | `/about` | Data source and rules |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
 

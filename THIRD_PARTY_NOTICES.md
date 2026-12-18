@@ -11,6 +11,12 @@ The aibibi source code is distributed under the MIT license in `LICENSE`. Existi
   Its OFL notice and provenance are in `cloudflare/web/static/fonts/`.
   The font contains only the original brand's small character subset; custom
   site names use the system font for characters outside that subset.
+- World map outlines on the region price map (`cloudflare/web/maps/world.json`)
+  are derived from Natural Earth 1:10m Admin 0 – Countries, China worldview
+  (naturalearthdata.com), which is in the public domain. Made with Natural Earth.
+  The shapes were projected and simplified by
+  `cloudflare/scripts/build-world-map.mjs`; provenance is in
+  `cloudflare/web/maps/SOURCES.md`.
 
 Product and company names identify the products being compared. They do not
 imply affiliation or endorsement. See `DATA_POLICY.md` and `TRADEMARKS.md`.

@@ -28,6 +28,8 @@
       "/regions/*",
       "/changes",
       "/data-health",
+      "/map",
+      "/map/*",
       "/tiers",
       "/tiers/*",
       "/favorites",
