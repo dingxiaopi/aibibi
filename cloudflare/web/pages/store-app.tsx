@@ -1,5 +1,8 @@
 import * as React from "react";
-import { RegionPicker, usePreference } from "@/components/region-picker";
+import { matchRegion } from "../../shared/text-match";
+import { useQueryParam } from "../lib/use-query-param";
+import { RegionPicker } from "@/components/region-picker";
+import { usePreference } from "../lib/use-preference";
 import { Search } from "lucide-react";
 import { AREAS, type AppDetailResponse, type Area, type PlanRef } from "../../shared/app-prices";
 import { PERIOD_LABELS, appMeta, selectedBoard } from "../../shared/app-store-meta";
@@ -43,6 +46,7 @@ import { RegionLabel, vsUsLabel } from "@/components/price-card";
 import "./app-store.css";
 
 type View = "regions" | "plans" | "history";
+const VIEWS: View[] = ["regions", "history", "plans"];
 
 const zh = {
   loading: "正在读取价格…",
@@ -127,7 +131,7 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
   const t = useText(TEXT);
   const { data, error, retry } = useAppDetail(app);
   const [currency, setCurrency] = useCurrency();
-  const [view, setView] = React.useState<View>("regions");
+  const [view, setView] = useQueryParam<View>("view", "regions", VIEWS);
   const board = data ? selectedBoard(data, plan) : null;
   usePageMeta(data && (board || !plan) ? appMeta(data, plan, LANG) : null);
   if (!data)
@@ -210,6 +214,8 @@ function RegionView({
 }) {
   const t = useText(TEXT);
   const board = data.plans.find((b) => b.plan.id === planId)!;
+  // Switching plans keeps the trend view open.
+  const planHref = (id: string) => `/apps/${data.app.id}/${id}${trend ? "?view=history" : ""}`;
   const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
   const [area, setArea] = React.useState<Area | "all" | "mine">("all");
@@ -220,15 +226,13 @@ function RegionView({
   const region = regions.find((r) => r.code === code) ?? regions.find((r) => r.code === "us") ?? regions[0];
   const base = board.prices.find((r) => r.code === region?.code);
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
-  const text = query.trim().toLowerCase();
   const prices = board.prices.filter(
     (p) =>
-      (area === "all" || p.area === area || (area === "mine" && mine.includes(p.code))) &&
-      (!text || p.name.toLowerCase().includes(text) || p.code === text || p.currency.toLowerCase() === text),
+      (area === "all" || p.area === area || (area === "mine" && mine.includes(p.code))) && matchRegion(query, p),
   );
   return (
     <>
-      <Select value={planId} onValueChange={(id) => navigate(`/apps/${data.app.id}/${id}`)}>
+      <Select value={planId} onValueChange={(id) => navigate(planHref(id))}>
         <SelectTrigger className="mobile-plan" aria-label={t.choosePlan}>
           <SelectValue />
         </SelectTrigger>
@@ -247,7 +251,7 @@ function RegionView({
             type="button"
             role="tab"
             aria-selected={b.plan.id === planId}
-            onClick={() => navigate(`/apps/${data.app.id}/${b.plan.id}`)}
+            onClick={() => navigate(planHref(b.plan.id))}
           >
             <PlanLabel plan={b.plan} />
           </button>
@@ -350,10 +354,7 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
   const regions = new Map<string, { code: string; name: string; currency: string }>();
   for (const board of [featured, ...data.plans])
     for (const p of board.prices) if (!regions.has(p.code)) regions.set(p.code, p);
-  const text = query.trim().toLowerCase();
-  const rows = mineFirst([...regions.values()], mine).filter(
-    (r) => !text || r.name.toLowerCase().includes(text) || r.code === text || r.currency.toLowerCase() === text,
-  );
+  const rows = mineFirst([...regions.values()], mine).filter((r) => matchRegion(query, r));
   return (
     <section className="store-panel">
       <div className="store-panel-head">

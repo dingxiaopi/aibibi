@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { SiteSidebar } from "@/components/site-sidebar";
 import { SiteSearch } from "@/components/site-search";
 import { LanguageSwitch } from "@/components/language-switch";
-import { usePreference } from "@/components/region-picker";
+import { usePreference } from "../lib/use-preference";
 import "./site-layout.css";
 
 const zh = {

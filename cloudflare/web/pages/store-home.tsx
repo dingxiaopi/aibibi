@@ -1,4 +1,5 @@
-import { RegionPicker, usePreference } from "@/components/region-picker";
+import { RegionPicker } from "@/components/region-picker";
+import { usePreference } from "../lib/use-preference";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ArrowRight, Layers, LayoutGrid, List } from "lucide-react";
 import { AREAS } from "../../shared/app-prices";

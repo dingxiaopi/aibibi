@@ -2,6 +2,9 @@ import * as ReactDOM from "react-dom/client";
 import "./styles.css";
 import { App } from "./app";
 import { seedQueries } from "./lib/query-cache";
+import { readRoute, routePath } from "./lib/navigation";
+import { loadPage, prefetchPages } from "./lib/pages";
+import { pageSection } from "../shared/page-files";
 const initial = document.getElementById("initial-data");
 if (initial?.textContent) {
   try {
@@ -24,4 +27,11 @@ addEventListener("vite:preloadError", (event) => {
   event.preventDefault();
   location.reload();
 });
-ReactDOM.createRoot(document.getElementById("root")!).render(<App />);
+// The boot shell stays until the first page's chunk is here, so no second placeholder flashes.
+const section = pageSection(routePath(readRoute()));
+const render = () => {
+  ReactDOM.createRoot(document.getElementById("root")!).render(<App />);
+  prefetchPages();
+};
+if (section === null) render();
+else void loadPage(section).then(render, render);

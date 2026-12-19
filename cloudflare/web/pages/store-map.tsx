@@ -20,7 +20,7 @@ import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
-import { usePreference } from "@/components/region-picker";
+import { usePreference } from "../lib/use-preference";
 import { CurrencyToggle, StoreLink, TaxNote, converted } from "@/components/app-prices";
 import { TileMap } from "@/components/tile-map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

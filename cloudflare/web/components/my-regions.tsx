@@ -1,4 +1,5 @@
 import * as React from "react";
+import { matchRegion } from "../../shared/text-match";
 import { Check, Search, Star, X } from "lucide-react";
 import {
   AREAS,
@@ -132,9 +133,7 @@ function RegionChooser({ onDone }: { onDone: () => void }) {
   const all = regions.data?.regions ?? [];
   const byCode = new Map(all.map((r) => [r.code, r]));
   const text = query.trim().toLowerCase();
-  const shown = all.filter(
-    (r) => !text || r.name.toLowerCase().includes(text) || r.code === text || r.currency.toLowerCase().includes(text),
-  );
+  const shown = all.filter((r) => matchRegion(query, r));
   const groups = [...AREAS, null]
     .map((area) => [area, shown.filter((r) => r.area === area)] as const)
     .filter(([, items]) => items.length);

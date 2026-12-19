@@ -39,10 +39,12 @@ test("public reads are served from cache without touching the client cache polic
   const first = await call("/api/apps");
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("X-Cache"), "miss");
+  // Read each body before the next request: an unread one may be discarded by the client.
+  const original = await first.json();
   const second = await call("/api/apps");
   assert.notEqual(second.headers.get("X-Cache"), "miss");
   assert.equal(second.headers.get("Cache-Control"), "no-store");
-  assert.deepEqual(await second.json(), await first.json());
+  assert.deepEqual(await second.json(), original);
   const page = await call("/");
   await call("/");
   assert.notEqual((await call("/")).headers.get("X-Cache"), "miss");
@@ -61,9 +63,10 @@ test("private and write requests bypass the cache", async () => {
 test("tracking links share a cache entry while functional query parameters stay separate", async () => {
   const first = await call("/api/regions/tr?view=a&q=cache-check&utm_source=one");
   assert.equal(first.headers.get("X-Cache"), "miss");
+  const original = await first.json();
   const tracking = await call("/api/regions/tr?q=cache-check&view=a&utm_source=two&fbclid=ignored");
   assert.notEqual(tracking.headers.get("X-Cache"), "miss");
-  assert.deepEqual(await tracking.json(), await first.json());
+  assert.deepEqual(await tracking.json(), original);
   const functional = await call("/api/regions/tr?view=b&q=cache-check");
   assert.equal(functional.headers.get("X-Cache"), "miss");
   assert.equal(tracking.headers.get("X-Public-Cache-Expires"), null);
