@@ -14,7 +14,8 @@
  */
 import { DEFAULT_TIER, findTier, type Period, type TierResponse } from "./plan-tiers";
 import type { AppRef, Excluded, ExcludedReason, PlanRef, RankedPrice } from "./app-prices";
-import { yuan } from "./app-store-meta";
+import { dollars, yuan } from "./app-store-meta";
+import type { Dict, Lang } from "./i18n";
 import { SITE_NAME } from "./site";
 
 export const PLANNER_PATH = "/planner";
@@ -196,15 +197,37 @@ export function plannerResult(res: TierResponse, input: PlannerState): PlannerRe
 
 export const PERIOD_NAMES: Record<Period, string> = { month: "月付", year: "年付" };
 
-/** Why an app adds nothing to the total. */
-export function statusText(line: PlannerLine, tierName: string, period: Period, regions: number) {
+/** Why an app adds nothing to the total. `tierName` is the tier's name in `lang`. */
+export function statusText(line: PlannerLine, tierName: string, period: Period, regions: number, lang: Lang = "zh") {
+  if (lang === "en") {
+    if (line.status === "no-plan") return `${line.app.name} has no ${period === "year" ? "yearly" : "monthly"} ${tierName} tier plan`;
+    if (line.status === "no-price")
+      return regions ? "None of your regions has a comparable price" : "No comparable App Store price";
+    return "";
+  }
   if (line.status === "no-plan") return `${line.app.name} 没有${tierName}档${PERIOD_NAMES[period]}套餐`;
   if (line.status === "no-price")
     return regions ? "你选的地区都没有可比价格" : "暂无可比较的 App Store 价格";
   return "";
 }
 
-export function plannerMeta(result: PlannerResult | null, tierName?: string) {
+export function plannerMeta(result: PlannerResult | null, tierName?: string, lang: Lang = "zh") {
+  if (lang === "en") {
+    const { totals } = result ?? {};
+    const summary =
+      result && totals && totals.counted && tierName
+        ? ` Current set (${tierName} tier, ${result.state.period === "year" ? "yearly" : "monthly"}: ${result.lines
+            .filter((l) => l.best)
+            .map((l) => l.app.name)
+            .join(", ")}) costs about ${dollars(totals.year.usd)} a year${
+            totals.compared && totals.saving_year.usd > 0 ? `, about ${dollars(totals.saving_year.usd)} less than in the US` : ""
+          }.`
+        : "";
+    return {
+      title: `AI subscription savings planner · find the cheapest regions for your apps · ${SITE_NAME}`,
+      description: `Pick a tier, the AI apps you use and the App Store regions you can buy in: see each app's cheapest region and price, the total, and how much a year you save against the US. Only recent, successfully collected public list prices are used, with their observation times.${summary}`,
+    };
+  }
   const title = `AI 订阅省钱计算器 · 选几款 App，算出最便宜的地区组合 · ${SITE_NAME}`;
   const { totals } = result ?? {};
   const summary =
@@ -229,4 +252,15 @@ export const REASON_SHORT: Record<ExcludedReason, string> = {
   stale: "过期",
   failed: "采集失败",
   unchecked: "未采集",
+};
+export const REASON_SHORT_I18N: Dict<Record<ExcludedReason, string>> = {
+  zh: REASON_SHORT,
+  en: {
+    unavailable: "not offered",
+    missing: "missing",
+    review: "needs review",
+    stale: "stale",
+    failed: "failed",
+    unchecked: "not collected",
+  },
 };

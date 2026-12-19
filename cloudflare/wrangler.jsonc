@@ -41,6 +41,8 @@
       "/developers",
       "/data/*",
       "/embed/*",
+      "/en",
+      "/en/*",
     ],
   },
   "d1_databases": [

@@ -3,8 +3,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { EN } from "../lib/i18n";
+const READING = EN ? "Loading data…" : "正在读取数据…";
 export function LoadingStatus({
-  children = "正在读取数据…",
+  children = READING,
   className,
 }: {
   children?: React.ReactNode;
@@ -35,7 +37,7 @@ export function RowSkeletons({ count = 5 }: { count?: number }) {
 }
 export function PageSkeleton({
   variant = "catalog",
-  label = "正在读取数据…",
+  label = READING,
 }: {
   variant?: "catalog" | "detail" | "shops" | "table" | "console";
   label?: string;

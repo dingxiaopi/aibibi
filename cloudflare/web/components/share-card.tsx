@@ -18,8 +18,49 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { Dict } from "../../shared/i18n";
+import { LANG, pageHref, useText } from "../lib/i18n";
 
-const STYLE_NAMES: Record<ShareStyle, string> = { lowest: "最低价海报", compare: "两地对比" };
+const zh = {
+  styles: { lowest: "最低价海报", compare: "两地对比" } as Record<ShareStyle, string>,
+  /** The site's tagline from the configuration is in Chinese; English cards use their own. */
+  tagline: SITE_TAGLINE,
+  style: "分享图样式",
+  failed: "图片生成失败，请换个浏览器再试。",
+  preview: (name: string) => `${name}分享图预览`,
+  drawing: "正在生成…",
+  save: "保存图片",
+  share: "分享",
+  copied: "已复制",
+  copyImage: "复制图片",
+  copyLink: "复制链接",
+  label: "生成分享图",
+  pickBase: "选一个比最低价更贵的对比地区，可生成两地对比图。",
+  uses: "图片使用当前排行和折算币种，附带采集时间与来源。",
+  weeklyLabel: "生成本周动态图",
+  weeklyDescription: "汇总近 7 天采集到的调价记录，按变化幅度排序，涨跌按本币标价计算。",
+  weeklyName: "本周价格变动",
+};
+const en: typeof zh = {
+  styles: { lowest: "Lowest price", compare: "Two regions" },
+  tagline: "Compare before you subscribe.",
+  style: "Image style",
+  failed: "The image could not be drawn. Please try another browser.",
+  preview: (name: string) => `Preview of the ${name} image`,
+  drawing: "Drawing…",
+  save: "Save image",
+  share: "Share",
+  copied: "Copied",
+  copyImage: "Copy image",
+  copyLink: "Copy link",
+  label: "Create a share image",
+  pickBase: "Choose a comparison region pricier than the lowest to get a two-region image. ",
+  uses: "The image uses the current ranking and currency, with collection times and sources.",
+  weeklyLabel: "Create this week's image",
+  weeklyDescription: "Price changes collected in the last 7 days, largest first, measured on local list prices.",
+  weeklyName: "This week's price changes",
+};
+const TEXT: Dict<typeof zh> = { zh, en };
 
 /**
  * A button opening a dialog that draws one of `styles` as a PNG card, with
@@ -48,6 +89,7 @@ function ShareImageDialog<S extends string>({
   /** Analytics label of what is shared. */
   subject: string;
 }) {
+  const t = useText(TEXT);
   const [open, setOpen] = React.useState(false);
   const [picked, setPicked] = React.useState<S>(styles[0]);
   const style = styles.includes(picked) ? picked : styles[0];
@@ -67,11 +109,11 @@ function ShareImageDialog<S extends string>({
       .then(({ drawShareCard }) =>
         drawShareCard(current, {
           name: SITE_NAME,
-          tagline: SITE_TAGLINE,
+          tagline: t.tagline,
           logo: SITE_LOGO,
           icon,
-          url: `${location.host}${path}`,
-          link: `${location.origin}${path}`,
+          url: `${location.host}${pageHref(path)}`,
+          link: `${location.origin}${pageHref(path)}`,
         }),
       )
       .then(
@@ -129,7 +171,7 @@ function ShareImageDialog<S extends string>({
             spacing={0}
             value={style}
             onValueChange={(next) => next && setPicked(next as S)}
-            aria-label="分享图样式"
+            aria-label={t.style}
           >
             {styles.map((s) => (
               <ToggleGroupItem key={s} value={s}>
@@ -140,18 +182,18 @@ function ShareImageDialog<S extends string>({
         )}
         <div className="share-card-preview" aria-busy={!image && !failed}>
           {failed ? (
-            <p role="alert">图片生成失败，请换个浏览器再试。</p>
+            <p role="alert">{t.failed}</p>
           ) : image ? (
-            <img src={image.url} alt={`${names[style]}分享图预览`} width={1080} height={1350} />
+            <img src={image.url} alt={t.preview(names[style])} width={1080} height={1350} />
           ) : (
-            <p role="status">正在生成…</p>
+            <p role="status">{t.drawing}</p>
           )}
         </div>
         <div className="share-card-actions">
           <Button asChild disabled={!image}>
             <a href={image?.url} download={name} onClick={() => track("download")}>
               <Download aria-hidden="true" />
-              保存图片
+              {t.save}
             </a>
           </Button>
           {canShare && (
@@ -163,7 +205,7 @@ function ShareImageDialog<S extends string>({
               }}
             >
               <Share2 aria-hidden="true" />
-              分享
+              {t.share}
             </Button>
           )}
           {canCopy && !canShare && (
@@ -180,21 +222,21 @@ function ShareImageDialog<S extends string>({
               }}
             >
               {done === "image" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-              {done === "image" ? "已复制" : "复制图片"}
+              {done === "image" ? t.copied : t.copyImage}
             </Button>
           )}
           <Button
             variant="outline"
             onClick={() => {
               track("copy_link");
-              navigator.clipboard?.writeText(`${location.origin}${path}`).then(
+              navigator.clipboard?.writeText(`${location.origin}${pageHref(path)}`).then(
                 () => flash("link"),
                 () => undefined,
               );
             }}
           >
             {done === "link" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-            {done === "link" ? "已复制" : "复制链接"}
+            {done === "link" ? t.copied : t.copyLink}
           </Button>
         </div>
       </DialogContent>
@@ -218,19 +260,20 @@ export function ShareCardButton({
   currency: Currency;
   fxSource: string;
 }) {
+  const t = useText(TEXT);
   const styles = shareStyles(board, base);
   return (
     <ShareImageDialog
-      label="生成分享图"
+      label={t.label}
       description={
         <>
-          {styles.length > 1 ? "" : "选一个比最低价更贵的对比地区，可生成两地对比图。"}
-          图片使用当前排行和折算币种，附带采集时间与来源。
+          {styles.length > 1 ? "" : t.pickBase}
+          {t.uses}
         </>
       }
       styles={styles}
-      names={STYLE_NAMES}
-      card={(style) => shareCard(style, { board, base, currency, fxSource })}
+      names={t.styles}
+      card={(style) => shareCard(style, { board, base, currency, fxSource, lang: LANG })}
       icon={brandIconSrc(brand)}
       path={`/apps/${app}/${board.plan.id}`}
       file={(style) => `${SITE_NAME}-${app}-${board.plan.id}-${style}.png`}
@@ -241,14 +284,15 @@ export function ShareCardButton({
 
 /** Changes page button: the last week's recorded price changes as an image card. */
 export function WeeklyCardButton({ changes, now }: { changes: FeedChange[]; now: number }) {
-  if (!weeklyCard(changes, now)) return null;
+  const t = useText(TEXT);
+  if (!weeklyCard(changes, now, LANG)) return null;
   return (
     <ShareImageDialog
-      label="生成本周动态图"
-      description="汇总近 7 天采集到的调价记录，按变化幅度排序，涨跌按本币标价计算。"
+      label={t.weeklyLabel}
+      description={t.weeklyDescription}
       styles={["weekly"]}
-      names={{ weekly: "本周价格变动" }}
-      card={() => weeklyCard(changes, now)}
+      names={{ weekly: t.weeklyName }}
+      card={() => weeklyCard(changes, now, LANG)}
       icon={null}
       path="/changes"
       file={() => `${SITE_NAME}-weekly-${new Date(now).toISOString().slice(0, 10)}.png`}

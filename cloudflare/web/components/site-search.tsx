@@ -1,6 +1,8 @@
 import * as React from "react";
 import { FileText, Globe2, Layers, Search, Star } from "lucide-react";
-import { planName } from "../../shared/app-store-meta";
+import { tierLabel } from "../../shared/app-store-meta";
+import type { Dict } from "../../shared/i18n";
+import { LANG, showPlan as planName, useText } from "../lib/i18n";
 import { TIERS, tierOf } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
@@ -15,12 +17,54 @@ type Kind = "app" | "tier" | "plan" | "region" | "page";
 /** `action` runs instead of following `href` (e.g. opening the "my regions" dialog). */
 type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string; action?: () => void };
 const LIMIT = 6;
-const KIND_NAMES: Record<Kind, string> = { app: "应用", tier: "同档对比", plan: "套餐", region: "地区", page: "页面" };
-/** Group headings before anything is typed, when every app and tier is listed. */
-const BROWSE_NAMES: Partial<Record<Kind, string>> = { app: "全部应用", tier: "同档对比" };
+const zh = {
+  kinds: { app: "应用", tier: "同档对比", plan: "套餐", region: "地区", page: "页面" } as Record<Kind, string>,
+  /** Group headings before anything is typed, when every app and tier is listed. */
+  browse: { app: "全部应用", tier: "同档对比" } as Partial<Record<Kind, string>>,
+  search: "搜索",
+  trigger: "搜索应用、档位、套餐或地区…",
+  help: "输入应用、档位、套餐、地区名称或币种，回车打开第一个结果。",
+  tierWords: ["同档对比", "档位"],
+  tierTitle: (tier: string) => `${tier}横向对比`,
+  tierDetail: "同一地区各家并排比价",
+  lowest: (region: string, price: string) => `最低 ${region} ${price}`,
+  noPrice: "暂无可比价格",
+  mine: (currency: string) => `我的地区 · ${currency}`,
+  myRegions: "我的地区",
+  saved: (n: number) => `已收藏 ${n} 个地区`,
+  save: "收藏你有账号的地区",
+  placeholder: "ChatGPT、主力档、土耳其、TRY…",
+  inputLabel: "搜索应用、档位、套餐或地区",
+  results: "搜索结果",
+  none: "没有找到匹配的应用、档位、套餐、地区或页面。",
+  loading: "正在读取…",
+};
+const en: typeof zh = {
+  kinds: { app: "Apps", tier: "Same-tier comparison", plan: "Plans", region: "Regions", page: "Pages" },
+  browse: { app: "All apps", tier: "Same-tier comparison" },
+  search: "Search",
+  trigger: "Search apps, tiers, plans or regions…",
+  help: "Type an app, tier, plan, region or currency; press Enter to open the first result.",
+  tierWords: ["same-tier comparison", "tier"],
+  tierTitle: (tier: string) => `${tier} side by side`,
+  tierDetail: "Every app side by side in one region",
+  lowest: (region: string, price: string) => `Lowest: ${region} ${price}`,
+  noPrice: "No comparable price",
+  mine: (currency: string) => `My region · ${currency}`,
+  myRegions: "My regions",
+  saved: (n: number) => `${n} saved ${n === 1 ? "region" : "regions"}`,
+  save: "Save the regions you have an account in",
+  placeholder: "ChatGPT, standard tier, Turkey, TRY…",
+  inputLabel: "Search apps, tiers, plans or regions",
+  results: "Search results",
+  none: "No app, tier, plan, region or page matches.",
+  loading: "Loading…",
+};
+const TEXT: Dict<typeof zh> = { zh, en };
 
 /** Top bar search box; opens a quick finder for apps, tiers, plans and regions. "/" or Ctrl/⌘+K opens it. */
 export function SiteSearch() {
+  const t = useText(TEXT);
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -39,9 +83,9 @@ export function SiteSearch() {
   }, []);
   return (
     <>
-      <button type="button" className="site-search-trigger" onClick={() => setOpen(true)} aria-label="搜索">
+      <button type="button" className="site-search-trigger" onClick={() => setOpen(true)} aria-label={t.search}>
         <Search size={16} aria-hidden="true" />
-        <span>搜索应用、档位、套餐或地区…</span>
+        <span>{t.trigger}</span>
         <kbd aria-hidden="true">/</kbd>
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -49,10 +93,8 @@ export function SiteSearch() {
           className="site-search-dialog top-[12vh] max-w-[min(600px,calc(100%-2rem))] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[600px]"
           showCloseButton={false}
         >
-          <DialogTitle className="sr-only">搜索</DialogTitle>
-          <DialogDescription className="sr-only">
-            输入应用、档位、套餐、地区名称或币种，回车打开第一个结果。
-          </DialogDescription>
+          <DialogTitle className="sr-only">{t.search}</DialogTitle>
+          <DialogDescription className="sr-only">{t.help}</DialogDescription>
           {open && <SearchPanel onDone={() => setOpen(false)} />}
         </DialogContent>
       </Dialog>
@@ -61,43 +103,76 @@ export function SiteSearch() {
 }
 
 /** Site pages that are found by name or topic once something is typed. */
-const PAGES = [
-  {
-    href: "/planner",
-    title: "省钱计算器",
-    detail: "选几款 App 和能用的地区，算最便宜的组合",
-    keywords: ["省钱", "计算", "组合", "决策", "最便宜", "planner"],
-  },
-  { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
-  { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
-  {
-    href: "/map",
-    title: "价格地图",
-    detail: "按地区方块图看各地区相对美区的价格",
-    keywords: ["地图", "方块", "美区", "map"],
-  },
-  {
-    href: "/data-health",
-    title: "数据健康",
-    detail: "缺价、待核对与采集失败",
-    keywords: ["缺价", "待核对", "采集", "失败", "健康", "health"],
-  },
-  { href: "/about", title: "数据说明", detail: "数据来源与折算方法", keywords: ["汇率", "来源", "说明", "about"] },
-  {
-    href: "/developers",
-    title: "开放数据",
-    detail: "只读 API、CSV 下载与嵌入价格表",
-    keywords: ["API", "接口", "CSV", "下载", "嵌入", "iframe", "开发者", "developers"],
-  },
-];
+const PAGES_I18N: Dict<{ href: string; title: string; detail: string; keywords: string[] }[]> = {
+  zh: [
+    {
+      href: "/planner",
+      title: "省钱计算器",
+      detail: "选几款 App 和能用的地区，算最便宜的组合",
+      keywords: ["省钱", "计算", "组合", "决策", "最便宜", "planner"],
+    },
+    { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
+    { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
+    {
+      href: "/map",
+      title: "价格地图",
+      detail: "按地区方块图看各地区相对美区的价格",
+      keywords: ["地图", "方块", "美区", "map"],
+    },
+    {
+      href: "/data-health",
+      title: "数据健康",
+      detail: "缺价、待核对与采集失败",
+      keywords: ["缺价", "待核对", "采集", "失败", "健康", "health"],
+    },
+    { href: "/about", title: "数据说明", detail: "数据来源与折算方法", keywords: ["汇率", "来源", "说明", "about"] },
+    {
+      href: "/developers",
+      title: "开放数据",
+      detail: "只读 API、CSV 下载与嵌入价格表",
+      keywords: ["API", "接口", "CSV", "下载", "嵌入", "iframe", "开发者", "developers"],
+    },
+  ],
+  en: [
+    {
+      href: "/planner",
+      title: "Savings planner",
+      detail: "Pick apps and the regions you can use; find the cheapest set",
+      keywords: ["save", "calculator", "cheapest", "combination", "planner"],
+    },
+    { href: "/changes", title: "Price changes", detail: "Recorded subscription price changes", keywords: ["price change", "increase", "cut", "changes"] },
+    { href: "/regions", title: "By region", detail: "App Store prices in each region", keywords: ["region", "country", "regions"] },
+    {
+      href: "/map",
+      title: "Price map",
+      detail: "A tile map of prices against the US",
+      keywords: ["map", "tiles", "us", "versus"],
+    },
+    {
+      href: "/data-health",
+      title: "Data health",
+      detail: "Missing, unverified and failed prices",
+      keywords: ["missing", "review", "collection", "failed", "health"],
+    },
+    { href: "/about", title: "About the data", detail: "Sources and conversions", keywords: ["exchange rate", "source", "about", "tax"] },
+    {
+      href: "/developers",
+      title: "Open data",
+      detail: "Read-only API, CSV downloads and embeddable tables",
+      keywords: ["API", "CSV", "download", "embed", "iframe", "developers"],
+    },
+  ],
+};
+const PAGES = PAGES_I18N[LANG];
 
-/** Tier label of one plan ("主力档"), or "" when the plan is not placed in a tier. */
+/** Tier label of one plan ("主力档", "Standard tier"), or "" when the plan is not placed in a tier. */
 function tierName(app: string, plan: string) {
   const tier = TIERS.find((t) => t.id === tierOf(app, plan));
-  return tier ? `${tier.name}档` : "";
+  return tier ? tierLabel(tier, LANG) : "";
 }
 
 function SearchPanel({ onDone }: { onDone: () => void }) {
+  const t = useText(TEXT);
   const apps = useApps();
   const regions = useRegions();
   const { codes: mine } = useMyRegions();
@@ -117,11 +192,11 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           icon: APP_BRAND[app.id],
         });
     for (const tier of TIERS)
-      if (match(`${tier.name}档`, tier.id, "同档对比", "档位"))
+      if (match(tierLabel(tier, LANG), tier.id, ...t.tierWords))
         out.push({
           href: `/tiers/${tier.id}`,
-          title: `${tier.name}档横向对比`,
-          detail: "同一地区各家并排比价",
+          title: t.tierTitle(tierLabel(tier, LANG)),
+          detail: t.tierDetail,
           kind: "tier",
         });
     if (text) {
@@ -132,7 +207,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             plans.push({
               href: `/apps/${app.id}/${plan.id}`,
               title: planName(plan),
-              detail: plan.lowest ? `最低 ${plan.lowest.name} ${plan.lowest.display_price}` : "暂无可比价格",
+              detail: plan.lowest ? t.lowest(plan.lowest.name, plan.lowest.display_price) : t.noPrice,
               kind: "plan",
               icon: APP_BRAND[app.id],
             });
@@ -144,15 +219,15 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           .map((r) => ({
             href: `/regions/${r.code}`,
             title: r.name,
-            detail: mine.includes(r.code) ? `我的地区 · ${r.currency}` : r.currency,
+            detail: mine.includes(r.code) ? t.mine(r.currency) : r.currency,
             kind: "region" as const,
           })),
       );
       if (match(...MY_REGIONS_SEARCH))
         out.push({
           href: "/regions",
-          title: "我的地区",
-          detail: mine.length ? `已收藏 ${mine.length} 个地区` : "收藏你有账号的地区",
+          title: t.myRegions,
+          detail: mine.length ? t.saved(mine.length) : t.save,
           kind: "page",
           action: openMyRegions,
         });
@@ -161,7 +236,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           out.push({ href: page.href, title: page.title, detail: page.detail, kind: "page" });
     }
     return out;
-  }, [apps.data, regions.data, text, mine]);
+  }, [apps.data, regions.data, text, mine, t]);
   const go = (result: Result | undefined) => {
     if (!result) return;
     trackEvent("site_search", { kind: result.kind });
@@ -191,21 +266,21 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
               go(results[active]);
             }
           }}
-          placeholder="ChatGPT、主力档、土耳其、TRY…"
-          aria-label="搜索应用、档位、套餐或地区"
+          placeholder={t.placeholder}
+          aria-label={t.inputLabel}
           aria-controls="site-search-results"
           aria-activedescendant={results[active] ? `site-search-${active}` : undefined}
         />
       </label>
-      <ul id="site-search-results" role="listbox" aria-label="搜索结果">
+      <ul id="site-search-results" role="listbox" aria-label={t.results}>
         {results.map((r, i) => {
-          const heading = r.kind !== last ? KIND_NAMES[r.kind] : null;
+          const heading = r.kind !== last ? t.kinds[r.kind] : null;
           last = r.kind;
           return (
             <React.Fragment key={`${r.kind}:${r.href}:${r.title}`}>
               {heading && (
                 <li role="presentation" className="site-search-group">
-                  {text ? heading : BROWSE_NAMES[r.kind]}
+                  {text ? heading : t.browse[r.kind]}
                 </li>
               )}
               <li id={`site-search-${i}`} role="option" aria-selected={i === active}>
@@ -244,7 +319,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         })}
         {text && !results.length && (
           <li role="presentation" className="site-search-empty">
-            {apps.data && regions.data ? "没有找到匹配的应用、档位、套餐、地区或页面。" : "正在读取…"}
+            {apps.data && regions.data ? t.none : t.loading}
           </li>
         )}
       </ul>

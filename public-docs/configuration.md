@@ -25,6 +25,7 @@
   以及可选的 `offer` 正则（匹配 App Store 的周期描述）。
 - `not_plans`：点数包、存储空间等非订阅内购，匹配时不提示"新套餐"。
 - `regions`：地区代码、中文名、storefront ID、App Store 实际标价币种和所属大洲。
+  英文站用的英文地区名（以及不含税地区的英文税费说明）在 `cloudflare/shared/names-en.ts`，新增地区时一并添加，测试会检查。
   标价不含税的地区（按 Apple 说明只有美国和加拿大）另加 `tax`：`included: false`、`note`（税费说明）、
   `source`（https 来源），以及来源明确给出时的 `min` / `max` 合计税率（小数，例如 `0.05`、`0.15`）。
   有 `min` / `max` 时页面显示估算含税价区间；没有时只标「不含税」，不估算。其余地区不写 `tax`，视为已含税。
@@ -38,6 +39,7 @@
 同档横向对比（`/tiers/...`）用的档位，和应用登记分开放，新增应用时另在这里给它的套餐归档。
 
 - `tiers`：档位 ID（出现在网址里）、名称、一句话说明；`default: true` 的档位是 `/tiers` 跳转的目标，只能有一个。
+  英文名称和说明在 `cloudflare/shared/names-en.ts`，新增档位时一并添加。
 - `plans`：每条是 `{"app", "plan", "tier"}`，指向 `config/app-store.json` 里登记的套餐。月付和年付各自登记，页面按周期分开比较，不混排。
 
 每个登记的套餐都要归入且只归入一个档位，测试（`python3 -m unittest discover -s tests` 和 `npm test`）会检查；

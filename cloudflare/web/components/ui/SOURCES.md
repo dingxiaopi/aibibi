@@ -13,6 +13,7 @@ schema-supported `radix-nova` style.
 
 Dialog was added 2026-12-13 from the same registry with the same adaptations
 (Lucide `XIcon`, `data-[state=…]` selectors, Chinese close label).
+Dialog and Spinner labels follow the page language (Chinese or English, `web/lib/i18n.ts`).
 
 License: MIT, retained in `LICENSE.shadcn`.
 Upstream: https://github.com/shadcn-ui/ui

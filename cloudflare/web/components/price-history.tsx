@@ -1,5 +1,7 @@
 import * as React from "react";
-import { beijingTime, money, signedPercent } from "../../shared/app-store-meta";
+import { money, signedPercent } from "../../shared/app-store-meta";
+import type { Dict } from "../../shared/i18n";
+import { LANG, showTime as beijingTime } from "../lib/i18n";
 import {
   TREND_DAYS,
   trendSeries,
@@ -9,11 +11,26 @@ import {
 import { Link } from "@/components/link";
 import type { Currency } from "../lib/app-store";
 
-const SERIES = [
-  { key: "lowest", name: "全球最低" },
-  { key: "median", name: "中位数" },
-  { key: "us", name: "美区" },
-] as const;
+const zh = {
+  series: { lowest: "全球最低", median: "中位数", us: "美区" },
+  caption: (days: number) => `近 ${days} 天 · 按当前汇率折算，只反映 App Store 调价`,
+  chart: (days: number) => `近 ${days} 天全球最低价、中位数和美区价格走势，调价明细见下表`,
+  title: "价格走势与调价记录",
+  head: ["时间", "地区", "原价", "新价", "变化"],
+  since: (at: string) => `自 ${at} 开始记录，各地区价格还没有变化。有调价时会在这里显示走势和明细。`,
+  none: "还没有价格记录。",
+};
+const en: typeof zh = {
+  series: { lowest: "Lowest worldwide", median: "Median", us: "US" },
+  caption: (days: number) => `Last ${days} days · converted at today's rates, so only App Store price changes show`,
+  chart: (days: number) => `Lowest, median and US price over the last ${days} days; the changes are listed in the table below`,
+  title: "Price trend and changes",
+  head: ["Date", "Region", "Old price", "New price", "Change"],
+  since: (at: string) => `Recorded since ${at}; no region's price has changed yet. Changes will appear here with a trend.`,
+  none: "No prices recorded yet.",
+};
+const T = ({ zh, en } as Dict<typeof zh>)[LANG];
+const SERIES = (["lowest", "median", "us"] as const).map((key) => ({ key, name: T.series[key] }));
 type SeriesKey = (typeof SERIES)[number]["key"];
 
 const HEIGHT = 220;
@@ -124,7 +141,7 @@ export function PriceTrend({
             </li>
           ))}
         </ul>
-        <span>近 {TREND_DAYS} 天 · 按当前汇率折算，只反映 App Store 调价</span>
+        <span>{T.caption(TREND_DAYS)}</span>
       </figcaption>
       <div
         ref={ref}
@@ -133,7 +150,7 @@ export function PriceTrend({
         onPointerLeave={() => setHover(null)}
         tabIndex={0}
         role="img"
-        aria-label={`近 ${TREND_DAYS} 天全球最低价、中位数和美区价格走势，调价明细见下表`}
+        aria-label={T.chart(TREND_DAYS)}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft")
             setHover((h) => Math.max(0, (h ?? shown.length) - 1));
@@ -244,7 +261,7 @@ export function PriceHistory({
   return (
     <section className="store-panel" aria-labelledby="price-history-title">
       <div className="store-panel-head">
-        <h2 id="price-history-title">价格走势与调价记录</h2>
+        <h2 id="price-history-title">{T.title}</h2>
       </div>
       {history.changes.length ? (
         <>
@@ -253,11 +270,9 @@ export function PriceHistory({
             <table className="store-changes">
               <thead>
                 <tr>
-                  <th>时间</th>
-                  <th>地区</th>
-                  <th>原价</th>
-                  <th>新价</th>
-                  <th>变化</th>
+                  {T.head.map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -292,8 +307,8 @@ export function PriceHistory({
       ) : (
         <p className="store-empty">
           {history.since
-            ? `自 ${beijingTime(history.since)} 开始记录，各地区价格还没有变化。有调价时会在这里显示走势和明细。`
-            : "还没有价格记录。"}
+            ? T.since(beijingTime(history.since))
+            : T.none}
         </p>
       )}
     </section>

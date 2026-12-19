@@ -1,13 +1,14 @@
 import { cn } from "@/lib/utils";
 
 import { Loader2Icon } from "lucide-react";
+import { EN } from "@/lib/i18n";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   return (
     <Loader2Icon
       data-slot="spinner"
       role="status"
-      aria-label="正在加载"
+      aria-label={EN ? "Loading" : "正在加载"}
       className={cn(
         "size-4 animate-spin motion-reduce:animate-none",
         className,

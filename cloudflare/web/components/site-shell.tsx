@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Menu, Moon, Sun } from "lucide-react";
 import { SITE_LOGO, SITE_NAME, SITE_TAGLINE, DEMO_MODE } from "../../shared/site";
-import { APP_NAMES, beijingTime } from "../../shared/app-store-meta";
+import { appNames } from "../../shared/app-store-meta";
+import type { Dict } from "../../shared/i18n";
+import { LANG, showTime, useText } from "../lib/i18n";
 import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { Button } from "@/components/ui/button";
@@ -11,8 +13,45 @@ import { NAV_APPS, useApps } from "../lib/app-store";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SiteSidebar } from "@/components/site-sidebar";
 import { SiteSearch } from "@/components/site-search";
+import { LanguageSwitch } from "@/components/language-switch";
 import { usePreference } from "@/components/region-picker";
 import "./site-layout.css";
+
+const zh = {
+  demo: "演示模式：本地运行，价格来自仓库内置的 App Store 快照。",
+  expand: "展开导航",
+  collapse: "收起导航",
+  theme: "切换明暗主题",
+  updating: "正在更新价格数据",
+  nav: "网站导航",
+  tiers: "同档对比",
+  regions: "按地区",
+  changes: "价格动态",
+  health: "数据健康",
+  about: "数据说明",
+  developers: "开放数据",
+  disclaimer: (apps: string) =>
+    `价格来自各地区 App Store 公开页面，按采集时汇率折算，仅供比较。能否购买取决于 Apple 账户地区与付款方式，实际金额以 App Store 结账页面为准。${apps} 是各自公司的商标，本站与它们无关联。`,
+  meta: (regions: number, at: string) => `收录 ${regions} 个地区 · App Store 价格采集于 ${at}`,
+};
+const en: typeof zh = {
+  demo: "Demo mode: running locally with the App Store snapshot bundled in the repository.",
+  expand: "Expand navigation",
+  collapse: "Collapse navigation",
+  theme: "Toggle light and dark theme",
+  updating: "Updating price data",
+  nav: "Site navigation",
+  tiers: "Same-tier comparison",
+  regions: "By region",
+  changes: "Price changes",
+  health: "Data health",
+  about: "About the data",
+  developers: "Open data",
+  disclaimer: (apps: string) =>
+    `Prices come from public App Store pages in each region and are converted at the exchange rate of the collection, for comparison only. Whether you can buy depends on your Apple Account's region and payment method; the App Store checkout shows the actual amount. ${apps} are trademarks of their respective companies; this site is not affiliated with them.`,
+  meta: (regions: number, at: string) => `${regions} regions · App Store prices collected ${at}`,
+};
+const TEXT: Dict<typeof zh> = { zh, en };
 
 /** Site frame: top bar (brand, search, actions), left navigation and the page. */
 export function SiteShell({
@@ -26,6 +65,7 @@ export function SiteShell({
   dark: boolean;
   onTheme: () => void;
 }) {
+  const t = useText(TEXT);
   const apps = useApps();
   const section = path.split("/")[1] ?? "";
   const [collapsed, setCollapsed] = usePreference("bijia-sidebar", "open");
@@ -39,7 +79,7 @@ export function SiteShell({
     <>
       {DEMO_MODE && (
         <div role="status" className="demo-notice">
-          演示模式：本地运行，价格来自仓库内置的 App Store 快照。
+          {t.demo}
         </div>
       )}
       <header className="site-topbar">
@@ -47,7 +87,7 @@ export function SiteShell({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={collapsed === "closed" ? "展开导航" : "收起导航"}
+            aria-label={collapsed === "closed" ? t.expand : t.collapse}
             aria-expanded={drawer || collapsed !== "closed"}
             onClick={toggle}
           >
@@ -60,13 +100,14 @@ export function SiteShell({
         </div>
         <SiteSearch />
         <div className="site-topbar-actions">
+          <LanguageSwitch path={path} compact />
           <TelegramGroup />
-          <Button variant="ghost" size="icon" aria-label="切换明暗主题" onClick={onTheme}>
+          <Button variant="ghost" size="icon" aria-label={t.theme} onClick={onTheme}>
             {dark ? <Sun /> : <Moon />}
           </Button>
         </div>
         {apps.loading && apps.data && (
-          <div className="query-route-progress" role="progressbar" aria-label="正在更新价格数据" />
+          <div className="query-route-progress" role="progressbar" aria-label={t.updating} />
         )}
       </header>
       <Dialog open={drawer} onOpenChange={setDrawer}>
@@ -97,28 +138,25 @@ export function SiteShell({
                 <img src={SITE_LOGO} width={100} height={64} alt="" />
                 <span className="brand-wordmark">{SITE_NAME}</span>
               </Link>
-              <nav aria-label="网站导航">
+              <nav aria-label={t.nav}>
                 {NAV_APPS.map((app) => (
                   <Link key={app.id} href={`/apps/${app.id}`}>
                     {app.name}
                   </Link>
                 ))}
-                <Link href={`/tiers/${DEFAULT_TIER}`}>同档对比</Link>
-                <Link href="/regions">按地区</Link>
-                <Link href="/changes">价格动态</Link>
-                <Link href="/data-health">数据健康</Link>
-                <Link href="/about">数据说明</Link>
-                <Link href="/developers">开放数据</Link>
+                <Link href={`/tiers/${DEFAULT_TIER}`}>{t.tiers}</Link>
+                <Link href="/regions">{t.regions}</Link>
+                <Link href="/changes">{t.changes}</Link>
+                <Link href="/data-health">{t.health}</Link>
+                <Link href="/about">{t.about}</Link>
+                <Link href="/developers">{t.developers}</Link>
+                <LanguageSwitch path={path} />
               </nav>
             </div>
-            <p>
-              价格来自各地区 App Store 公开页面，按采集时汇率折算，仅供比较。能否购买取决于 Apple
-              账户地区与付款方式，实际金额以 App Store 结账页面为准。{APP_NAMES}
-              是各自公司的商标，本站与它们无关联。
-            </p>
+            <p>{t.disclaimer(appNames(LANG))}</p>
             {apps.data && (
               <p className="catalog-footer-meta">
-                收录 {apps.data.regions} 个地区 · App Store 价格采集于 {beijingTime(apps.data.collected_at)}
+                {t.meta(apps.data.regions, showTime(apps.data.collected_at))}
               </p>
             )}
           </footer>

@@ -1,3 +1,4 @@
+import { EN } from "../lib/i18n";
 import * as React from "react";
 import { ArrowUpRight } from "lucide-react";
 import { SITE_NAME, SITE_NETWORK, SITE_URL } from "../../shared/site";
@@ -44,7 +45,7 @@ export function SiteNetwork() {
   if (!others.length) return null;
   return (
     <section className="site-network" aria-labelledby="site-network-heading">
-      <h2 id="site-network-heading">我的其他网站</h2>
+      <h2 id="site-network-heading">{EN ? "More sites by the author" : "我的其他网站"}</h2>
       <div className="site-network-grid">
         {others.map((site) => (
           <a

@@ -3,7 +3,9 @@ import { Button } from "./ui/button";
 import { ChevronDown, ExternalLink, X, ChevronRight } from "lucide-react";
 import type { Excluded, PlanBoard, RankedPrice, RegionRef } from "../../shared/app-prices";
 import type { PriceChange } from "../../shared/price-history";
-import { beijingTime, money, signedPercent, taxLine, yearlySaving } from "../../shared/app-store-meta";
+import { money, signedPercent, taxLine, yearlySaving } from "../../shared/app-store-meta";
+import { LANG, LIST_SEP, showTime as beijingTime, useText } from "../lib/i18n";
+import type { Dict } from "../../shared/i18n";
 import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
@@ -13,10 +15,91 @@ import { MyRegionStar } from "@/components/my-region-star";
 import { PriceCard } from "@/components/price-card";
 import { useNarrow } from "../lib/use-media";
 
+const zh = {
+  currency: "折算币种",
+  cny: "折合人民币",
+  usd: "折合美元",
+  withTax: (from: string, to: string) => `含税约 ${from}–${to}`,
+  yearlyTitle: "同一地区本币标价：年付 ÷（月付 × 12）",
+  usBase: "美区基准",
+  vsUsTitle: "相对美区同一套餐",
+  lowestPrice: "最低价格",
+  exclTax: " · 不含税",
+  listPrice: (region: string) => `${region}标价`,
+  noPrice: "暂无可比价格",
+  highestPrice: "最高价格",
+  onlyOne: "只有一个地区有价格",
+  gap: "与最低价相差",
+  against: (region: string) => `相对${region}标价`,
+  base: "基准",
+  noRegions: "没有符合条件的地区。",
+  shown: (total: number, shown: number) => `共 ${total} 个地区，显示 ${shown} 个`,
+  details: (region: string, price: string) => `${region} ${price} 价格详情`,
+  changeTitle: (at: string, from: string, to: string) => `${at} 调价：${from} → ${to}`,
+  cut: "降价",
+  rise: "涨价",
+  vsRegion: (region: string) => `相对${region}`,
+  mine: "（我的地区）",
+  openStore: "打开该地区 App Store 页面",
+  lowest: "最低",
+  highest: "最高",
+  close: "关闭详情",
+  local: "本币标价",
+  recent: "近期调价",
+  observed: "采集于",
+  current: "当前对比地区",
+  setBase: "设为对比地区",
+  viewStore: "查看 App Store",
+  closeOnly: "关闭",
+  excluded: (n: number) => `${n} 个地区未参与排行`,
+  lastSeen: (at: string) => `（最后观察 ${at}）`,
+};
+const en: typeof zh = {
+  currency: "Converted currency",
+  cny: "In CNY",
+  usd: "In USD",
+  withTax: (from: string, to: string) => `about ${from}–${to} with tax`,
+  yearlyTitle: "Local list prices in the same region: yearly ÷ (monthly × 12)",
+  usBase: "US baseline",
+  vsUsTitle: "Against the same plan in the US",
+  lowestPrice: "Lowest price",
+  exclTax: " · excl. tax",
+  listPrice: (region: string) => `${region} list price`,
+  noPrice: "No comparable price",
+  highestPrice: "Highest price",
+  onlyOne: "Only one region has a price",
+  gap: "Gap to the lowest",
+  against: (region: string) => `against the ${region} list price`,
+  base: "baseline",
+  noRegions: "No region matches.",
+  shown: (total: number, shown: number) => `${shown} of ${total} regions`,
+  details: (region: string, price: string) => `${region} ${price} price details`,
+  changeTitle: (at: string, from: string, to: string) => `Price changed ${at}: ${from} → ${to}`,
+  cut: "Cut",
+  rise: "Rise",
+  vsRegion: (region: string) => `vs ${region}`,
+  mine: " (my region)",
+  openStore: "Open this region's App Store page",
+  lowest: "Lowest",
+  highest: "Highest",
+  close: "Close details",
+  local: "Local list price",
+  recent: "Recent change",
+  observed: "Collected",
+  current: "Current comparison region",
+  setBase: "Compare against this region",
+  viewStore: "View in App Store",
+  closeOnly: "Close",
+  excluded: (n: number) => `${n} ${n === 1 ? "region is" : "regions are"} not ranked`,
+  lastSeen: (at: string) => ` (last observed ${at})`,
+};
+const TEXT: Dict<typeof zh> = { zh, en };
+
 export const converted = (price: RankedPrice, currency: Currency) =>
   money(currency === "USD" ? price.usd : price.cny, currency);
 
 export function CurrencyToggle({ value, onChange }: { value: Currency; onChange: (value: Currency) => void }) {
+  const t = useText(TEXT);
   return (
     <ToggleGroup
       type="single"
@@ -25,10 +108,20 @@ export function CurrencyToggle({ value, onChange }: { value: Currency; onChange:
       spacing={0}
       value={value}
       onValueChange={(next) => next && onChange(next as Currency)}
-      aria-label="折算币种"
+      aria-label={t.currency}
     >
-      <ToggleGroupItem value="CNY">折合人民币</ToggleGroupItem>
-      <ToggleGroupItem value="USD">折合美元</ToggleGroupItem>
+      {/* English readers see dollars first. */}
+      {LANG === "en" ? (
+        <>
+          <ToggleGroupItem value="USD">{t.usd}</ToggleGroupItem>
+          <ToggleGroupItem value="CNY">{t.cny}</ToggleGroupItem>
+        </>
+      ) : (
+        <>
+          <ToggleGroupItem value="CNY">{t.cny}</ToggleGroupItem>
+          <ToggleGroupItem value="USD">{t.usd}</ToggleGroupItem>
+        </>
+      )}
     </ToggleGroup>
   );
 }
@@ -44,6 +137,7 @@ export function TaxNote({
   /** Only the estimated range, for pages that already say the region excludes tax. */
   compact?: boolean;
 }) {
+  const t = useText(TEXT);
   if (!price.tax) return null;
   const amount = currency === "USD" ? price.usd : price.cny;
   const range = withTax(amount, price.tax);
@@ -51,35 +145,37 @@ export function TaxNote({
   return (
     <small className="store-tax" data-compact={compact || undefined} title={price.tax.note}>
       {compact && range
-        ? `含税约 ${money(range[0], currency)}–${money(range[1], currency)}`
-        : taxLine(amount, price.tax, currency)}
+        ? t.withTax(money(range[0], currency), money(range[1], currency))
+        : taxLine(amount, price.tax, currency, LANG)}
     </small>
   );
 }
 
 /** Yearly plans: saving against twelve months of the monthly plan in the same region. */
 export function YearlySaving({ price }: { price: RankedPrice }) {
+  const t = useText(TEXT);
   if (price.vs_monthly === null || price.vs_monthly === undefined) return null;
   return (
     <small
       className="store-yearly"
       data-tone={price.vs_monthly > 0 ? "cheaper" : price.vs_monthly < 0 ? "pricier" : undefined}
-      title="同一地区本币标价：年付 ÷（月付 × 12）"
+      title={t.yearlyTitle}
     >
-      {yearlySaving(price.vs_monthly)}
+      {yearlySaving(price.vs_monthly, LANG)}
     </small>
   );
 }
 
 /** Percent against the US price of the same plan; the US row is the reference. */
 export function VsUs({ price }: { price: RankedPrice }) {
-  if (price.code === "us") return <span className="store-delta">美区基准</span>;
+  const t = useText(TEXT);
+  if (price.code === "us") return <span className="store-delta">{t.usBase}</span>;
   if (price.vs_us === null) return <span className="store-delta">—</span>;
   return (
     <span
       className="store-delta"
       data-tone={price.vs_us < 0 ? "cheaper" : price.vs_us > 0 ? "pricier" : undefined}
-      title="相对美区同一套餐"
+      title={t.vsUsTitle}
     >
       {signedPercent(price.vs_us)}
     </span>
@@ -97,32 +193,33 @@ export function SummaryCards({
   base?: RankedPrice;
   region?: RegionRef;
 }) {
+  const t = useText(TEXT);
   const { lowest, highest } = board;
   const missing = board.excluded.find((r) => r.code === region?.code);
   if (!lowest) return null;
   return (
     <div className="store-summary">
       <div data-tone="cheaper">
-        <span>最低价格</span>
+        <span>{t.lowestPrice}</span>
         <strong>{converted(lowest, currency)}</strong>
         <small>
           <Link href={`/regions/${lowest.code}`}>{lowest.name}</Link> · {lowest.display_price}
-          {lowest.tax && " · 不含税"}
+          {lowest.tax && t.exclTax}
         </small>
       </div>
       <div>
-        <span>{region?.name}标价</span>
+        <span>{t.listPrice(region?.name ?? "")}</span>
         <strong>{base ? converted(base, currency) : "—"}</strong>
         <small>
           {base
-            ? `${base.display_price}${base.tax ? " · 不含税" : ""}`
+            ? `${base.display_price}${base.tax ? t.exclTax : ""}`
             : missing
               ? REASON_NAMES[missing.reason]
-              : "暂无可比价格"}
+              : t.noPrice}
         </small>
       </div>
       <div>
-        <span>最高价格</span>
+        <span>{t.highestPrice}</span>
         <strong>{highest ? converted(highest, currency) : "—"}</strong>
         <small>
           {highest ? (
@@ -130,29 +227,30 @@ export function SummaryCards({
               <Link href={`/regions/${highest.code}`}>{highest.name}</Link> · {highest.display_price}
             </>
           ) : (
-            "只有一个地区有价格"
+            t.onlyOne
           )}
         </small>
       </div>
       <div data-tone="cheaper">
-        <span>与最低价相差</span>
+        <span>{t.gap}</span>
         <strong>
           {base ? money(currency === "USD" ? base.usd - lowest.usd : base.cny - lowest.cny, currency) : "—"}
         </strong>
-        <small>{base ? `相对${base.name}标价` : "暂无可比价格"}</small>
+        <small>{base ? t.against(base.name) : t.noPrice}</small>
       </div>
     </div>
   );
 }
 
 function Difference({ price, base }: { price: RankedPrice; base?: RankedPrice }) {
+  const t = useText(TEXT);
   if (!base?.cny) return <span className="store-delta">—</span>;
-  if (price.code === base.code) return <span className="store-delta">基准</span>;
+  if (price.code === base.code) return <span className="store-delta">{t.base}</span>;
   const pct = Math.round((price.cny / base.cny - 1) * 100);
   return (
     <span
       className="store-delta"
-      title={`相对${base.name}标价`}
+      title={t.against(base.name)}
       data-tone={pct < 0 ? "cheaper" : pct > 0 ? "pricier" : undefined}
     >
       {signedPercent(pct)}
@@ -179,6 +277,7 @@ export function PriceRanking({
   /** Recent local-price changes by region code. */
   changes?: Map<string, PriceChange>;
 }) {
+  const t = useText(TEXT);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const { codes: mine } = useMyRegions();
   const [selected, setSelected] = React.useState<string>();
@@ -186,7 +285,7 @@ export function PriceRanking({
   const changeDetail = selected ? changes?.get(selected) : undefined;
   const narrow = useNarrow();
   const max = Math.max(...prices.map((p) => (currency === "USD" ? p.usd : p.cny)), 1);
-  if (!prices.length) return <p className="store-empty">没有符合条件的地区。</p>;
+  if (!prices.length) return <p className="store-empty">{t.noRegions}</p>;
   const open = (code: string) => {
     setSelected(code);
     dialog.current?.showModal();
@@ -194,7 +293,7 @@ export function PriceRanking({
   return (
     <>
       {narrow ? (
-        <ol className="price-cards" aria-label={`共 ${total} 个地区，显示 ${prices.length} 个`}>
+        <ol className="price-cards" aria-label={t.shown(total, prices.length)}>
           {prices.map((price) => {
             const change = changes?.get(price.code);
             return (
@@ -210,7 +309,7 @@ export function PriceRanking({
                     <Button
                       variant="ghost"
                       className="price-card-details"
-                      aria-label={`${price.name} ${converted(price, currency)} 价格详情`}
+                      aria-label={t.details(price.name, converted(price, currency))}
                       onClick={() => open(price.code)}
                     >
                       {converted(price, currency)}
@@ -224,9 +323,9 @@ export function PriceRanking({
                           <small
                             className="store-change"
                             data-tone={change.pct < 0 ? "cheaper" : "pricier"}
-                            title={`${beijingTime(change.at)} 调价：${change.from.display_price} → ${change.to.display_price}`}
+                            title={t.changeTitle(beijingTime(change.at), change.from.display_price, change.to.display_price)}
                           >
-                            {change.pct < 0 ? "降价" : "涨价"} {signedPercent(change.pct)}
+                            {change.pct < 0 ? t.cut : t.rise} {signedPercent(change.pct)}
                           </small>
                         )}
                         <YearlySaving price={price} />
@@ -237,7 +336,7 @@ export function PriceRanking({
                   meta={
                     base && base.code !== "us" && base.code !== price.code ? (
                       <span>
-                        相对{base.name} <Difference price={price} base={base} />
+                        {t.vsRegion(base.name)} <Difference price={price} base={base} />
                       </span>
                     ) : undefined
                   }
@@ -247,7 +346,7 @@ export function PriceRanking({
           })}
         </ol>
       ) : (
-      <ol className="store-ranking" aria-label={`共 ${total} 个地区，显示 ${prices.length} 个`}>
+      <ol className="store-ranking" aria-label={t.shown(total, prices.length)}>
         {prices.map((price) => {
           const value = currency === "USD" ? price.usd : price.cny;
           const change = changes?.get(price.code);
@@ -261,15 +360,15 @@ export function PriceRanking({
               <span className="store-rank">{price.rank}</span>
               <span className="store-region">
                 <Link href={`/regions/${price.code}`}>{price.name}</Link>
-                {mine.includes(price.code) && <span className="sr-only">（我的地区）</span>}
+                {mine.includes(price.code) && <span className="sr-only">{t.mine}</span>}
                 <small>{price.currency}</small>
                 {change && (
                   <small
                     className="store-change"
                     data-tone={change.pct < 0 ? "cheaper" : "pricier"}
-                    title={`${beijingTime(change.at)} 调价：${change.from.display_price} → ${change.to.display_price}`}
+                    title={t.changeTitle(beijingTime(change.at), change.from.display_price, change.to.display_price)}
                   >
-                    {change.pct < 0 ? "降价" : "涨价"} {signedPercent(change.pct)}
+                    {change.pct < 0 ? t.cut : t.rise} {signedPercent(change.pct)}
                   </small>
                 )}
                 <YearlySaving price={price} />
@@ -280,7 +379,7 @@ export function PriceRanking({
                 href={price.source_url}
                 target="_blank"
                 rel="noreferrer"
-                title="打开该地区 App Store 页面"
+                title={t.openStore}
               >
                 {price.display_price}
               </a>
@@ -290,7 +389,7 @@ export function PriceRanking({
               <Button
                 variant="ghost"
                 className="store-converted"
-                aria-label={`${price.name} ${converted(price, currency)} 价格详情`}
+                aria-label={t.details(price.name, converted(price, currency))}
                 onClick={() => open(price.code)}
               >
                 {converted(price, currency)}
@@ -298,7 +397,7 @@ export function PriceRanking({
               </Button>
               <Difference price={price} base={base} />
               <span className="store-mark">
-                {price.mark === "lowest" ? "最低" : price.mark === "highest" ? "最高" : ""}
+                {price.mark === "lowest" ? t.lowest : price.mark === "highest" ? t.highest : ""}
               </span>
             </li>
           );
@@ -317,25 +416,27 @@ export function PriceRanking({
               <h2 id="detail-title">
                 {detail.name} · {plan}
               </h2>
-              <Button variant="ghost" size="icon" aria-label="关闭详情" onClick={() => dialog.current?.close()}>
+              <Button variant="ghost" size="icon" aria-label={t.close} onClick={() => dialog.current?.close()}>
                 <X />
               </Button>
             </header>
             <strong>{converted(detail, currency)}</strong>
             <p>
-              本币标价 {detail.display_price} <TaxNote price={detail} currency={currency} />
+              {t.local} {detail.display_price} <TaxNote price={detail} currency={currency} />
             </p>
             {base && (
               <p>
-                相对{base.name}标价 <Difference price={detail} base={base} />
+                {t.against(base.name)} <Difference price={detail} base={base} />
               </p>
             )}
             {changeDetail && (
               <p>
-                近期调价 {changeDetail.from.display_price} → {changeDetail.to.display_price}
+                {t.recent} {changeDetail.from.display_price} → {changeDetail.to.display_price}
               </p>
             )}
-            <p>采集于 {beijingTime(detail.observed_at)}</p>
+            <p>
+              {t.observed} {beijingTime(detail.observed_at)}
+            </p>
             <footer>
               <MyRegionStar code={detail.code} name={detail.name} label />
               <Button
@@ -346,13 +447,13 @@ export function PriceRanking({
                   dialog.current?.close();
                 }}
               >
-                {base?.code === detail.code ? "当前对比地区" : "设为对比地区"}
+                {base?.code === detail.code ? t.current : t.setBase}
               </Button>
-              <StoreLink href={detail.source_url}>查看 App Store</StoreLink>
+              <StoreLink href={detail.source_url}>{t.viewStore}</StoreLink>
             </footer>
           </>
         ) : (
-          <Button onClick={() => dialog.current?.close()}>关闭</Button>
+          <Button onClick={() => dialog.current?.close()}>{t.closeOnly}</Button>
         )}
       </dialog>
     </>
@@ -360,6 +461,7 @@ export function PriceRanking({
 }
 
 export function ExcludedRegions({ excluded }: { excluded: Excluded[] }) {
+  const t = useText(TEXT);
   if (!excluded.length) return null;
   const groups = new Map<string, Excluded[]>();
   for (const item of excluded) groups.set(item.reason, [...(groups.get(item.reason) ?? []), item]);
@@ -367,7 +469,7 @@ export function ExcludedRegions({ excluded }: { excluded: Excluded[] }) {
     <details className="store-excluded">
       <summary>
         <ChevronDown size={14} aria-hidden="true" />
-        {excluded.length} 个地区未参与排行
+        {t.excluded(excluded.length)}
       </summary>
       <dl>
         {[...groups].map(([reason, items]) => (
@@ -376,9 +478,9 @@ export function ExcludedRegions({ excluded }: { excluded: Excluded[] }) {
             <dd>
               {items.map((item, index) => (
                 <React.Fragment key={item.code}>
-                  {index > 0 && "、"}
+                  {index > 0 && LIST_SEP}
                   <Link href={`/regions/${item.code}`}>{item.name}</Link>
-                  {item.observed_at && <small>（最后观察 {beijingTime(item.observed_at)}）</small>}
+                  {item.observed_at && <small>{t.lastSeen(beijingTime(item.observed_at))}</small>}
                 </React.Fragment>
               ))}
             </dd>

@@ -7,7 +7,7 @@
  */
 import { appStorePage } from "./seo/app-store";
 import { publicApi } from "./app-store";
-import { FEED_PATH } from "./seo/structured-data";
+import { feedPath } from "./seo/feed";
 import { openDataPath } from "./open-data";
 
 const MEMORY_SECONDS = 60;
@@ -41,7 +41,7 @@ export function cacheable(request: Request, env: Env, url: URL) {
     appStorePage(url.pathname) ||
     openDataPath(url.pathname) ||
     url.pathname === "/sitemap.xml" ||
-    url.pathname === FEED_PATH ||
+    feedPath(url.pathname) ||
     url.pathname === "/robots.txt"
   );
 }

@@ -1,3 +1,4 @@
+import { EN } from "./i18n";
 /** Public reads only: bounded memory, shared requests, no browser storage or timestamp rewriting. */
 export type QueryState<T = any> = {
   data: T | null;
@@ -13,6 +14,13 @@ type Entry = {
   usedAt: number;
 };
 export const QUERY_TTL = 30_000;
+const ERRORS = EN
+  ? {
+      timeout: "The request timed out. Please try again.",
+      network: "Network connection failed. Check your connection and try again.",
+      failed: "The request failed. Please try again.",
+    }
+  : { timeout: "查询超时，请重试。", network: "网络连接失败，请检查网络后重试。", failed: "查询失败，请重试。" };
 const entries = new Map<string, Entry>();
 export const publicQuery = (path: string) =>
   /^\/api\/(apps(?:\/[a-z0-9-]+)?$|apps\/[a-z0-9-]+\/[a-z0-9-]+\/history$|regions(?:\/[a-z0-9-]+)?$|changes$|tiers\/[a-z0-9-]+$|data-health$)/.test(path);
@@ -76,12 +84,12 @@ export async function fetchQuery(
               : entry.state.data,
           loading: false,
           error: controller.signal.aborted
-            ? "查询超时，请重试。"
+            ? ERRORS.timeout
             : error instanceof TypeError
-              ? "网络连接失败，请检查网络后重试。"
+              ? ERRORS.network
               : error instanceof Error
                 ? error.message
-                : "查询失败，请重试。",
+                : ERRORS.failed,
         });
     } finally {
       clearTimeout(timer);

@@ -5,9 +5,11 @@ import type {
   RegionDetailResponse,
   RegionsResponse,
 } from "../../shared/app-prices";
-import type { PageMeta } from "../../shared/app-store-meta";
+import { REASON_NAMES_I18N, type PageMeta } from "../../shared/app-store-meta";
 import type { PriceHistoryResponse } from "../../shared/price-history";
 import { useApi } from "./use-api";
+import { EN, LANG } from "./i18n";
+import { HTML_LANG, LANGS, localePath, splitLang } from "../../shared/i18n";
 
 export const useApps = () => useApi<AppsResponse>("/api/apps");
 export const useAppDetail = (id: string) => useApi<AppDetailResponse>(`/api/apps/${id}`);
@@ -41,20 +43,23 @@ export const NAV_APPS = [
   { id: "characterai", name: "Character.AI" },
 ];
 
-/** Why a region has no comparable price; shared with the server-rendered pages. */
-export { REASON_NAMES } from "../../shared/app-store-meta";
+/** Why a region has no comparable price, in the page's language; shared with the server-rendered pages. */
+export const REASON_NAMES = REASON_NAMES_I18N[LANG];
 
 export type Currency = "CNY" | "USD";
-const CURRENCY_KEY = "bijia-currency";
+/** CNY by default on the Chinese site and USD on the English one; each language remembers its own choice. */
+const CURRENCY_KEY = EN ? "bijia-currency-en" : "bijia-currency";
+const DEFAULT_CURRENCY: Currency = EN ? "USD" : "CNY";
 const currencyListeners = new Set<() => void>();
 function readCurrency(): Currency {
   try {
-    return localStorage.getItem(CURRENCY_KEY) === "USD" ? "USD" : "CNY";
+    const saved = localStorage.getItem(CURRENCY_KEY);
+    return saved === "USD" || saved === "CNY" ? saved : DEFAULT_CURRENCY;
   } catch {
-    return "CNY";
+    return DEFAULT_CURRENCY;
   }
 }
-/** Converted-amount currency, remembered in this browser and shared by every page. */
+/** Converted-amount currency, remembered in this browser and shared by every page of one language. */
 export function useCurrency() {
   const currency = React.useSyncExternalStore(
     (listener) => {
@@ -62,7 +67,7 @@ export function useCurrency() {
       return () => currencyListeners.delete(listener);
     },
     readCurrency,
-    () => "CNY" as Currency,
+    () => DEFAULT_CURRENCY,
   );
   const setCurrency = React.useCallback((value: Currency) => {
     try {
@@ -87,5 +92,13 @@ export function usePageMeta(meta: PageMeta | null) {
     node.content = meta.description;
     const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonical) canonical.href = location.origin + location.pathname;
+    // Language alternates follow in-app navigation; x-default is the Chinese page.
+    const path = splitLang(location.pathname).path;
+    for (const lang of LANGS) {
+      const link = document.head.querySelector<HTMLLinkElement>(`link[rel="alternate"][hreflang="${HTML_LANG[lang]}"]`);
+      if (link) link.href = location.origin + localePath(lang, path);
+    }
+    const fallback = document.head.querySelector<HTMLLinkElement>('link[rel="alternate"][hreflang="x-default"]');
+    if (fallback) fallback.href = location.origin + path;
   }, [meta?.title, meta?.description]);
 }

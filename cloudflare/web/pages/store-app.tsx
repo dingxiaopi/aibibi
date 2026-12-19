@@ -1,8 +1,11 @@
 import * as React from "react";
 import { RegionPicker, usePreference } from "@/components/region-picker";
 import { Search } from "lucide-react";
-import { AREAS, AREA_NAMES, type AppDetailResponse, type Area } from "../../shared/app-prices";
-import { appMeta, beijingTime, planName, selectedBoard } from "../../shared/app-store-meta";
+import { AREAS, type AppDetailResponse, type Area, type PlanRef } from "../../shared/app-prices";
+import { PERIOD_LABELS, appMeta, selectedBoard } from "../../shared/app-store-meta";
+import type { Dict } from "../../shared/i18n";
+import { LANG, LIST_SEP, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { AREA_LABELS } from "@/components/region-picker";
 import { SITE_NAME } from "../../shared/site";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
@@ -41,19 +44,99 @@ import "./app-store.css";
 
 type View = "regions" | "plans" | "history";
 
+const zh = {
+  loading: "正在读取价格…",
+  planTitle: (plan: string) => `${plan} 哪个区最便宜`,
+  appTitle: (app: string) => `${app} 各地区 App Store 价格`,
+  collected: (at: string) => `采集于 ${at}`,
+  usPage: "美区 App Store 页面",
+  view: "对比方式",
+  regions: "地区对比",
+  trend: "价格走势",
+  plans: "套餐对比",
+  unavailable: (app: string, names: string) => `${app} 在 ${names} 的 App Store 未上架。`,
+  fx: (source: string, updated: string) =>
+    `折算使用 ${source} 汇率（${updated}），仅作比较；App Store 标价的税费口径因地区而异，以结账页面为准。`,
+  about: "数据说明",
+  choosePlan: "选择套餐",
+  loadingTrend: "正在读取价格走势…",
+  ranking: (plan: string) => `${plan} · 全球价格排行`,
+  byArea: "按洲筛选",
+  all: "全部",
+  mine: "我的地区",
+  search: "搜地区或币种",
+  sorted: "按折算价从低到高排列；",
+  against: (region: string) => `百分比相对${region}同一套餐。`,
+  noBase: "所选地区暂无可比价格。",
+  details: "点击折算价查看详情。 标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。",
+  yearlyBefore: " 「比月付省」用同一地区的本币标价计算：年付 ÷（",
+  yearlyAfter: " × 12），不受汇率影响。",
+  matrixTitle: (app: string) => `${app} 各套餐 · 按地区对比`,
+  mineFirst: "你收藏的地区排在最前，其余",
+  matrixCaption: (plan: string) => `按 ${plan} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。`,
+  collectedAt: "采集于",
+  region: "地区",
+};
+const en: typeof zh = {
+  loading: "Loading prices…",
+  planTitle: (plan: string) => `Where is ${plan} cheapest?`,
+  appTitle: (app: string) => `${app} App Store prices by region`,
+  collected: (at: string) => `collected ${at}`,
+  usPage: "US App Store page",
+  view: "View",
+  regions: "By region",
+  trend: "Price trend",
+  plans: "By plan",
+  unavailable: (app: string, names: string) => `${app} is not offered in the App Store in ${names}.`,
+  fx: (source: string, updated: string) =>
+    `Conversions use ${source} exchange rates (${updated}), for comparison only; whether App Store prices include tax depends on the region, and the checkout shows the final amount. `,
+  about: "About the data",
+  choosePlan: "Choose a plan",
+  loadingTrend: "Loading the price trend…",
+  ranking: (plan: string) => `${plan} · global price ranking`,
+  byArea: "Filter by continent",
+  all: "All",
+  mine: "My regions",
+  search: "Search regions or currencies",
+  sorted: "Cheapest first by converted price; ",
+  against: (region: string) => `percentages compare with the same plan in ${region}. `,
+  noBase: "the selected region has no comparable price. ",
+  details: "Tap a converted price for details. Regions marked “excl. tax” (US, Canada) add tax at checkout; rankings use list prices.",
+  yearlyBefore: " “Less than monthly” uses local list prices in the same region: yearly ÷ (",
+  yearlyAfter: " × 12), unaffected by exchange rates.",
+  matrixTitle: (app: string) => `Every ${app} plan · by region`,
+  mineFirst: "Your saved regions come first; the rest are ",
+  matrixCaption: (plan: string) => `sorted by ${plan}, cheapest first. Green marks a plan's lowest price worldwide; a dash means no comparable price in that region.`,
+  collectedAt: "Collected",
+  region: "Region",
+};
+const TEXT: Dict<typeof zh> = { zh, en };
+
+/** A plan's column label: its name, with the billing period unless the name already says it. */
+function PlanLabel({ plan }: { plan: PlanRef }) {
+  if (plan.period === "year") return <>{plan.label}</>;
+  return (
+    <>
+      {plan.label}
+      <small>{PERIOD_LABELS[LANG].month}</small>
+    </>
+  );
+}
+
 export function StoreApp({ app, plan }: { app: string; plan?: string }) {
+  const t = useText(TEXT);
   const { data, error, retry } = useAppDetail(app);
   const [currency, setCurrency] = useCurrency();
   const [view, setView] = React.useState<View>("regions");
   const board = data ? selectedBoard(data, plan) : null;
-  usePageMeta(data && (board || !plan) ? appMeta(data, plan) : null);
+  usePageMeta(data && (board || !plan) ? appMeta(data, plan, LANG) : null);
   if (!data)
     return error === "没有这个应用" ? (
       <NotFound />
     ) : error ? (
       <RequestError message={error} retry={retry} />
     ) : (
-      <PageSkeleton variant="table" label="正在读取价格…" />
+      <PageSkeleton variant="table" label={t.loading} />
     );
   if (!board) return <NotFound />;
   return (
@@ -74,10 +157,10 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
       <header className="store-app-header">
         <BrandIcon category={APP_BRAND[app]} size={40} />
         <div>
-          <h1>{plan ? `${planName(board.plan)} 哪个区最便宜` : `${data.app.name} 各地区 App Store 价格`}</h1>
+          <h1>{plan ? t.planTitle(planName(board.plan)) : t.appTitle(data.app.name)}</h1>
           <p>
-            {data.app.provider} · 采集于 {beijingTime(data.collected_at)} ·{" "}
-            <StoreLink href={data.app.store_url}>美区 App Store 页面</StoreLink>
+            {data.app.provider} · {t.collected(beijingTime(data.collected_at))} ·{" "}
+            <StoreLink href={data.app.store_url}>{t.usPage}</StoreLink>
           </p>
         </div>
       </header>
@@ -88,11 +171,11 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
           spacing={0}
           value={view}
           onValueChange={(next) => next && setView(next as View)}
-          aria-label="对比方式"
+          aria-label={t.view}
         >
-          <ToggleGroupItem value="regions">地区对比</ToggleGroupItem>
-          <ToggleGroupItem value="history">价格走势</ToggleGroupItem>
-          <ToggleGroupItem value="plans">套餐对比</ToggleGroupItem>
+          <ToggleGroupItem value="regions">{t.regions}</ToggleGroupItem>
+          <ToggleGroupItem value="history">{t.trend}</ToggleGroupItem>
+          <ToggleGroupItem value="plans">{t.plans}</ToggleGroupItem>
         </ToggleGroup>
         <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
@@ -103,12 +186,12 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
       )}
       {data.unavailable.length > 0 && (
         <p className="store-caption">
-          {data.app.name} 在 {data.unavailable.map((r) => r.name).join("、")} 的 App Store 未上架。
+          {t.unavailable(data.app.name, data.unavailable.map((r) => r.name).join(LIST_SEP))}
         </p>
       )}
       <p className="store-caption">
-        折算使用 {data.fx.source} 汇率（{data.fx.updated_at}），仅作比较；App Store
-        标价的税费口径因地区而异，以结账页面为准。<Link href="/about">数据说明</Link>
+        {t.fx(data.fx.source, data.fx.updated_at)}
+        <Link href="/about">{t.about}</Link>
       </p>
     </>
   );
@@ -125,6 +208,7 @@ function RegionView({
   planId: string;
   currency: Currency;
 }) {
+  const t = useText(TEXT);
   const board = data.plans.find((b) => b.plan.id === planId)!;
   const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
@@ -140,12 +224,12 @@ function RegionView({
   const prices = board.prices.filter(
     (p) =>
       (area === "all" || p.area === area || (area === "mine" && mine.includes(p.code))) &&
-      (!text || p.name.includes(text) || p.code === text || p.currency.toLowerCase() === text),
+      (!text || p.name.toLowerCase().includes(text) || p.code === text || p.currency.toLowerCase() === text),
   );
   return (
     <>
       <Select value={planId} onValueChange={(id) => navigate(`/apps/${data.app.id}/${id}`)}>
-        <SelectTrigger className="mobile-plan" aria-label="选择套餐">
+        <SelectTrigger className="mobile-plan" aria-label={t.choosePlan}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -156,7 +240,7 @@ function RegionView({
           ))}
         </SelectContent>
       </Select>
-      <div className="store-plans" role="tablist" aria-label="选择套餐">
+      <div className="store-plans" role="tablist" aria-label={t.choosePlan}>
         {data.plans.map((b) => (
           <button
             key={b.plan.id}
@@ -165,8 +249,7 @@ function RegionView({
             aria-selected={b.plan.id === planId}
             onClick={() => navigate(`/apps/${data.app.id}/${b.plan.id}`)}
           >
-            {b.plan.label}
-            {!b.plan.label.includes("年付") && <small>{b.plan.period === "year" ? "年付" : "月付"}</small>}
+            <PlanLabel plan={b.plan} />
           </button>
         ))}
       </div>
@@ -176,7 +259,7 @@ function RegionView({
         ) : error ? (
           <RequestError message={error} retry={retry} />
         ) : (
-          <p role="status">正在读取价格走势…</p>
+          <p role="status">{t.loadingTrend}</p>
         )
       ) : (
         <>
@@ -197,7 +280,7 @@ function RegionView({
           <SummaryCards board={board} currency={currency} base={base} region={region} />
           <section className="store-panel">
             <div className="store-panel-head">
-              <h2>{planName(board.plan)} · 全球价格排行</h2>
+              <h2>{t.ranking(planName(board.plan))}</h2>
               <div className="store-filters">
                 <ToggleGroup
                   type="single"
@@ -206,13 +289,13 @@ function RegionView({
                   spacing={0}
                   value={area}
                   onValueChange={(next) => next && setArea(next as Area | "all" | "mine")}
-                  aria-label="按洲筛选"
+                  aria-label={t.byArea}
                 >
-                  <ToggleGroupItem value="all">全部</ToggleGroupItem>
-                  {(mine.length > 0 || area === "mine") && <ToggleGroupItem value="mine">我的地区</ToggleGroupItem>}
+                  <ToggleGroupItem value="all">{t.all}</ToggleGroupItem>
+                  {(mine.length > 0 || area === "mine") && <ToggleGroupItem value="mine">{t.mine}</ToggleGroupItem>}
                   {areas.map((a) => (
                     <ToggleGroupItem key={a} value={a}>
-                      {AREA_NAMES[a]}
+                      {AREA_LABELS[a]}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
@@ -221,21 +304,21 @@ function RegionView({
                   <Input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="搜地区或币种"
-                    aria-label="搜地区或币种"
+                    placeholder={t.search}
+                    aria-label={t.search}
                   />
                 </label>
               </div>
             </div>
             <p className="store-caption">
-              按折算价从低到高排列；{base ? `百分比相对${base.name}同一套餐。` : "所选地区暂无可比价格。"}
-              点击折算价查看详情。 标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。
+              {t.sorted}
+              {base ? t.against(base.name) : t.noBase}
+              {t.details}
               {board.monthly && (
                 <>
-                  {" "}
-                  「比月付省」用同一地区的本币标价计算：年付 ÷（
-                  <Link href={`/apps/${data.app.id}/${board.monthly.id}`}>{planName(board.monthly)}</Link> ×
-                  12），不受汇率影响。
+                  {t.yearlyBefore}
+                  <Link href={`/apps/${data.app.id}/${board.monthly.id}`}>{planName(board.monthly)}</Link>
+                  {t.yearlyAfter}
                 </>
               )}
             </p>
@@ -259,6 +342,7 @@ function RegionView({
 
 /** Every plan side by side, one row per region; the cheapest region of each plan is highlighted. */
 function PlanView({ data, currency }: { data: AppDetailResponse; currency: Currency }) {
+  const t = useText(TEXT);
   const [query, setQuery] = React.useState("");
   const { codes: mine } = useMyRegions();
   const narrow = useNarrow();
@@ -268,24 +352,25 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
     for (const p of board.prices) if (!regions.has(p.code)) regions.set(p.code, p);
   const text = query.trim().toLowerCase();
   const rows = mineFirst([...regions.values()], mine).filter(
-    (r) => !text || r.name.includes(text) || r.code === text || r.currency.toLowerCase() === text,
+    (r) => !text || r.name.toLowerCase().includes(text) || r.code === text || r.currency.toLowerCase() === text,
   );
   return (
     <section className="store-panel">
       <div className="store-panel-head">
-        <h2>{data.app.name} 各套餐 · 按地区对比</h2>
+        <h2>{t.matrixTitle(data.app.name)}</h2>
         <label className="store-search">
           <Search size={14} aria-hidden="true" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜地区或币种"
-            aria-label="搜地区或币种"
+            placeholder={t.search}
+            aria-label={t.search}
           />
         </label>
       </div>
       <p className="store-caption">
-        {mine.length > 0 ? "你收藏的地区排在最前，其余" : ""}按 {planName(featured.plan)} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。
+        {mine.length > 0 ? t.mineFirst : ""}
+        {t.matrixCaption(planName(featured.plan))}
       </p>
       {narrow ? (
         <ul className="price-cards">
@@ -310,7 +395,7 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
                         <div key={b.plan.id} data-mark={price?.mark ?? undefined}>
                           <dt>
                             <Link href={`/apps/${data.app.id}/${b.plan.id}`}>{b.plan.label}</Link>
-                            {!b.plan.label.includes("年付") && <small>{b.plan.period === "year" ? "年付" : "月付"}</small>}
+                            {b.plan.period === "month" && <small>{PERIOD_LABELS[LANG].month}</small>}
                           </dt>
                           <dd>
                             {price ? (
@@ -338,7 +423,9 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
                   </dl>
                   {times.length === 1 && (
                     <footer className="price-card-meta">
-                      <time dateTime={times[0]}>采集于 {beijingTime(times[0])}</time>
+                      <time dateTime={times[0]}>
+                        {t.collectedAt} {beijingTime(times[0])}
+                      </time>
                     </footer>
                   )}
                 </article>
@@ -351,11 +438,11 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
         <table className="store-matrix">
           <thead>
             <tr>
-              <th scope="col">地区</th>
+              <th scope="col">{t.region}</th>
               {data.plans.map((b) => (
                 <th scope="col" key={b.plan.id}>
                   <Link href={`/apps/${data.app.id}/${b.plan.id}`}>{b.plan.label}</Link>
-                  {!b.plan.label.includes("年付") && <small>{b.plan.period === "year" ? "年付" : "月付"}</small>}
+                  {b.plan.period === "month" && <small>{PERIOD_LABELS[LANG].month}</small>}
                 </th>
               ))}
             </tr>

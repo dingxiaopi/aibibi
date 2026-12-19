@@ -1,6 +1,8 @@
 import * as React from "react";
 import { ArrowRight, Rss } from "lucide-react";
-import { beijingTime, changesMeta, money, planName, signedPercent } from "../../shared/app-store-meta";
+import { changesMeta, money, signedPercent } from "../../shared/app-store-meta";
+import type { Dict } from "../../shared/i18n";
+import { LANG, pageHref, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import { CHANGE_FEED_ITEMS, type ChangesResponse, type FeedChange } from "../../shared/price-history";
 import { SITE_NAME } from "../../shared/site";
 import { Link } from "@/components/link";
@@ -20,17 +22,70 @@ const DAY = 86_400_000;
 const RECENT_DAYS = 30;
 const PAGE_SIZE = 50;
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEKDAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** Calendar day in UTC+8, the site's audience. */
+/** Calendar day in UTC+8 on the Chinese site and UTC on the English one, as observation times are shown. */
 function dayLabel(iso: string) {
-  const d = new Date(Date.parse(iso) + 8 * 3_600_000);
+  const d = new Date(Date.parse(iso) + (LANG === "en" ? 0 : 8 * 3_600_000));
   return {
     key: d.toISOString().slice(0, 10),
-    label: `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日 · 周${WEEKDAYS[d.getUTCDay()]}`,
+    label:
+      LANG === "en"
+        ? `${WEEKDAYS_EN[d.getUTCDay()]}, ${MONTHS_EN[d.getUTCMonth()]} ${d.getUTCDate()}`
+        : `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日 · 周${WEEKDAYS[d.getUTCDay()]}`,
   };
 }
 
+const zh = {
+  loading: "正在读取价格动态…",
+  title: "价格动态",
+  intro: (at: string) => `各地区 App Store 的 AI 订阅调价记录，涨跌按本币标价计算，不受汇率影响。最近采集于 ${at}。`,
+  since: (at: string) => `自 ${at} 开始记录，各地区价格还没有变化。`,
+  none: "还没有价格记录。采集到第二次价格后，这里会列出每一次调价。",
+  recent: (days: number) => `近 ${days} 天变动`,
+  times: (n: string) => `${n} 次`,
+  down: "降价",
+  up: "涨价",
+  direction: "涨跌",
+  all: "全部",
+  app: "应用",
+  allApps: "全部应用",
+  rss: "RSS 订阅",
+  noMatch: "没有符合条件的调价记录。",
+  converted: (amount: string) => `折合 ${amount}`,
+  more: (n: number) => `显示更多（还有 ${n} 条）`,
+  foot: (source: string, updated: string) =>
+    `每条记录对应一次实际采集到的标价变化，时间为原始观察时间；首次采集到的价格只作为基准，不算调价。折算使用 ${source} 当前汇率（${updated}），仅作参考。`,
+  about: "数据说明",
+};
+const en: typeof zh = {
+  loading: "Loading price changes…",
+  title: "Price changes",
+  intro: (at: string) =>
+    `Recorded App Store price changes of AI subscriptions in every region, measured on local list prices and unaffected by exchange rates. Last collected ${at}.`,
+  since: (at: string) => `Recorded since ${at}; no region's price has changed yet.`,
+  none: "No prices recorded yet. Once a second collection is in, every price change is listed here.",
+  recent: (days: number) => `Changes in the last ${days} days`,
+  times: (n: string) => n,
+  down: "Cuts",
+  up: "Rises",
+  direction: "Direction",
+  all: "All",
+  app: "App",
+  allApps: "All apps",
+  rss: "RSS feed",
+  noMatch: "No price change matches.",
+  converted: (amount: string) => `about ${amount}`,
+  more: (n: number) => `Show more (${n} left)`,
+  foot: (source: string, updated: string) =>
+    `Each entry is a list price change actually observed by a collection, at its original observation time; the first price collected is only a baseline, not a change. Conversions use current ${source} exchange rates (${updated}), for reference only. `,
+  about: "About the data",
+};
+const TEXT: Dict<typeof zh> = { zh, en };
+
 export function StoreChanges() {
+  const t = useText(TEXT);
   const { data, error, retry } = useApi<ChangesResponse>("/api/changes");
   const [currency, setCurrency] = useCurrency();
   const [direction, setDirection] = React.useState<Direction>("all");
@@ -38,12 +93,12 @@ export function StoreChanges() {
   const [shown, setShown] = React.useState(PAGE_SIZE);
   // Fixed per visit so counts and the weekly card agree while the page is open.
   const [now] = React.useState(() => Date.now());
-  usePageMeta(changesMeta());
+  usePageMeta(changesMeta(LANG));
   if (!data)
     return error ? (
       <RequestError message={error} retry={retry} />
     ) : (
-      <PageSkeleton variant="table" label="正在读取价格动态…" />
+      <PageSkeleton variant="table" label={t.loading} />
     );
 
   const recent = data.changes.filter((c) => now - Date.parse(c.at) <= RECENT_DAYS * DAY);
@@ -66,37 +121,35 @@ export function StoreChanges() {
     <>
       <div className="catalog-breadcrumb">
         <Link href="/">{SITE_NAME}</Link>
-        <span>/</span>价格动态
+        <span>/</span>
+        {t.title}
       </div>
       <div className="catalog-page-title">
-        <h1>价格动态</h1>
-        <p>
-          各地区 App Store 的 AI 订阅调价记录，涨跌按本币标价计算，不受汇率影响。最近采集于{" "}
-          {beijingTime(data.collected_at)}。
-        </p>
+        <h1>{t.title}</h1>
+        <p>{t.intro(beijingTime(data.collected_at))}</p>
       </div>
       {data.changes.length === 0 ? (
         <section className="store-panel changes-empty">
           <p>
             {data.since
-              ? `自 ${beijingTime(data.since)} 开始记录，各地区价格还没有变化。`
-              : "还没有价格记录。采集到第二次价格后，这里会列出每一次调价。"}
+              ? t.since(beijingTime(data.since))
+              : t.none}
           </p>
         </section>
       ) : (
         <>
           <div className="changes-summary">
             <div>
-              <span>近 {RECENT_DAYS} 天变动</span>
-              <strong>{count(recent.length)} 次</strong>
+              <span>{t.recent(RECENT_DAYS)}</span>
+              <strong>{t.times(count(recent.length))}</strong>
             </div>
             <div data-tone="cheaper">
-              <span>降价</span>
-              <strong>{count(recent.filter((c) => c.pct < 0).length)} 次</strong>
+              <span>{t.down}</span>
+              <strong>{t.times(count(recent.filter((c) => c.pct < 0).length))}</strong>
             </div>
             <div data-tone="pricier">
-              <span>涨价</span>
-              <strong>{count(recent.filter((c) => c.pct > 0).length)} 次</strong>
+              <span>{t.up}</span>
+              <strong>{t.times(count(recent.filter((c) => c.pct > 0).length))}</strong>
             </div>
           </div>
           <div className="store-toolbar changes-toolbar">
@@ -108,11 +161,11 @@ export function StoreChanges() {
                 spacing={0}
                 value={direction}
                 onValueChange={(next) => next && setDirection(next as Direction)}
-                aria-label="涨跌"
+                aria-label={t.direction}
               >
-                <ToggleGroupItem value="all">全部</ToggleGroupItem>
-                <ToggleGroupItem value="down">降价</ToggleGroupItem>
-                <ToggleGroupItem value="up">涨价</ToggleGroupItem>
+                <ToggleGroupItem value="all">{t.all}</ToggleGroupItem>
+                <ToggleGroupItem value="down">{t.down}</ToggleGroupItem>
+                <ToggleGroupItem value="up">{t.up}</ToggleGroupItem>
               </ToggleGroup>
               {apps.length > 1 && (
                 <ToggleGroup
@@ -122,9 +175,9 @@ export function StoreChanges() {
                   spacing={0}
                   value={app}
                   onValueChange={(next) => next && setApp(next)}
-                  aria-label="应用"
+                  aria-label={t.app}
                 >
-                  <ToggleGroupItem value="all">全部应用</ToggleGroupItem>
+                  <ToggleGroupItem value="all">{t.allApps}</ToggleGroupItem>
                   {apps.map((a) => (
                     <ToggleGroupItem key={a.id} value={a.id}>
                       {a.name}
@@ -137,7 +190,7 @@ export function StoreChanges() {
               <CurrencyToggle value={currency} onChange={setCurrency} />
               <WeeklyCardButton changes={data.changes} now={now} />
               <Button asChild variant="outline">
-                <a href="/feed.xml" target="_blank" rel="noopener" aria-label="RSS 订阅" title="RSS 订阅">
+                <a href={pageHref("/feed.xml")} target="_blank" rel="noopener" aria-label={t.rss} title={t.rss}>
                   <Rss aria-hidden="true" />
                   <span className="changes-rss-label">RSS</span>
                 </a>
@@ -146,7 +199,7 @@ export function StoreChanges() {
           </div>
           {days.length === 0 ? (
             <section className="store-panel changes-empty">
-              <p>没有符合条件的调价记录。</p>
+              <p>{t.noMatch}</p>
             </section>
           ) : (
             days.map((day) => (
@@ -168,7 +221,7 @@ export function StoreChanges() {
                             <s>{c.from.display_price}</s>
                             <ArrowRight size={12} aria-hidden="true" />
                             <b>{c.to.display_price}</b>
-                            {amount !== null && <small>折合 {money(amount, currency)}</small>}
+                            {amount !== null && <small>{t.converted(money(amount, currency))}</small>}
                           </p>
                           <time dateTime={c.at}>{beijingTime(c.at)}</time>
                         </div>
@@ -185,13 +238,13 @@ export function StoreChanges() {
           {list.length > shown && (
             <div className="changes-more">
               <Button variant="outline" onClick={() => setShown((n) => n + PAGE_SIZE)}>
-                显示更多（还有 {list.length - shown} 条）
+                {t.more(list.length - shown)}
               </Button>
             </div>
           )}
           <p className="store-caption">
-            每条记录对应一次实际采集到的标价变化，时间为原始观察时间；首次采集到的价格只作为基准，不算调价。折算使用{" "}
-            {data.fx.source} 当前汇率（{data.fx.updated_at}），仅作参考。<Link href="/about">数据说明</Link>
+            {t.foot(data.fx.source, data.fx.updated_at)}
+            <Link href="/about">{t.about}</Link>
           </p>
         </>
       )}

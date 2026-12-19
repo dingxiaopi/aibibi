@@ -25,6 +25,7 @@ import {
 import { planName, type PageMeta } from "./app-store-meta";
 import { regionTax } from "./region-tax";
 import { SITE_NAME } from "./site";
+import type { Dict, Lang } from "./i18n";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
 
@@ -235,10 +236,16 @@ export function embedCode(
 
 export const DEVELOPERS_PATH = "/developers";
 
-export const developersMeta = (): PageMeta => ({
-  title: `开放数据 · API、CSV 下载与嵌入价格表 · ${SITE_NAME}`,
-  description: `${SITE_NAME} 的 App Store 订阅价格开放数据：只读 JSON 接口、CSV 下载和可嵌入的价格表，附字段说明、缓存方式与使用条款。`,
-});
+export const developersMeta = (lang: Lang = "zh"): PageMeta =>
+  lang === "en"
+    ? {
+        title: `Open data · API, CSV downloads and embeddable price tables · ${SITE_NAME}`,
+        description: `${SITE_NAME}'s App Store subscription prices as open data: read-only JSON endpoints, CSV downloads and an embeddable price table, with field descriptions, caching and terms of use.`,
+      }
+    : {
+        title: `开放数据 · API、CSV 下载与嵌入价格表 · ${SITE_NAME}`,
+        description: `${SITE_NAME} 的 App Store 订阅价格开放数据：只读 JSON 接口、CSV 下载和可嵌入的价格表，附字段说明、缓存方式与使用条款。`,
+      };
 
 export type Endpoint = { path: string; summary: string };
 
@@ -288,3 +295,88 @@ export const USAGE_TERMS = [
   "接口没有版本号，按现状提供，不保证可用性和完整性；字段可能增加。所有公开接口只读，不提供写入。",
   "应用名称、图标和 App Store 内容的权利属于各自所有者，本站与它们没有关联，也不代表它们认可。",
 ];
+
+/* ------------------------------------------------------------- English */
+
+const ENDPOINT_SUMMARIES_EN: Record<string, string> = {
+  "/api/apps": "Every app: each app's featured plan ranking, each plan's cheapest region and number of comparable regions, and regions where it is not offered",
+  "/api/apps/{app}": "Every plan of one app: rankings by region (plans[].prices) and the regions left out with their reason (plans[].excluded)",
+  "/api/apps/{app}/{plan}/history": "Recorded price changes of one plan: local price changes by region, with the original observation times",
+  "/api/regions": "Every region: currency, continent, and the number of apps and plans with a price",
+  "/api/regions/{region}": "Prices and ranks of every app and plan in one region, and which are not offered or not collected",
+  "/api/tiers/{tier}": "Same-tier comparison (entry, main, top): the regional rankings of every plan in the tier",
+  "/api/changes": "Recent price changes of every app (at most 200, newest first)",
+  "/api/data-health": "Data health: missing, needs-review, stale and failed prices by app, plan and region, with reasons and original observation times",
+  "/feed.xml": "RSS of price changes, one item per App Store price change",
+};
+export const ENDPOINTS_I18N: Dict<Endpoint[]> = {
+  zh: ENDPOINTS,
+  en: ENDPOINTS.map((e) => ({ ...e, summary: ENDPOINT_SUMMARIES_EN[e.path] ?? e.summary })),
+};
+
+export const PRICE_FIELDS_I18N: Dict<[string, string][]> = {
+  zh: PRICE_FIELDS,
+  en: [
+    ["code / name", "Region code and name (the API's names are in Chinese)"],
+    ["currency / price", "Local currency code and local list price"],
+    ["display_price", "The price text shown on the App Store page"],
+    ["cny / usd", "Converted to Chinese yuan / US dollars at the exchange rate of the collection, for comparison only"],
+    ["rank / mark", "Rank from cheapest to dearest by the CNY conversion; lowest, highest or null"],
+    ["vs_us", "Percent difference from the US price; null without a US price"],
+    ["vs_monthly", "Yearly plans: percent saved against 12 × the monthly price in the same region (local list prices only)"],
+    ["tax", "A tax note when the list price excludes tax (US, Canada); null when tax is included"],
+    ["observed_at", "Original observation time (ISO 8601, UTC)"],
+    ["source_url", "Source: the region's App Store product page"],
+  ],
+};
+
+export const META_FIELDS_I18N: Dict<[string, string][]> = {
+  zh: META_FIELDS,
+  en: [
+    ["collected_at", "When this price snapshot was collected"],
+    ["source", "Data source"],
+    ["fx.source / fx.updated_at", "Exchange rate source and update time"],
+    ["stale_days", "Prices older than this many days are not ranked"],
+    ["excluded[].reason", "Why a region is not compared: unavailable (not offered), missing (plan not on the page), review (several prices to verify), stale, failed (collection failed), unchecked (not collected yet)"],
+  ],
+};
+
+export const CSV_COLUMNS_I18N: Dict<[string, string][]> = {
+  zh: CSV_COLUMNS,
+  en: [
+    ["app_id", "App ID (as in /api/apps)"],
+    ["app_name", "App name"],
+    ["plan_id", "Plan ID"],
+    ["plan_name", "Plan name (Chinese)"],
+    ["period", "Billing period: month or year"],
+    ["region_code", "Region code (App Store storefront, lower-case ISO 3166)"],
+    ["region_name", "Region name (Chinese)"],
+    ["status", "ok when ranked; otherwise why it is not compared: unavailable, missing, review, stale, failed, unchecked"],
+    ["rank", "Rank from cheapest by the CNY conversion (ok only)"],
+    ["local_price", "Local list price on the App Store (ok only)"],
+    ["currency", "Local currency code (ISO 4217)"],
+    ["display_price", "The price text shown on the App Store page"],
+    ["tax_included", "Whether the list price includes tax: yes or no (no for the US and Canada)"],
+    ["cny", "Converted to CNY at the exchange rate of the collection (ok only, for comparison)"],
+    ["usd", "Converted to USD at the exchange rate of the collection (ok only, for comparison)"],
+    ["fx_per_usd", "Exchange rate: local currency per US dollar"],
+    ["cny_per_usd", "Exchange rate: yuan per US dollar"],
+    ["fx_source", "Exchange rate source"],
+    ["fx_updated_at", "Exchange rate update time"],
+    ["observed_at", "Original observation time of the price (ISO 8601, UTC); empty when no read succeeded"],
+    ["source_url", "Source: the region's App Store product page"],
+    ["collected_at", "Collection time of the whole snapshot"],
+  ],
+};
+
+export const USAGE_TERMS_I18N: Dict<string[]> = {
+  zh: USAGE_TERMS,
+  en: [
+    `Prices are observations of public App Store product pages at collection time, not live quotes. When you republish or display them, credit the source (the App Store, optionally with source_url) and the collection time (observed_at or collected_at), say the data comes from ${SITE_NAME} and link back to this site.`,
+    "CNY and USD conversions use the public exchange rate at collection time and are for comparison only; US and Canadian list prices exclude tax. The App Store checkout shows the actual charge.",
+    "Use the data as it is: do not fill in missing prices, do not derive yearly prices from monthly ones, and do not treat regions that are not offered, missing, need review, are stale or failed as having a price.",
+    "Data changes only after a collection is pushed. Cache the results, poll the same address at most once an hour (compare collected_at first) and do not crawl pages in parallel. Excessive traffic may be rate limited or refused.",
+    "The API is unversioned and provided as is, without guarantees of availability or completeness; fields may be added. Every public endpoint is read-only.",
+    "App names, icons and App Store content belong to their owners. This site is not affiliated with or endorsed by them.",
+  ],
+};

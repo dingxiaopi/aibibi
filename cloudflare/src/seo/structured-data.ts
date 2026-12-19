@@ -4,14 +4,16 @@
  * in its configured currency); converted amounts are never published as offers.
  */
 import type { AppDetailResponse, AppsResponse, PlanBoard } from "../../shared/app-prices";
-import { DATA_NOTES, planName } from "../../shared/app-store-meta";
+import { DATA_NOTES_I18N, planName } from "../../shared/app-store-meta";
 import { SITE_NAME } from "../../shared/site";
+import { HTML_LANG, localePath, type Lang } from "../../shared/i18n";
 
 export const FEED_PATH = "/feed.xml";
 
+/** `path` is the page path without a language prefix. */
 export type Crumb = { name: string; path: string };
 
-export function breadcrumbLd(origin: string, crumbs: Crumb[]) {
+export function breadcrumbLd(origin: string, crumbs: Crumb[], lang: Lang = "zh") {
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -19,19 +21,19 @@ export function breadcrumbLd(origin: string, crumbs: Crumb[]) {
       "@type": "ListItem",
       position: index + 1,
       name: crumb.name,
-      item: origin + crumb.path,
+      item: origin + localePath(lang, crumb.path),
     })),
   };
 }
 
-export function homeLd(origin: string, list: AppsResponse) {
+export function homeLd(origin: string, list: AppsResponse, lang: Lang = "zh") {
   return [
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
       name: SITE_NAME,
-      url: `${origin}/`,
-      inLanguage: "zh-CN",
+      url: origin + localePath(lang, "/"),
+      inLanguage: HTML_LANG[lang],
     },
     {
       "@context": "https://schema.org",
@@ -40,27 +42,28 @@ export function homeLd(origin: string, list: AppsResponse) {
         "@type": "ListItem",
         position: index + 1,
         name: app.name,
-        url: `${origin}/apps/${app.id}`,
+        url: origin + localePath(lang, `/apps/${app.id}`),
       })),
     },
   ];
 }
 
 /** The app with one offer per region that has a comparable price for the board's plan. */
-export function appLd(origin: string, detail: AppDetailResponse, board: PlanBoard, path: string) {
+export function appLd(origin: string, detail: AppDetailResponse, board: PlanBoard, path: string, lang: Lang = "zh") {
   const { app } = detail;
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: app.name,
-    url: origin + path,
+    url: origin + localePath(lang, path),
+    inLanguage: HTML_LANG[lang],
     sameAs: app.store_url,
     operatingSystem: "iOS",
     applicationCategory: "ProductivityApplication",
     author: { "@type": "Organization", name: app.provider },
     offers: board.prices.map((price) => ({
       "@type": "Offer",
-      name: planName(board.plan),
+      name: planName(board.plan, lang),
       price: price.price,
       priceCurrency: price.currency,
       eligibleRegion: { "@type": "Country", name: price.code.toUpperCase() },
@@ -78,11 +81,12 @@ export function appLd(origin: string, detail: AppDetailResponse, board: PlanBoar
   };
 }
 
-export function aboutLd() {
+export function aboutLd(lang: Lang = "zh") {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: DATA_NOTES.map(([question, answer]) => ({
+    inLanguage: HTML_LANG[lang],
+    mainEntity: DATA_NOTES_I18N[lang].map(([question, answer]) => ({
       "@type": "Question",
       name: question,
       acceptedAnswer: { "@type": "Answer", text: answer },

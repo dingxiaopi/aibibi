@@ -10,9 +10,9 @@ You can deploy it yourself: Python collector (standard library only) · React + 
 [![Quality](https://github.com/dingxiaopi/aibibi/actions/workflows/quality.yml/badge.svg)](https://github.com/dingxiaopi/aibibi/actions/workflows/quality.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Live site aibibi.app](https://aibibi.app) (Chinese) · [Deployment](public-docs/deployment.md) · [Price collection](public-docs/official-prices.md) · [Troubleshooting](public-docs/troubleshooting.md)
+[Live site aibibi.app](https://aibibi.app) ([English](https://aibibi.app/en/)) · [Deployment](public-docs/deployment.md) · [Price collection](public-docs/official-prices.md) · [Troubleshooting](public-docs/troubleshooting.md)
 
-> The site UI and the detailed docs under `public-docs/` are written in Chinese.
+> The site is in Chinese at its bare URLs and in English under `/en/`. The detailed docs under `public-docs/` are written in Chinese.
 
 ## Run the demo
 
@@ -48,6 +48,7 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
 - **Share cards (OG images)**: plan, app and tier pages preview in social apps with a card drawn by the Worker: cheapest region, price, comparison with the US, observation time and site name; it follows the price snapshot and is edge-cached.
 - **Open data**: `/developers` documents the read-only JSON endpoints and terms of use, with CSV downloads (all prices, per plan, per region) and an embeddable price table.
 - **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
+- **English site**: every page is also served in English under `/en/...` with the same data (English region, tier and plan names, USD by default, times in UTC), `hreflang` alternates on every page, both languages in the sitemap and an English feed at `/en/feed.xml`. The language switch in the header and sidebar keeps the current page.
 - **Server-side rendering**: each page has its own title, description and canonical URL; the sitemap follows the data.
 
 ## Architecture
