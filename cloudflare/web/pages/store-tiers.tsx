@@ -14,6 +14,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, REASON_NAMES, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
 import { useApi } from "../lib/use-api";
 import { NotFound } from "./store-not-found";
+import { MyRegionsButton, MyRegionsCheapest } from "@/components/my-regions";
 import "./app-store.css";
 
 const PERIOD_NAMES: Record<Period, string> = { month: "月付", year: "年付" };
@@ -97,6 +98,7 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
             年付
           </ToggleGroupItem>
         </ToggleGroup>
+        <MyRegionsButton />
         <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
 
@@ -171,6 +173,12 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
         </div>
       </section>
 
+      <MyRegionsCheapest
+        rows={boards}
+        currency={currency}
+        title={`你的地区里 · ${data.tier.name}档${PERIOD_NAMES[period]}`}
+        caption={`${data.tier.name}档${PERIOD_NAMES[period]}套餐在你收藏的地区里最便宜的标价，按折算价从低到高，并与全球最低比较。`}
+      />
       <section className="store-section">
         <h2>每个套餐最便宜的地区</h2>
         <p className="store-caption">

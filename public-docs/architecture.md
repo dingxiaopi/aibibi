@@ -91,8 +91,22 @@ Every price keeps its observation time and App Store source link.
 The whole state lives in the query string
 (`/planner?tier=top&period=year&apps=chatgpt:pro200-month,claude&regions=tr,ng`),
 read leniently and written back in one canonical order. The server renders the
-same state; the canonical URL is `/planner`. `web/lib/planner-regions.ts` is the
-connection point for saved "my regions".
+same state; the canonical URL is `/planner`. Opening `/planner` without a query
+preselects the reader's saved "my regions" (below); a shared link keeps its own
+regions, and 「用我的地区」 applies the saved ones at any time.
+
+## My regions
+
+Visitors can save the regions they hold an Apple account in (at most twelve).
+The list lives only in the browser's `localStorage` (`bijia-my-regions`); there is
+no account, cookie or API for it, and the Worker never reads it, so the
+server-rendered HTML, sitemap and caches are identical for everyone.
+`web/lib/my-regions.ts` keeps the list and its pure helpers; the dialog and panels
+are in `web/components/my-regions.tsx`. After the client renders, the region
+picker lists saved regions first, rankings and the plan matrix highlight them,
+and the home, plan and tier pages show the cheapest saved region per plan. Only
+ranked (comparable) prices can be that cheapest; saved regions without one show
+their recorded reason, and every price keeps its observation time.
 
 ## Region price map
 
@@ -100,9 +114,11 @@ connection point for saved "my regions".
 coloured only when it has a comparable price and the US has one too, in bands of
 its `vs_us` difference (±5% is neutral). App Store "not offered" and every other
 reason without a comparable price keep their own style and reason; nothing is
-estimated. The outlines in `web/maps/world.json` are Natural Earth (public
-domain), projected and simplified once by `scripts/build-world-map.mjs` and
-committed, so the site has no map dependency; the map component is loaded lazily.
+estimated. The map is a tile map, not a geographic one: one equal square per
+registered region, placed by hand in `shared/map-tiles.ts` with continents
+grouped roughly north to south and west to east. It draws no borders, coastlines
+or country shapes and needs no map data. A new region needs one free cell there;
+a test checks that every configured region has exactly one tile.
 
 ## Tax
 
@@ -131,7 +147,7 @@ Converted amounts are never published as offers.
 | `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
 | `/planner` | Savings planner: cheapest region of each chosen app, the total and the yearly saving against the US; state in the query string |
 | `/tiers/{tier}` | One tier (entry, main, top): every app side by side in one region, monthly or yearly, and each plan's cheapest region; `/tiers` redirects to the default tier |
-| `/map`, `/map/{app}`, `/map/{app}/{plan}` | World map of one plan, regions coloured by their difference from the US price; `/map` shows the first app's featured plan |
+| `/map`, `/map/{app}`, `/map/{app}/{plan}` | Tile map of one plan, regions coloured by their difference from the US price; `/map` shows the first app's featured plan |
 | `/about` | Data source and rules |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
 

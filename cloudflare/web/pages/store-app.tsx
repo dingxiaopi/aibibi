@@ -32,6 +32,8 @@ import { ShareCardButton } from "@/components/share-card";
 import { PriceHistory } from "@/components/price-history";
 import { recentChanges } from "../../shared/price-history";
 import { NotFound } from "./store-not-found";
+import { MyRegionsBoard } from "@/components/my-regions";
+import { mineFirst, useMyRegions } from "../lib/my-regions";
 import "./app-store.css";
 
 type View = "regions" | "plans" | "history";
@@ -123,7 +125,8 @@ function RegionView({
   const board = data.plans.find((b) => b.plan.id === planId)!;
   const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
-  const [area, setArea] = React.useState<Area | "all">("all");
+  const [area, setArea] = React.useState<Area | "all" | "mine">("all");
+  const { codes: mine } = useMyRegions();
   const [query, setQuery] = React.useState("");
   const [code, setCode] = usePreference("bijia-region", "us");
   const regions = [...board.prices, ...board.excluded];
@@ -133,7 +136,7 @@ function RegionView({
   const text = query.trim().toLowerCase();
   const prices = board.prices.filter(
     (p) =>
-      (area === "all" || p.area === area) &&
+      (area === "all" || p.area === area || (area === "mine" && mine.includes(p.code))) &&
       (!text || p.name.includes(text) || p.code === text || p.currency.toLowerCase() === text),
   );
   return (
@@ -187,6 +190,7 @@ function RegionView({
               />
             </div>
           )}
+          <MyRegionsBoard board={board} currency={currency} onPick={setCode} />
           <SummaryCards board={board} currency={currency} base={base} region={region} />
           <section className="store-panel">
             <div className="store-panel-head">
@@ -198,10 +202,11 @@ function RegionView({
                   size="sm"
                   spacing={0}
                   value={area}
-                  onValueChange={(next) => next && setArea(next as Area | "all")}
+                  onValueChange={(next) => next && setArea(next as Area | "all" | "mine")}
                   aria-label="按洲筛选"
                 >
                   <ToggleGroupItem value="all">全部</ToggleGroupItem>
+                  {(mine.length > 0 || area === "mine") && <ToggleGroupItem value="mine">我的地区</ToggleGroupItem>}
                   {areas.map((a) => (
                     <ToggleGroupItem key={a} value={a}>
                       {AREA_NAMES[a]}
@@ -252,12 +257,13 @@ function RegionView({
 /** Every plan side by side, one row per region; the cheapest region of each plan is highlighted. */
 function PlanView({ data, currency }: { data: AppDetailResponse; currency: Currency }) {
   const [query, setQuery] = React.useState("");
+  const { codes: mine } = useMyRegions();
   const featured = data.plans.find((b) => b.plan.id === data.featured) ?? data.plans[0];
   const regions = new Map<string, { code: string; name: string; currency: string }>();
   for (const board of [featured, ...data.plans])
     for (const p of board.prices) if (!regions.has(p.code)) regions.set(p.code, p);
   const text = query.trim().toLowerCase();
-  const rows = [...regions.values()].filter(
+  const rows = mineFirst([...regions.values()], mine).filter(
     (r) => !text || r.name.includes(text) || r.code === text || r.currency.toLowerCase() === text,
   );
   return (
@@ -275,7 +281,7 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
         </label>
       </div>
       <p className="store-caption">
-        按 {planName(featured.plan)} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。
+        {mine.length > 0 ? "你收藏的地区排在最前，其余" : ""}按 {planName(featured.plan)} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。
       </p>
       <div className="store-table-wrap">
         <table className="store-matrix">
@@ -292,7 +298,7 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
           </thead>
           <tbody>
             {rows.map((region) => (
-              <tr key={region.code}>
+              <tr key={region.code} data-mine={mine.includes(region.code) || undefined}>
                 <th scope="row">
                   <Link href={`/regions/${region.code}`}>{region.name}</Link>
                   <small>{region.currency}</small>

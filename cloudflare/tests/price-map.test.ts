@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { appDetail, planBoard, type Snapshot } from "../shared/app-prices";
+import { MAP_COLS, MAP_ROWS, MAP_TILES } from "../shared/map-tiles";
 import { MAP_BANDS, bandOf, mapCells, mapMeta, mapPath, vsUsText } from "../shared/price-map";
 import { mapPage } from "../src/seo/price-map";
 
@@ -162,24 +163,24 @@ test("/map shows the first app's featured plan; unknown apps and plans are not p
   assert.equal(mapPage(data, "chatgpt", "pro-year", NOW, "https://example.test"), null);
 });
 
-test("the bundled world map is small, public-domain Natural Earth and covers every registered region", () => {
-  const raw = readFileSync(new URL("../web/maps/world.json", import.meta.url), "utf8");
-  assert.ok(raw.length < 60_000, `world.json is ${raw.length} bytes`);
-  const map = JSON.parse(raw) as {
-    source: string;
-    width: number;
-    height: number;
-    background: string;
-    regions: Record<string, string>;
-    points: Record<string, [number, number]>;
-  };
-  assert.match(map.source, /Natural Earth/);
+test("the tile map has exactly one tile per registered region and no two tiles share a cell", () => {
   const config = JSON.parse(readFileSync(new URL("../../config/app-store.json", import.meta.url), "utf8")) as {
     regions: { code: string }[];
   };
-  for (const { code } of config.regions) assert.ok(map.regions[code] || map.points[code], code);
-  for (const d of [map.background, ...Object.values(map.regions)]) assert.match(d, /^(M-?\d+ -?\d+l[-\d ]+z)+$/);
-  for (const [x, y] of Object.values(map.points)) assert.ok(x >= 0 && x <= map.width && y >= 0 && y <= map.height);
+  const codes = config.regions.map((r) => r.code);
+  assert.deepEqual(Object.keys(MAP_TILES).sort(), [...codes].sort());
+  const cells = new Map<string, string>();
+  for (const [code, t] of Object.entries(MAP_TILES)) {
+    assert.ok(Number.isInteger(t.col) && t.col >= 0 && t.col < MAP_COLS, code);
+    assert.ok(Number.isInteger(t.row) && t.row >= 0 && t.row < MAP_ROWS, code);
+    const key = `${t.col},${t.row}`;
+    assert.ok(!cells.has(key), `${code} and ${cells.get(key)} share cell ${key}`);
+    cells.set(key, code);
+  }
+});
+
+test("no world map geometry or Natural Earth data ships with the site", () => {
+  assert.ok(!existsSync(new URL("../web/maps/world.json", import.meta.url)));
   const notices = readFileSync(new URL("../../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
-  assert.match(notices, /Natural Earth/);
+  assert.doesNotMatch(notices, /Natural Earth/);
 });

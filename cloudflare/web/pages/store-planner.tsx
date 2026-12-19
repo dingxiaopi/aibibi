@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
-import { readMyRegions } from "../lib/planner-regions";
+import { readMyRegions, useMyRegions } from "../lib/my-regions";
 import { useApi } from "../lib/use-api";
 import "./app-store.css";
 import "./planner.css";
@@ -39,7 +39,11 @@ const pick = (v: { cny: number; usd: number }, currency: Currency) => (currency 
 
 /** The planner state follows the address bar, so back/forward and shared links restore it. */
 function usePlannerState() {
-  const [state, setState] = React.useState(() => parsePlannerQuery(location.search));
+  const [state, setState] = React.useState(() => {
+    const parsed = parsePlannerQuery(location.search);
+    // A fresh visit starts from the reader's saved regions; shared links keep their own choice.
+    return location.search ? parsed : { ...parsed, regions: readMyRegions() };
+  });
   React.useEffect(() => {
     const read = () => setState(parsePlannerQuery(location.search));
     addEventListener("popstate", read);
@@ -410,7 +414,8 @@ function RegionField({
   onChange: (codes: string[]) => void;
 }) {
   const [open, setOpen] = React.useState(false);
-  const [mine] = React.useState(() => readMyRegions().filter((c) => regions.some((r) => r.code === c)));
+  const { codes: saved } = useMyRegions();
+  const mine = saved.filter((c) => regions.some((r) => r.code === c));
   const name = (code: string) => regions.find((r) => r.code === code)?.name ?? code;
   const ordered = (codes: string[]) => regions.map((r) => r.code).filter((c) => codes.includes(c));
   const same = mine.length > 0 && mine.length === selected.length && mine.every((c) => selected.includes(c));

@@ -8,6 +8,8 @@ import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
 import { withTax } from "../../shared/region-tax";
+import { useMyRegions } from "../lib/my-regions";
+import { MyRegionStar } from "@/components/my-region-star";
 
 export const converted = (price: RankedPrice, currency: Currency) =>
   money(currency === "USD" ? price.usd : price.cny, currency);
@@ -176,6 +178,7 @@ export function PriceRanking({
   changes?: Map<string, PriceChange>;
 }) {
   const dialog = React.useRef<HTMLDialogElement>(null);
+  const { codes: mine } = useMyRegions();
   const [selected, setSelected] = React.useState<string>();
   const detail = prices.find((p) => p.code === selected);
   const changeDetail = selected ? changes?.get(selected) : undefined;
@@ -192,10 +195,12 @@ export function PriceRanking({
               key={price.code}
               data-base={price.code === base?.code || undefined}
               data-mark={price.mark ?? undefined}
+              data-mine={mine.includes(price.code) || undefined}
             >
               <span className="store-rank">{price.rank}</span>
               <span className="store-region">
                 <Link href={`/regions/${price.code}`}>{price.name}</Link>
+                {mine.includes(price.code) && <span className="sr-only">（我的地区）</span>}
                 <small>{price.currency}</small>
                 {change && (
                   <small
@@ -273,6 +278,7 @@ export function PriceRanking({
             )}
             <p>采集于 {beijingTime(detail.observed_at)}</p>
             <footer>
+              <MyRegionStar code={detail.code} name={detail.name} label />
               <Button
                 variant="outline"
                 disabled={base?.code === detail.code}

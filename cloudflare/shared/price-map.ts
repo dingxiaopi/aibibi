@@ -92,5 +92,5 @@ export function mapMeta(detail: AppDetailResponse, planId?: string): PageMeta | 
 export const mapIndexMeta = (): PageMeta => ({
   title: `AI 订阅地区价格地图 · 各地区 App Store 相对美区价格 · ${SITE_NAME}`,
   description:
-    "世界地图上查看 AI 订阅在各地区 App Store 相对美区的价格：选择 App 和套餐，按比美区便宜或贵多少着色，悬停或点击查看本币原价、折算价和采集时间。",
+    "用地区方块图查看 AI 订阅在各地区 App Store 相对美区的价格：选择 App 和套餐，按比美区便宜或贵多少着色，悬停或点击查看本币原价、折算价和采集时间。",
 });

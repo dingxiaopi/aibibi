@@ -19,14 +19,13 @@ import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { usePreference } from "@/components/region-picker";
 import { CurrencyToggle, StoreLink, TaxNote, converted } from "@/components/app-prices";
+import { TileMap } from "@/components/tile-map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { APP_BRAND, useAppDetail, useApps, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
 import { navigate } from "../lib/navigation";
 import { NotFound } from "./store-not-found";
 import "./app-store.css";
 import "./price-map.css";
-
-const WorldMap = React.lazy(() => import("@/components/world-map"));
 
 const Time = ({ at }: { at: string }) => <time dateTime={at}>{beijingTime(at)}</time>;
 const nameOf = (cell: MapCell) => (cell.kind === "priced" ? cell.price.name : cell.excluded.name);
@@ -109,7 +108,7 @@ function MapBody({ data, board, apps }: { data: AppDetailResponse; board: PlanBo
         <h1>{name} 地区价格地图</h1>
         <p>
           按各地区 App Store 标价折算后相对美区的高低着色，只用近 {data.stale_days}{" "}
-          天采集成功的价格；悬停或点击地区查看本币原价、折算价和采集时间。
+          天采集成功的价格；悬停或点击方块查看本币原价、折算价和采集时间。
         </p>
       </div>
 
@@ -154,15 +153,13 @@ function MapBody({ data, board, apps }: { data: AppDetailResponse; board: PlanBo
             <>美区暂无可比价格，地图不按相对美区着色，只标出哪些地区有价格。</>
           )}
         </p>
-        <React.Suspense fallback={<div className="map-canvas map-loading" role="status" aria-label="正在载入地图" />}>
-          <WorldMap
-            cells={cells}
-            selected={selected}
-            onSelect={(code) => pick(code)}
-            label={label}
-            tip={(code) => <RegionTip cell={cells.get(code)} currency={currency} />}
-          />
-        </React.Suspense>
+        <TileMap
+          cells={cells}
+          selected={selected}
+          onSelect={(code) => pick(code)}
+          label={label}
+          tip={(code) => <RegionTip cell={cells.get(code)} currency={currency} />}
+        />
         <ul className="map-legend" aria-label="图例">
           {board.us &&
             MAP_BANDS.map((b) => (
@@ -185,17 +182,13 @@ function MapBody({ data, board, apps }: { data: AppDetailResponse; board: PlanBo
             <i data-kind="none" aria-hidden="true" />
             暂无可比价格
           </li>
-          <li>
-            <i data-kind="land" aria-hidden="true" />
-            未收录地区
-          </li>
         </ul>
         <div className="map-detail" ref={detailRef} aria-live="polite">
           {current ? (
             <RegionDetail cell={current} currency={currency} board={board} app={data.app.name} />
           ) : (
             <p className="store-caption">
-              <MapPin size={14} aria-hidden="true" /> 点击地图上的地区查看详情。
+              <MapPin size={14} aria-hidden="true" /> 点击方块查看地区详情。每个已登记地区一个等大方块，按大洲大致排布，不表示面积、位置或边界。
             </p>
           )}
         </div>
@@ -242,7 +235,7 @@ function MapBody({ data, board, apps }: { data: AppDetailResponse; board: PlanBo
         折算使用 {data.fx.source} 汇率（{data.fx.updated_at}
         ），仅作比较；美国、加拿大的标价不含税，比较按标价计算。完整排行见{" "}
         <Link href={`/apps/${data.app.id}/${board.plan.id}`}>{name} 价格排行</Link> ·{" "}
-        <Link href="/about">数据说明</Link> · 地图数据：Natural Earth（公有领域）
+        <Link href="/about">数据说明</Link>
       </p>
     </>
   );

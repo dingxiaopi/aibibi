@@ -9,10 +9,10 @@
   --map-b5: #d1593a;
   --map-priced: #7aa7d4;
   --map-land: #eceff3;
-  --map-land-line: #ffffff;
   --map-none: #8d96a3;
   --map-hatch: #a9b1bd;
-  --map-sea: transparent;
+  --map-ink: #1f2733;
+  --map-ink-strong: #ffffff;
 }
 .dark {
   --map-b0: #3fc2a9;
@@ -23,9 +23,10 @@
   --map-b5: #e0714f;
   --map-priced: #4f7fae;
   --map-land: #232830;
-  --map-land-line: #171a20;
   --map-none: #7b8492;
   --map-hatch: #6b7380;
+  --map-ink: #f1f3f6;
+  --map-ink-strong: #0f1216;
 }
 
 .map-controls {
@@ -51,124 +52,95 @@
 .map-canvas {
   position: relative;
   width: 100%;
-  aspect-ratio: 1000 / 435;
 }
-.map-canvas svg {
-  display: block;
+/* One equal square per region; columns and rows come from shared/map-tiles.ts. */
+.map-tiles {
+  display: grid;
+  gap: 4px;
   width: 100%;
-  height: 100%;
-  overflow: visible;
+  max-width: 980px;
+  margin: 0 auto;
 }
-.map-loading {
-  border-radius: 8px;
-  background: var(--soft);
-}
-.map-land {
-  fill: var(--map-land);
-  stroke: var(--map-land-line);
-  stroke-width: 0.5;
-  vector-effect: non-scaling-stroke;
-}
-.map-region {
-  stroke: var(--map-land-line);
-  stroke-width: 0.6;
-  vector-effect: non-scaling-stroke;
+.map-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--map-priced);
+  color: var(--map-ink);
+  font-size: 11px;
+  line-height: 1.1;
   cursor: pointer;
   outline: none;
+  overflow: hidden;
   transition: opacity 0.12s;
 }
-.map-region:hover,
-.map-point:hover {
+.map-tile:hover {
   opacity: 0.85;
 }
-.map-canvas [data-kind="priced"] {
-  fill: var(--map-priced);
+.map-tile-code {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
-.map-canvas [data-band="b0"] {
-  fill: var(--map-b0);
+.map-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  opacity: 0.85;
 }
-.map-canvas [data-band="b1"] {
-  fill: var(--map-b1);
+.map-tile[data-band="b0"] {
+  background: var(--map-b0);
+  color: var(--map-ink-strong);
 }
-.map-canvas [data-band="b2"] {
-  fill: var(--map-b2);
+.map-tile[data-band="b1"] {
+  background: var(--map-b1);
+  color: var(--map-ink-strong);
 }
-.map-canvas [data-band="b3"] {
-  fill: var(--map-b3);
+.map-tile[data-band="b2"] {
+  background: var(--map-b2);
 }
-.map-canvas [data-band="b4"] {
-  fill: var(--map-b4);
+.map-tile[data-band="b3"] {
+  background: var(--map-b3);
 }
-.map-canvas [data-band="b5"] {
-  fill: var(--map-b5);
+.map-tile[data-band="b4"] {
+  background: var(--map-b4);
 }
-.map-region[data-kind="unavailable"] {
-  fill: url(#map-hatch);
+.map-tile[data-band="b5"] {
+  background: var(--map-b5);
+  color: var(--map-ink-strong);
 }
-.map-region[data-kind="none"] {
-  fill: url(#map-dots);
+.map-tile[data-kind="unavailable"] {
+  background: repeating-linear-gradient(45deg, var(--map-hatch) 0 2px, var(--map-land) 2px 7px);
+  border-color: var(--map-hatch);
+  color: var(--muted);
 }
-/* Points are too small for a pattern: an empty ring, dashed when not offered, dotted when unpriced. */
-.map-canvas .map-point[data-kind="unavailable"] .map-point-dot,
-.map-canvas .map-point[data-kind="none"] .map-point-dot {
-  fill: var(--map-land);
-  stroke: var(--map-hatch);
-  stroke-width: 1.6;
-  stroke-dasharray: 3 2;
-}
-.map-canvas .map-point[data-kind="none"] .map-point-dot {
-  stroke: var(--map-none);
-  stroke-dasharray: 1 1.6;
-}
-.map-hatch-bg,
-.map-dots-bg {
-  fill: var(--map-land);
-}
-.map-hatch-line {
-  stroke: var(--map-hatch);
-  stroke-width: 2;
-}
-.map-dots-dot {
-  fill: var(--map-none);
-}
-.map-point {
-  cursor: pointer;
-  outline: none;
-}
-.map-canvas .map-point-hit {
-  fill: transparent;
-}
-.map-point-dot {
-  stroke: var(--panel);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.map-outline {
-  fill: none;
-  pointer-events: none;
-}
-.map-outline path,
-.map-outline circle {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
-}
-.map-outline[data-outline="selected"] path,
-.map-outline[data-outline="selected"] circle {
-  stroke: var(--accent);
-  stroke-width: 2.2;
-}
-.map-region:focus-visible,
-.map-point:focus-visible .map-point-dot {
-  stroke: var(--accent);
-  stroke-width: 2.5;
+.map-tile[data-kind="none"] {
+  background: radial-gradient(circle, var(--map-none) 1px, var(--map-land) 1.5px) 0 0 / 6px 6px;
+  border: 1px dashed var(--map-none);
+  color: var(--muted);
 }
 /* The US is the baseline. */
-.map-region[data-base] {
-  stroke: var(--ink);
-  stroke-width: 1;
-  stroke-dasharray: 3 2;
+.map-tile[data-base] {
+  border: 2px dashed var(--ink);
+}
+.map-tile[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent);
+}
+.map-tile:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--ink);
 }
 
 .map-tip {
@@ -186,10 +158,10 @@
   font-size: 12px;
   color: var(--muted);
   pointer-events: none;
-  transform: translate(-50%, calc(-100% - 14px));
+  transform: translate(-50%, calc(-100% - 8px));
 }
 .map-tip[data-below] {
-  transform: translate(-50%, 18px);
+  transform: translate(-50%, 8px);
 }
 .map-tip strong {
   font-size: 14px;
@@ -273,9 +245,6 @@
 .map-legend i[data-kind="none"],
 .map-list i[data-kind="none"] {
   background: radial-gradient(circle, var(--map-none) 1px, var(--map-land) 1.5px) 0 0 / 5px 5px;
-}
-.map-legend i[data-kind="land"] {
-  background: var(--map-land);
 }
 
 .map-detail {
@@ -399,6 +368,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .map-tip {
+    display: none;
+  }
+  .map-tiles {
+    gap: 2px;
+  }
+  .map-tile {
+    border-radius: 4px;
+  }
+  .map-tile-code {
+    font-size: 10px;
+  }
+  .map-tile-name {
     display: none;
   }
   .map-list {
