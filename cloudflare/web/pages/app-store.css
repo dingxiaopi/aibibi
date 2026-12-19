@@ -1242,3 +1242,136 @@ button.mobile-plan { display: none; }
   .tier-cheapest time { grid-area: time; text-align: right; }
   .tier-cheapest .store-none { grid-column: 1 / -1; }
 }
+
+/* Ranking cards (narrow screens, see web/components/price-card.tsx) */
+.price-cards {
+  display: grid;
+  gap: 8px;
+}
+.price-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.price-card[data-base] { background: var(--glow); }
+.price-card[data-mine] {
+  border-color: color-mix(in oklch, var(--my-region) 55%, var(--line));
+  box-shadow: inset 3px 0 0 var(--my-region);
+}
+.price-card header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.price-card-rank {
+  min-width: 22px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.price-card-title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.price-card-title a:hover { color: var(--accent); }
+.price-card-region {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 15px;
+}
+.price-card-title > :not(.price-card-region) + .price-card-region {
+  font-size: 13px;
+  font-weight: 500;
+}
+.price-card-flag { font-size: 1.15em; line-height: 1; }
+.price-card-region small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.price-card-mark {
+  font-size: 11px;
+  font-weight: 600;
+}
+.price-card[data-mark="lowest"] .price-card-mark { color: var(--official-good); }
+.price-card[data-mark="highest"] .price-card-mark { color: var(--official-bad); }
+.price-card header > .my-region-star { margin: -6px -8px -6px 0; }
+.price-card-prices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.price-card-converted {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.price-card[data-mark="lowest"] .price-card-converted { color: var(--official-good); }
+.price-card-converted button.price-card-details {
+  height: auto;
+  padding: 0;
+  gap: 2px;
+  font: inherit;
+  color: inherit;
+}
+.price-card-converted .price-card-details svg { color: var(--muted); }
+.price-card-local {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.price-card-local:hover { color: var(--accent); }
+.price-card-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.price-card-notes:empty { display: none; }
+.price-card-notes small { margin: 0; }
+.price-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.price-card-meta time { margin-left: auto; }
+.price-card-vs { font-weight: 600; }
+.price-card-vs[data-tone="cheaper"] { color: var(--official-good); }
+.price-card-vs[data-tone="pricier"] { color: var(--official-bad); }
+.price-card[data-empty] .store-none { font-size: 13px; }
+.plan-matrix-card dl { display: grid; }
+.plan-matrix-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.plan-matrix-card dt a { color: var(--muted); }
+.plan-matrix-card dt a:hover { color: var(--accent); }
+.plan-matrix-card dt { display: grid; align-content: start; }
+.plan-matrix-card dt small { color: var(--muted); font-size: 11px; }
+.plan-matrix-card dd {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.plan-matrix-card dd > span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; font-size: 12px; }
+.plan-matrix-card dd b { font-size: 15px; }
+.plan-matrix-card [data-mark="lowest"] dd b { color: var(--official-good); }
+.plan-matrix-card dd time { color: var(--muted); font-size: 11px; }

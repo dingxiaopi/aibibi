@@ -70,6 +70,9 @@ export function App() {
   }, []);
   React.useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const color = themeColor?.dataset[dark ? "dark" : "light"];
+    if (themeColor && color) themeColor.content = color;
     try {
       localStorage.setItem("bijia-theme-v2", dark ? "dark" : "light");
     } catch {}

@@ -14,7 +14,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, REASON_NAMES, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
 import { useApi } from "../lib/use-api";
 import { NotFound } from "./store-not-found";
-import { MyRegionsButton, MyRegionsCheapest } from "@/components/my-regions";
+import { MyRegionStar, MyRegionsButton, MyRegionsCheapest } from "@/components/my-regions";
+import { PriceCard } from "@/components/price-card";
+import { useMyRegions } from "../lib/my-regions";
+import { useNarrow } from "../lib/use-media";
 import "./app-store.css";
 
 const PERIOD_NAMES: Record<Period, string> = { month: "月付", year: "年付" };
@@ -40,6 +43,8 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
   const [currency, setCurrency] = useCurrency();
   const [code, setCode] = usePreference("bijia-region", "us");
   const [chosen, setPeriod] = usePreference("bijia-tier-period", "month");
+  const narrow = useNarrow();
+  const { codes: mine } = useMyRegions();
   usePageMeta(data ? tierMeta(data) : null);
   if (!data)
     return error === "没有这个档位" ? (
@@ -184,13 +189,50 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
         <p className="store-caption">
           {data.tier.name}档{PERIOD_NAMES[period]}套餐在全部 {data.regions.length} 个地区里最便宜的地方，按折算价从低到高。
         </p>
-        <ul className="tier-cheapest">
+        <ul className={narrow ? "price-cards" : "tier-cheapest"}>
           {[...boards]
             .sort((a, b) => (a.board.lowest?.cny ?? Infinity) - (b.board.lowest?.cny ?? Infinity))
             .map(({ app, board }) => {
               const lowest = board.lowest;
               const base = region ? board.prices.find((p) => p.code === region.code) : undefined;
               const vs = lowest && region ? againstRegion(lowest, base, region.name) : null;
+              const planLink = (
+                <Link href={`/apps/${app.id}/${board.plan.id}`} className="tier-plan">
+                  <BrandIcon category={APP_BRAND[app.id]} size={18} />
+                  {planName(board.plan)}
+                </Link>
+              );
+              if (narrow)
+                return (
+                  <li key={`${app.id}/${board.plan.id}`}>
+                    {lowest ? (
+                      <PriceCard
+                        price={lowest}
+                        currency={currency}
+                        heading={planLink}
+                        showRegion
+                        showMark={false}
+                        mine={mine.includes(lowest.code)}
+                        aside={<MyRegionStar code={lowest.code} name={lowest.name} />}
+                        notes={<TaxNote price={lowest} currency={currency} compact />}
+                        meta={
+                          region?.code !== "us" && (
+                          <span className="store-delta" data-tone={vs?.tone}>
+                            {vs?.text ?? `${region?.name ?? ""}暂无可比价格`}
+                          </span>
+                          )
+                        }
+                      />
+                    ) : (
+                      <article className="price-card" data-empty>
+                        <header>
+                          <div className="price-card-title">{planLink}</div>
+                        </header>
+                        <span className="store-none">暂无可比较的 App Store 价格</span>
+                      </article>
+                    )}
+                  </li>
+                );
               return (
                 <li key={`${app.id}/${board.plan.id}`}>
                   <Link href={`/apps/${app.id}/${board.plan.id}`} className="tier-plan">
