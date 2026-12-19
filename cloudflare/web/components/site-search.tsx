@@ -71,6 +71,12 @@ const PAGES = [
   { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
   { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
   {
+    href: "/map",
+    title: "价格地图",
+    detail: "按地区方块图看各地区相对美区的价格",
+    keywords: ["地图", "方块", "美区", "map"],
+  },
+  {
     href: "/data-health",
     title: "数据健康",
     detail: "缺价、待核对与采集失败",

@@ -1,0 +1,395 @@
+/* Region price map. Diverging bands: teal = cheaper than the US, orange/red = dearer. */
+
+:root {
+  --map-b0: #0b7a6b;
+  --map-b1: #3aa391;
+  --map-b2: #94d1c2;
+  --map-b3: #b3bfce;
+  --map-b4: #f1b07f;
+  --map-b5: #d1593a;
+  --map-priced: #7aa7d4;
+  --map-land: #eceff3;
+  --map-none: #8d96a3;
+  --map-hatch: #a9b1bd;
+  --map-ink: #1f2733;
+  --map-ink-strong: #ffffff;
+}
+.dark {
+  --map-b0: #3fc2a9;
+  --map-b1: #2a9584;
+  --map-b2: #2a5f58;
+  --map-b3: #5f6979;
+  --map-b4: #9a5a37;
+  --map-b5: #e0714f;
+  --map-priced: #4f7fae;
+  --map-land: #232830;
+  --map-none: #7b8492;
+  --map-hatch: #6b7380;
+  --map-ink: #f1f3f6;
+  --map-ink-strong: #0f1216;
+}
+
+.map-controls {
+  justify-content: flex-start;
+}
+.map-select {
+  min-width: 150px;
+  background: var(--panel);
+}
+.map-panel {
+  padding: 14px 16px 16px;
+}
+.map-baseline {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.map-baseline strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.map-canvas {
+  position: relative;
+  width: 100%;
+}
+/* One equal square per region; columns and rows come from shared/map-tiles.ts. */
+.map-tiles {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  max-width: 780px;
+  margin: 4px auto 0;
+}
+.map-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--map-priced);
+  color: var(--map-ink);
+  font-size: 11px;
+  line-height: 1.1;
+  cursor: pointer;
+  outline: none;
+  overflow: hidden;
+  transition: opacity 0.12s;
+}
+.map-tile:hover {
+  opacity: 0.85;
+}
+.map-tile-code {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.map-tile-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  opacity: 0.85;
+}
+.map-tile[data-band="b0"] {
+  background: var(--map-b0);
+  color: var(--map-ink-strong);
+}
+.map-tile[data-band="b1"] {
+  background: var(--map-b1);
+  color: var(--map-ink-strong);
+}
+.map-tile[data-band="b2"] {
+  background: var(--map-b2);
+}
+.map-tile[data-band="b3"] {
+  background: var(--map-b3);
+}
+.map-tile[data-band="b4"] {
+  background: var(--map-b4);
+}
+.map-tile[data-band="b5"] {
+  background: var(--map-b5);
+  color: var(--map-ink-strong);
+}
+.map-tile[data-kind="unavailable"] {
+  background: repeating-linear-gradient(45deg, var(--map-hatch) 0 2px, var(--map-land) 2px 7px);
+  border-color: var(--map-hatch);
+  color: var(--muted);
+}
+.map-tile[data-kind="none"] {
+  background: radial-gradient(circle, var(--map-none) 1px, var(--map-land) 1.5px) 0 0 / 6px 6px;
+  border: 1px dashed var(--map-none);
+  color: var(--muted);
+}
+/* Keep labels readable over the hatch and dot patterns. */
+.map-tile[data-kind="unavailable"] span,
+.map-tile[data-kind="none"] span {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--map-land);
+}
+/* The US is the baseline. */
+.map-tile[data-base] {
+  border: 2px dashed var(--ink);
+}
+.map-tile[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent);
+}
+.map-tile:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--ink);
+}
+
+.map-tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 170px;
+  max-width: 240px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--popover);
+  box-shadow: 0 8px 24px #0000001f;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.map-tip[data-below] {
+  transform: translate(-50%, 8px);
+}
+.map-tip strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.map-tip-price {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.map-tip-vs {
+  font-weight: 600;
+  color: var(--ink);
+}
+.map-tip-vs[data-band="b0"],
+.map-tip-vs[data-band="b1"],
+.map-tip-vs[data-band="b2"] {
+  color: var(--official-good);
+}
+.map-tip-vs[data-band="b4"],
+.map-tip-vs[data-band="b5"] {
+  color: var(--official-bad);
+}
+.map-tip small {
+  font-size: 11px;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-legend i,
+.map-list i {
+  flex: none;
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+}
+.map-legend i[data-kind="priced"],
+.map-list i[data-kind="priced"] {
+  background: var(--map-priced);
+}
+.map-legend i[data-band="b0"],
+.map-list i[data-band="b0"] {
+  background: var(--map-b0);
+}
+.map-legend i[data-band="b1"],
+.map-list i[data-band="b1"] {
+  background: var(--map-b1);
+}
+.map-legend i[data-band="b2"],
+.map-list i[data-band="b2"] {
+  background: var(--map-b2);
+}
+.map-legend i[data-band="b3"],
+.map-list i[data-band="b3"] {
+  background: var(--map-b3);
+}
+.map-legend i[data-band="b4"],
+.map-list i[data-band="b4"] {
+  background: var(--map-b4);
+}
+.map-legend i[data-band="b5"],
+.map-list i[data-band="b5"] {
+  background: var(--map-b5);
+}
+.map-legend i[data-kind="unavailable"],
+.map-list i[data-kind="unavailable"] {
+  background: repeating-linear-gradient(45deg, var(--map-hatch) 0 2px, var(--map-land) 2px 5px);
+}
+.map-legend i[data-kind="none"],
+.map-list i[data-kind="none"] {
+  background: radial-gradient(circle, var(--map-none) 1px, var(--map-land) 1.5px) 0 0 / 5px 5px;
+}
+
+.map-detail {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  scroll-margin: 80px;
+}
+.map-detail .store-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.map-card h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.map-card h3 small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.map-card p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.map-card dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, auto));
+  gap: 8px 22px;
+  justify-content: start;
+}
+.map-card dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.map-card dd {
+  display: grid;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.map-card dd strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.map-card dd small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.map-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+}
+.map-card-links a {
+  color: var(--accent);
+}
+
+.map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px;
+}
+.map-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.map-list button:hover {
+  border-color: var(--accent);
+}
+.map-list button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.map-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-list-vs {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.map-list-price {
+  min-width: 70px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.map-list[data-muted] button {
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .map-panel {
+    padding: 10px;
+  }
+  .map-select {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+  .map-card dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-tip {
+    display: none;
+  }
+  .map-tiles {
+    gap: 2px;
+  }
+  .map-tile {
+    border-radius: 4px;
+  }
+  .map-tile-code {
+    font-size: 10px;
+  }
+  .map-tile-name {
+    display: none;
+  }
+  .map-list {
+    grid-template-columns: 1fr;
+  }
+}

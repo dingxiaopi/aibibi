@@ -108,6 +108,18 @@ and the home, plan and tier pages show the cheapest saved region per plan. Only
 ranked (comparable) prices can be that cheapest; saved regions without one show
 their recorded reason, and every price keeps its observation time.
 
+## Region price map
+
+`shared/price-map.ts` turns an ordinary plan board into map cells: a region is
+coloured only when it has a comparable price and the US has one too, in bands of
+its `vs_us` difference (±5% is neutral). App Store "not offered" and every other
+reason without a comparable price keep their own style and reason; nothing is
+estimated. The map is a tile map, not a geographic one: one equal square per
+registered region, placed by hand in `shared/map-tiles.ts` with continents
+grouped roughly north to south and west to east. It draws no borders, coastlines
+or country shapes and needs no map data. A new region needs one free cell there;
+a test checks that every configured region has exactly one tile.
+
 ## Tax
 
 Apple lists every storefront tax-inclusive except the United States and Canada.
@@ -156,6 +168,7 @@ name adds Chinese characters (tests report missing glyphs).
 | `/changes` | Recorded price changes of every app, filterable, with a weekly share card |
 | `/planner` | Savings planner: cheapest region of each chosen app, the total and the yearly saving against the US; state in the query string |
 | `/tiers/{tier}` | One tier (entry, main, top): every app side by side in one region, monthly or yearly, and each plan's cheapest region; `/tiers` redirects to the default tier |
+| `/map`, `/map/{app}`, `/map/{app}/{plan}` | Tile map of one plan, regions coloured by their difference from the US price; `/map` shows the first app's featured plan |
 | `/about` | Data source and rules |
 | `/apps/{app}/og.png`, `/apps/{app}/{plan}/og.png`, `/tiers/{tier}/og.png` | Share image (1200×630 PNG) of that page; `?v=` is the card version |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |

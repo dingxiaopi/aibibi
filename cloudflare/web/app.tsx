@@ -13,12 +13,14 @@ import { StoreTiers } from "./pages/store-tiers";
 import { StoreDataHealth } from "./pages/store-data-health";
 import { StoreDevelopers } from "./pages/store-developers";
 import { StorePlanner } from "./pages/store-planner";
+import { StoreMap } from "./pages/store-map";
 import { NotFound } from "./pages/store-not-found";
 
 const SEGMENT = "([a-z0-9-]{1,40})";
 const APP_ROUTE = new RegExp(`^/apps/${SEGMENT}(?:/${SEGMENT})?$`);
 const REGION_ROUTE = new RegExp(`^/regions/${SEGMENT}$`);
 const TIER_ROUTE = new RegExp(`^/tiers(?:/${SEGMENT})?$`);
+const MAP_ROUTE = new RegExp(`^/map(?:/${SEGMENT}(?:/${SEGMENT})?)?$`);
 
 function page(path: string) {
   if (path === "/") return <StoreHome />;
@@ -30,6 +32,8 @@ function page(path: string) {
   if (path === "/planner") return <StorePlanner />;
   const app = APP_ROUTE.exec(path);
   if (app) return <StoreApp key={app[1]} app={app[1]} plan={app[2]} />;
+  const map = MAP_ROUTE.exec(path);
+  if (map) return <StoreMap app={map[1]} plan={map[2]} />;
   const tier = TIER_ROUTE.exec(path);
   if (tier) return <StoreTiers tier={tier[1]} />;
   const region = REGION_ROUTE.exec(path);
@@ -71,7 +75,7 @@ export function App() {
     } catch {}
   }, [dark]);
   // Switching plans or tiers keeps the scroll position; changing page starts at the top.
-  const pageKey = path.replace(/^(\/apps\/[^/]+)\/.*/, "$1").replace(/^\/tiers\/.*/, "/tiers");
+  const pageKey = path.replace(/^(\/apps\/[^/]+)\/.*/, "$1").replace(/^\/tiers\/.*/, "/tiers").replace(/^\/map\/.*/, "/map");
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pageKey]);

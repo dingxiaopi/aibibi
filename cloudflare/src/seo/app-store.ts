@@ -46,10 +46,11 @@ import { developersPage } from "./developers";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 import { healthPage } from "./data-health";
 import { ogCard, ogImagePath, OG_HEIGHT, OG_WIDTH } from "../../shared/og-card";
+import { mapPage } from "./price-map";
 import { plannerPage } from "./planner";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
-const PAGE = new RegExp(`^/(?:|about|changes|data-health|developers|planner|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
+const PAGE = new RegExp(`^/(?:|about|changes|data-health|developers|planner|map(?:/${SEGMENT}(?:/${SEGMENT})?)?|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`);
 
 export const appStorePage = (path: string) => PAGE.test(path);
 
@@ -327,6 +328,8 @@ export function buildPage(
           ? changesPage(origin)
           : parts[0] === "data-health"
             ? healthPage(data, now, origin)
+          : parts[0] === "map"
+            ? mapPage(data, parts[1], parts[2], now, origin)
           : parts[0] === "planner"
             ? plannerPage(data, search, now, origin)
           : parts[0] === "developers"
