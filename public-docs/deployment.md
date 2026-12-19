@@ -29,7 +29,7 @@ npm run wrangler -- d1 create aibibi
 把 `wrangler.jsonc` 复制为 `wrangler.local.jsonc`（已被 Git 忽略），填写 Worker 名称、
 D1 数据库名称和上一步返回的 D1 ID。公开配置里全零的 ID 只用于本地开发。
 D1 绑定名保持 `DB`。使用自定义域名时添加对应路由，并在站点配置的 `url` 中写同一个域名。
-`assets.run_worker_first` 需要保留公开配置中的全部路径，否则页面会跳过服务端渲染和旧地址跳转。
+`assets.run_worker_first` 需要保留公开配置中的全部路径（包括英文站的 `/en` 和 `/en/*`），否则页面会跳过服务端渲染和旧地址跳转。
 
 检查目标配置后发布：
 

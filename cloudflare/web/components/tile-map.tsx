@@ -5,6 +5,8 @@
 import * as React from "react";
 import { MAP_COLS, MAP_ROWS, MAP_TILES } from "../../shared/map-tiles";
 import type { MapCell } from "../../shared/price-map";
+import { REGION_SHORT_EN } from "../../shared/names-en";
+import { EN } from "../lib/i18n";
 
 /** Data attributes that pick the fill in price-map.css. */
 function fillOf(cell: MapCell) {
@@ -49,7 +51,7 @@ export function TileMap({
       <div
         className="map-tiles"
         role="group"
-        aria-label="各地区价格方块图"
+        aria-label={EN ? "Tile map of prices by region" : "各地区价格方块图"}
         style={{ gridTemplateColumns: `repeat(${MAP_COLS}, minmax(0, 1fr))`, aspectRatio: `${MAP_COLS} / ${MAP_ROWS}` }}
       >
         {Object.entries(MAP_TILES).map(([code, t]) => {
@@ -73,7 +75,7 @@ export function TileMap({
               onClick={() => onSelect(code)}
             >
               <span className="map-tile-code">{code.toUpperCase()}</span>
-              <span className="map-tile-name">{t.short ?? nameOf(cell)}</span>
+              <span className="map-tile-name">{(EN ? REGION_SHORT_EN[code] : t.short) ?? nameOf(cell)}</span>
             </button>
           );
         })}

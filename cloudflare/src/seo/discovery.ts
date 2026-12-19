@@ -3,6 +3,7 @@ import { loadSnapshot } from "../official-data";
 import { TIERS } from "../../shared/plan-tiers";
 import { MAP_PATH, mapPath } from "../../shared/price-map";
 import { escapeHtml } from "./content";
+import { HTML_LANG, LANGS, localePath } from "../../shared/i18n";
 
 /** robots.txt and the sitemap of every app, plan and region page. Private and demo sites ask not to be crawled. */
 export async function discovery(request: Request, env: Env) {
@@ -39,9 +40,17 @@ export async function discovery(request: Request, env: Env) {
   const lastmod = Number.isFinite(Date.parse(data.collected_at))
     ? `<lastmod>${new Date(data.collected_at).toISOString()}</lastmod>`
     : "";
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths
-    .map((path) => `<url><loc>${escapeHtml(origin + path)}</loc>${path === "/about" ? "" : lastmod}</url>`)
-    .join("")}</urlset>`;
+  // Every page in both languages, each listing its alternates (x-default is the Chinese page).
+  const alternates = (path: string) =>
+    LANGS.map(
+      (lang) => `<xhtml:link rel="alternate" hreflang="${HTML_LANG[lang]}" href="${escapeHtml(origin + localePath(lang, path))}"/>`,
+    ).join("") + `<xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(origin + path)}"/>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${LANGS.flatMap((lang) =>
+    paths.map(
+      (path) =>
+        `<url><loc>${escapeHtml(origin + localePath(lang, path))}</loc>${path === "/about" ? "" : lastmod}${alternates(path)}</url>`,
+    ),
+  ).join("")}</urlset>`;
   return new Response(request.method === "HEAD" ? null : xml, {
     headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" },
   });

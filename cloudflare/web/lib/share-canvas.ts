@@ -1,6 +1,7 @@
 /** Draws a share card (shared/share-card.ts) as a 1080×1350 PNG in the browser. */
 import qrcode from "qrcode-generator";
 import type { ShareCard, WeeklyCard } from "../../shared/share-card";
+import { EN } from "./i18n";
 
 export type DrawableCard = ShareCard | WeeklyCard;
 
@@ -154,7 +155,7 @@ export async function drawShareCard(card: DrawableCard, brand: Brand): Promise<B
       });
     });
     if (card.more > 0)
-      text(ctx, `另有 ${card.more} 次变动，完整记录见网站`, PAD, 470 + card.rows.length * (rowH + 12) + 44, {
+      text(ctx, EN ? `${card.more} more ${card.more === 1 ? "change" : "changes"} on the website` : `另有 ${card.more} 次变动，完整记录见网站`, PAD, 470 + card.rows.length * (rowH + 12) + 44, {
         size: 30,
         color: muted,
       });
@@ -231,6 +232,6 @@ export async function drawShareCard(card: DrawableCard, brand: Brand): Promise<B
   text(ctx, brand.url, PAD, 1296, { weight: 700, size: 30, color: ink, width: footW });
 
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("无法生成图片"))), "image/png"),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(EN ? "Could not draw the image" : "无法生成图片"))), "image/png"),
   );
 }

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { EN } from "../lib/i18n";
 
 export function RequestError({
   message,
@@ -14,7 +15,7 @@ export function RequestError({
     >
       <p className="mb-4 text-sm text-destructive">{message}</p>
       <Button variant="outline" onClick={retry}>
-        重新查询
+        {EN ? "Try again" : "重新查询"}
       </Button>
     </div>
   );

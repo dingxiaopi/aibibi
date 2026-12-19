@@ -6,7 +6,8 @@
  * is not offered (null) instead of being filled in.
  */
 import type { PlanBoard, RankedPrice } from "./app-prices";
-import { beijingTime, money, planName } from "./app-store-meta";
+import { money, planName } from "./app-store-meta";
+import { formatTime, listJoin, type Dict, type Lang } from "./i18n";
 import type { FeedChange } from "./price-history";
 
 export type ShareStyle = "lowest" | "compare";
@@ -34,21 +35,61 @@ export type ShareInput = {
   base?: RankedPrice;
   currency: ShareCurrency;
   fxSource: string;
+  lang?: Lang;
 };
 
+const zh = {
+  per: (year: boolean): string => (year ? " / 年" : " / 月"),
+  source: (region: string, at: string) => `App Store 公开标价 · ${region}采集于 ${at}`,
+  fx: (source: string, taxed: string[]) => `按 ${source} 汇率折算，仅作比较${taxed.length ? `；${taxed.join("、")}标价不含税` : ""}`,
+  savingMonth: (month: string, year: string) => `每月省 ${month}，一年省 ${year}`,
+  savingYear: (year: string) => `一年省 ${year}`,
+  cheaper: (low: string, high: string) => `${low}比${high}便宜`,
+  lowestKicker: (plan: string) => `${plan} · 全球最低价`,
+  against: (amount: string, region: string, other: string) => `${amount} · 对比${region} ${other}`,
+  compared: (price: string, n: number) => `${price} · 共比较 ${n} 个地区`,
+  day: (d: Date) => `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日`,
+  changes: (n: number) => `${n} 次价格变动`,
+  down: (n: number) => `降价 ${n} 次`,
+  up: (n: number) => `涨价 ${n} 次`,
+  weeklyNotes: (days: number) => ["App Store 公开标价 · 涨跌按本币标价计算，不受汇率影响", `统计近 ${days} 天采集到的调价记录`],
+};
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const en: typeof zh = {
+  per: (year: boolean) => (year ? " / year" : " / month"),
+  source: (region: string, at: string) => `App Store list price · ${region} collected ${at}`,
+  fx: (source: string, taxed: string[]) =>
+    `Converted at ${source} rates, for comparison only${taxed.length ? `; ${listJoin(taxed, "en")} list prices exclude tax` : ""}`,
+  savingMonth: (month: string, year: string) => `Save ${month} a month, ${year} a year`,
+  savingYear: (year: string) => `Save ${year} a year`,
+  cheaper: (low: string, high: string) => `${low} is cheaper than ${high}`,
+  lowestKicker: (plan: string) => `${plan} · lowest worldwide`,
+  against: (amount: string, region: string, other: string) => `${amount} · vs ${region} ${other}`,
+  compared: (price: string, n: number) => `${price} · ${n} regions compared`,
+  day: (d: Date) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`,
+  changes: (n: number) => `${n} price ${n === 1 ? "change" : "changes"}`,
+  down: (n: number) => `${n} down`,
+  up: (n: number) => `${n} up`,
+  weeklyNotes: (days: number) => [
+    "App Store list prices · changes measured on local prices, unaffected by exchange rates",
+    `Price changes collected in the last ${days} days`,
+  ],
+};
+/** Words on the share images, by language. */
+export const SHARE_TEXT: Dict<typeof zh> = { zh, en };
+
 const value = (price: RankedPrice, currency: ShareCurrency) => (currency === "USD" ? price.usd : price.cny);
-const per = (board: PlanBoard) => (board.plan.period === "year" ? " / 年" : " / 月");
+const per = (board: PlanBoard, lang: Lang) => SHARE_TEXT[lang].per(board.plan.period === "year");
 
 /** Percent saved buying at `low` instead of `high`, both in CNY so every region uses the same rate source. */
 export const savedPercent = (low: RankedPrice, high: RankedPrice) => Math.round((1 - low.cny / high.cny) * 100);
 
-function notes(board: PlanBoard, shown: RankedPrice[], fxSource: string) {
+function notes(board: PlanBoard, shown: RankedPrice[], fxSource: string, lang: Lang) {
+  const t = SHARE_TEXT[lang];
   const lowest = board.lowest!;
-  const lines = [`App Store 公开标价 · ${lowest.name}采集于 ${beijingTime(lowest.observed_at)}`];
+  const lines = [t.source(lowest.name, formatTime(lowest.observed_at, lang))];
   const taxed = shown.filter((p) => p.tax).map((p) => p.name);
-  lines.push(
-    `按 ${fxSource} 汇率折算，仅作比较${taxed.length ? `；${[...new Set(taxed)].join("、")}标价不含税` : ""}`,
-  );
+  lines.push(t.fx(fxSource, [...new Set(taxed)]));
   return lines;
 }
 
@@ -60,41 +101,42 @@ export function shareStyles(board: PlanBoard, base?: RankedPrice): ShareStyle[] 
     : ["lowest"];
 }
 
-export function shareCard(style: ShareStyle, { board, base, currency, fxSource }: ShareInput): ShareCard | null {
+export function shareCard(style: ShareStyle, { board, base, currency, fxSource, lang = "zh" }: ShareInput): ShareCard | null {
+  const t = SHARE_TEXT[lang];
   const lowest = board.lowest;
   if (!lowest || !shareStyles(board, base).includes(style)) return null;
-  const name = planName(board.plan);
+  const name = planName(board.plan, lang);
   const pricier = base && base.code !== lowest.code && base.cny > lowest.cny ? base : undefined;
   if (style === "compare") {
     const b = pricier!;
     const diff = value(b, currency) - value(lowest, currency);
     const saving =
       board.plan.period === "month"
-        ? `每月省 ${money(diff, currency)}，一年省 ${money(diff * 12, currency)}`
-        : `一年省 ${money(diff, currency)}`;
+        ? t.savingMonth(money(diff, currency), money(diff * 12, currency))
+        : t.savingYear(money(diff, currency));
     return {
       style,
       kicker: name,
       headline: `${b.name} vs ${lowest.name}`,
       figure: `-${savedPercent(lowest, b)}%`,
-      figureNote: `${lowest.name}比${b.name}便宜`,
+      figureNote: t.cheaper(lowest.name, b.name),
       bars: [],
       pair: [
         {
           name: b.name,
           amount: money(value(b, currency), currency),
-          local: b.display_price + per(board),
+          local: b.display_price + per(board, lang),
           cheaper: false,
         },
         {
           name: lowest.name,
           amount: money(value(lowest, currency), currency),
-          local: lowest.display_price + per(board),
+          local: lowest.display_price + per(board, lang),
           cheaper: true,
         },
       ],
       saving,
-      notes: notes(board, [b, lowest], fxSource),
+      notes: notes(board, [b, lowest], fxSource, lang),
     };
   }
   // Cheapest four, the visitor's region and the most expensive, each listed once in price order.
@@ -106,12 +148,12 @@ export function shareCard(style: ShareStyle, { board, base, currency, fxSource }
   const top = Math.max(...shown.map((p) => p.cny));
   return {
     style,
-    kicker: `${name} · 全球最低价`,
+    kicker: t.lowestKicker(name),
     headline: lowest.name,
     figure: pricier ? `-${savedPercent(lowest, pricier)}%` : money(value(lowest, currency), currency),
     figureNote: pricier
-      ? `${money(value(lowest, currency), currency)}${per(board)} · 对比${pricier.name} ${money(value(pricier, currency), currency)}`
-      : `${lowest.display_price}${per(board)} · 共比较 ${board.prices.length} 个地区`,
+      ? t.against(`${money(value(lowest, currency), currency)}${per(board, lang)}`, pricier.name, money(value(pricier, currency), currency))
+      : t.compared(`${lowest.display_price}${per(board, lang)}`, board.prices.length),
     bars: shown.map((p) => ({
       name: p.name,
       amount: money(value(p, currency), currency),
@@ -120,7 +162,7 @@ export function shareCard(style: ShareStyle, { board, base, currency, fxSource }
     })),
     pair: [],
     saving: null,
-    notes: notes(board, shown, fxSource),
+    notes: notes(board, shown, fxSource, lang),
   };
 }
 
@@ -140,16 +182,15 @@ export type WeeklyCard = {
   notes: string[];
 };
 
-const day = (ms: number) => {
-  const d = new Date(ms + 8 * 3_600_000);
-  return `${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日`;
-};
+/** A calendar day: China Standard Time in Chinese, UTC in English (as observation times are shown). */
+const day = (ms: number, lang: Lang) => SHARE_TEXT[lang].day(new Date(ms + (lang === "en" ? 0 : 8 * 3_600_000)));
 
 /**
  * Recorded changes of the last WEEKLY_DAYS days, largest first; null when there
  * were none, so an empty week is never shared as a card.
  */
-export function weeklyCard(changes: FeedChange[], now: number): WeeklyCard | null {
+export function weeklyCard(changes: FeedChange[], now: number, lang: Lang = "zh"): WeeklyCard | null {
+  const t = SHARE_TEXT[lang];
   const start = now - WEEKLY_DAYS * 86_400_000;
   const recent = changes.filter((c) => {
     const at = Date.parse(c.at);
@@ -161,20 +202,20 @@ export function weeklyCard(changes: FeedChange[], now: number): WeeklyCard | nul
     .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct) || Date.parse(b.at) - Date.parse(a.at))
     .slice(0, WEEKLY_ROWS)
     .map((c) => ({
-      plan: planName(c.plan),
+      plan: planName(c.plan, lang),
       region: c.name,
       change: `${c.pct < 0 ? "↓" : "↑"} ${Math.abs(c.pct)}%`,
       tone: c.pct < 0 ? ("down" as const) : ("up" as const),
     }));
   return {
     style: "weekly",
-    kicker: `${day(start)} – ${day(now)}`,
-    headline: `${recent.length} 次价格变动`,
-    summary: [down && `降价 ${down} 次`, recent.length - down && `涨价 ${recent.length - down} 次`]
+    kicker: `${day(start, lang)} – ${day(now, lang)}`,
+    headline: t.changes(recent.length),
+    summary: [down && t.down(down), recent.length - down && t.up(recent.length - down)]
       .filter(Boolean)
       .join(" · "),
     rows,
     more: recent.length - rows.length,
-    notes: ["App Store 公开标价 · 涨跌按本币标价计算，不受汇率影响", `统计近 ${WEEKLY_DAYS} 天采集到的调价记录`],
+    notes: t.weeklyNotes(WEEKLY_DAYS),
   };
 }

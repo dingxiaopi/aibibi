@@ -15,6 +15,19 @@
 }
 .site-topbar-brand { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .site-topbar-actions { display: flex; align-items: center; gap: 8px; }
+/* Language switch: a compact text button in the top bar, a normal entry in the sidebar and footer. */
+.site-language { display: inline-flex; align-items: center; gap: 6px; }
+.site-language[data-compact] {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.site-language[data-compact]:hover { background: var(--soft); }
+.site-language[data-compact] svg { color: var(--muted); }
 .site-search-trigger {
   display: flex;
   align-items: center;
@@ -106,5 +119,6 @@
   .site-topbar .brand-mark { width: 38px; height: 24px; }
   .site-search-trigger { width: 40px; height: 36px; margin-inline: auto 0; padding: 0; justify-content: center; border-radius: 10px; }
   .site-search-trigger span, .site-search-trigger kbd { display: none; }
+  .site-language[data-compact] { padding: 0 6px; }
   .site-sidebar { top: 56px; }
 }

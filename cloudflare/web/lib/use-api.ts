@@ -1,6 +1,7 @@
 import * as React from "react";
 import { api } from "./api";
 import { fetchQuery, queryEntry, publicQuery, QUERY_TTL } from "./query-cache";
+import { EN } from "./i18n";
 
 /** Public pages share reads. Private data remains scoped to the mounted component. */
 export function useApi<T = any>(path: string, delay = 0, revision?: unknown) {
@@ -70,7 +71,7 @@ export function useApi<T = any>(path: string, delay = 0, revision?: unknown) {
       controller.abort();
       setLocal((old) => ({
         ...old,
-        error: "查询超时，请重试。",
+        error: EN ? "The request timed out. Please try again." : "查询超时，请重试。",
         loading: false,
       }));
     }, 20_000);

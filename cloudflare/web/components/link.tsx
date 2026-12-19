@@ -1,11 +1,12 @@
 import * as React from "react";
 import { navigate, normalizePath } from "../lib/navigation";
+import { pageHref } from "../lib/i18n";
 export function Link({
   href = "",
   onClick,
   ...props
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-  const target = normalizePath(href);
+  const target = pageHref(normalizePath(href));
   return (
     <a
       {...props}

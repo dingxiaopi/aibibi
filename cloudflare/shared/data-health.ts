@@ -13,6 +13,7 @@ import {
   type SnapshotPrice,
 } from "./app-prices";
 import { SITE_NAME } from "./site";
+import type { Dict, Lang } from "./i18n";
 
 export const HEALTH_API = "/api/data-health";
 export const HEALTH_PATH = "/data-health";
@@ -32,6 +33,18 @@ export const KIND_NAMES: Record<HealthKind, string> = {
   stale: "价格过期",
   failed: "采集失败",
   unchecked: "尚未采集",
+};
+export const KIND_NAMES_I18N: Dict<Record<HealthKind, string>> = {
+  zh: KIND_NAMES,
+  en: {
+    ok: "Comparable",
+    unavailable: "Not offered",
+    missing: "Missing",
+    review: "Needs review",
+    stale: "Stale",
+    failed: "Failed",
+    unchecked: "Not checked",
+  },
 };
 
 export type HealthIssue = {
@@ -104,6 +117,30 @@ export function failureReason(error: string | undefined) {
   return "页面读取失败";
 }
 
+/** English for every reason text `healthResponse` writes (the API keeps the Chinese text). */
+const REASONS_EN: [RegExp, string][] = [
+  [/^页面读取失败/, "The page could not be read"],
+  [/^App Store 页面超时/, "The App Store page timed out"],
+  [/^App Store 限制访问频率（HTTP 429）/, "The App Store limited requests (HTTP 429)"],
+  [/^App Store 返回 HTTP (\d{3})/, "The App Store returned HTTP $1"],
+  [/^网络连接失败/, "The network connection failed"],
+  [/^App Store 返回了其他地区或页面/, "The App Store returned another region or page"],
+  [/^页面没有可读取的应用内购买列表/, "The page has no readable in-app purchase list"],
+  [/^超过 (\d+) 天没有取得新价格/, "No new price for more than $1 days"],
+  [/^页面上同一套餐有多个不同价格，不猜测取哪个/, "The page shows several prices for this plan; none is guessed"],
+  [/^App Store 页面的应用内购买列表里没有这个套餐/, "The plan is not in the App Store page's in-app purchase list"],
+  [/^还没有采集过这个页面/, "This page has not been collected yet"],
+];
+const RETAINED = "；保留上次价格，不参与排行";
+
+export function healthReasonEn(reason: string) {
+  const retained = reason.endsWith(RETAINED);
+  const text = retained ? reason.slice(0, -RETAINED.length) : reason;
+  const rule = REASONS_EN.find(([pattern]) => pattern.test(text));
+  if (!rule) return reason;
+  return text.replace(rule[0], rule[1]) + (retained ? "; the last price is kept but not ranked" : "");
+}
+
 const latest = (values: (string | undefined | null)[]) => {
   let best: string | null = null;
   for (const value of values)
@@ -170,7 +207,7 @@ export function healthResponse(data: Snapshot, now: number): DataHealthResponse 
         const withRow = matching.find((s) => s.row)?.row;
         const reason =
           kind === "failed"
-            ? `${failureReason(failure?.error ?? withRow?.error)}${withRow ? "；保留上次价格，不参与排行" : ""}`
+            ? `${failureReason(failure?.error ?? withRow?.error)}${withRow ? RETAINED : ""}`
             : kind === "stale"
               ? `超过 ${STALE_DAYS} 天没有取得新价格`
               : kind === "review"
@@ -244,8 +281,13 @@ export function healthResponse(data: Snapshot, now: number): DataHealthResponse 
 /** Slots that need attention: everything but comparable prices and definite "not offered" answers. */
 export const issueCount = (counts: HealthCounts) => ISSUE_KINDS.reduce((sum, k) => sum + counts[k], 0);
 
-export function healthMeta(res: DataHealthResponse) {
+export function healthMeta(res: DataHealthResponse, lang: Lang = "zh") {
   const open = issueCount(res.counts);
+  if (lang === "en")
+    return {
+      title: `Data health · missing, unverified and failed prices · ${SITE_NAME}`,
+      description: `Collection status of App Store prices for every app and region: ${res.counts.ok} comparable prices and ${open} missing, needing review, stale or failed, with the reason and the latest check. No price is guessed and original observation times are kept.`,
+    };
   return {
     title: `数据健康 · 缺价、待核对与采集失败 · ${SITE_NAME}`,
     description: `各 App、各地区 App Store 价格的采集状态：${res.counts.ok} 个可比价格，${open} 个缺价、待核对、过期或采集失败，附原因和最近采集时间。不猜价，保留原观察时间。`,

@@ -1,6 +1,6 @@
 import { discovery } from "./seo/discovery";
-import { feed } from "./seo/feed";
-import { FEED_PATH } from "./seo/structured-data";
+import { feed, feedPath } from "./seo/feed";
+import { HTML_LANG, splitLang } from "../shared/i18n";
 import { appStorePage, legacyRedirect, renderAppStore } from "./seo/app-store";
 import { json, RequestError } from "./auth";
 import { routeApi } from "./router";
@@ -15,7 +15,7 @@ async function handle(request: Request, env: Env, url: URL, ctx: ExecutionContex
   if (openDataPath(url.pathname)) return openData(request, env, url);
   if (["GET", "HEAD"].includes(request.method)) {
     if (url.pathname === "/sitemap.xml" || url.pathname === "/robots.txt") return discovery(request, env);
-    if (url.pathname === FEED_PATH) return feed(request, env);
+    if (feedPath(url.pathname)) return feed(request, env);
     if (ogPage(url.pathname)) return ogImage(request, env, ctx);
     const moved = legacyRedirect(url);
     if (moved) return Response.redirect(moved.href, 301);
@@ -28,7 +28,10 @@ async function handle(request: Request, env: Env, url: URL, ctx: ExecutionContex
 }
 
 async function notFound(request: Request, env: Env, url: URL) {
-  const asset = await env.ASSETS.fetch(new Request(new URL("/index.html", url)));
+  let asset = await env.ASSETS.fetch(new Request(new URL("/index.html", url)));
+  const { lang } = splitLang(url.pathname);
+  if (lang !== "zh")
+    asset = new HTMLRewriter().on("html", { element: (el) => void el.setAttribute("lang", HTML_LANG[lang]) }).transform(asset);
   const headers = new Headers(asset.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "private, no-store");

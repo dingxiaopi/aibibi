@@ -8,6 +8,7 @@
 import type { AppDetailResponse, AppsResponse, Excluded, PlanBoard, RankedPrice } from "./app-prices";
 import { planName, selectedBoard, signedPercent, type PageMeta } from "./app-store-meta";
 import { SITE_NAME } from "./site";
+import type { Dict, Lang } from "./i18n";
 
 export const MAP_PATH = "/map";
 export const mapPath = (app?: string, plan?: string) =>
@@ -23,6 +24,17 @@ export const MAP_BANDS = [
   { id: "b5", label: "贵 25% 以上", max: Infinity },
 ] as const;
 export type MapBand = (typeof MAP_BANDS)[number]["id"];
+export const BAND_LABELS: Dict<Record<MapBand, string>> = {
+  zh: Object.fromEntries(MAP_BANDS.map((b) => [b.id, b.label])) as Record<MapBand, string>,
+  en: {
+    b0: "50%+ cheaper",
+    b1: "25%–50% cheaper",
+    b2: "5%–25% cheaper",
+    b3: "within 5%",
+    b4: "5%–25% pricier",
+    b5: "25%+ pricier",
+  },
+};
 
 /** The band of a percent difference from the US price. */
 export function bandOf(vsUs: number): MapBand {
@@ -57,7 +69,14 @@ export function mapCells(board: PlanBoard): MapCell[] {
 }
 
 /** "比美区便宜 37%", "比美区贵 12%", "与美区相同"; the US itself is the baseline. */
-export function vsUsText(price: RankedPrice) {
+export function vsUsText(price: RankedPrice, lang: Lang = "zh") {
+  if (lang === "en") {
+    if (price.code === "us") return "baseline";
+    if (price.vs_us === null) return "no comparable US price";
+    if (price.vs_us < 0) return `${-price.vs_us}% cheaper than the US`;
+    if (price.vs_us > 0) return `${price.vs_us}% pricier than the US`;
+    return "same as the US";
+  }
   if (price.code === "us") return "对比基准";
   if (price.vs_us === null) return "美区暂无可比价格";
   if (price.vs_us < 0) return `比美区便宜 ${-price.vs_us}%`;
@@ -70,12 +89,25 @@ export function mapSelection(list: AppsResponse, appId?: string) {
   return appId ? (list.apps.find((a) => a.id === appId) ?? null) : (list.apps[0] ?? null);
 }
 
-export function mapMeta(detail: AppDetailResponse, planId?: string): PageMeta | null {
+export function mapMeta(detail: AppDetailResponse, planId?: string, lang: Lang = "zh"): PageMeta | null {
   const board = selectedBoard(detail, planId);
   if (!board) return null;
-  const name = planName(board.plan);
+  const name = planName(board.plan, lang);
   const cheaper = board.prices.filter((p) => p.vs_us !== null && p.vs_us < 0).length;
   const lowest = board.lowest;
+  if (lang === "en") {
+    const parts = [`A price map of ${name} across App Store regions, coloured by the difference from the US price`];
+    if (board.us && lowest && lowest.code !== "us" && lowest.vs_us !== null)
+      parts.push(
+        `${board.prices.length} regions have comparable prices, ${cheaper} of them cheaper than the US; the cheapest is ${lowest.name} (${signedPercent(lowest.vs_us)})`,
+      );
+    else if (!board.us) parts.push("there is no comparable US price, so the map is not coloured");
+    parts.push("hover or tap a region for its local list price, conversions and collection time");
+    return {
+      title: `${name} price map by region · cheaper or pricier than the US · ${SITE_NAME}`,
+      description: parts.join("; ") + ".",
+    };
+  }
   const parts = [`${name} 在各地区 App Store 的价格地图，按相对美区价格着色`];
   if (board.us && lowest && lowest.code !== "us" && lowest.vs_us !== null)
     parts.push(
@@ -89,8 +121,15 @@ export function mapMeta(detail: AppDetailResponse, planId?: string): PageMeta | 
   };
 }
 
-export const mapIndexMeta = (): PageMeta => ({
+export const mapIndexMeta = (lang: Lang = "zh"): PageMeta =>
+  lang === "en"
+    ? {
+        title: `AI subscription price map · App Store prices against the US by region · ${SITE_NAME}`,
+        description:
+          "A tile map of AI subscription prices in each App Store region against the US: pick an app and a plan, see regions coloured by how much cheaper or pricier they are, and hover or tap for the local list price, conversions and collection time.",
+      }
+    : ({
   title: `AI 订阅地区价格地图 · 各地区 App Store 相对美区价格 · ${SITE_NAME}`,
   description:
     "用地区方块图查看 AI 订阅在各地区 App Store 相对美区的价格：选择 App 和套餐，按比美区便宜或贵多少着色，悬停或点击查看本币原价、折算价和采集时间。",
-});
+      });

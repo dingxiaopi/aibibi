@@ -14,6 +14,8 @@ import type {
   RegionsResponse,
 } from "./app-prices";
 import type { TierResponse } from "./plan-tiers";
+import { formatTime, listJoin, type Dict, type Lang } from "./i18n";
+import { planLabelEn, TIERS_EN } from "./names-en";
 
 /** Why a region has no comparable price for a plan. */
 export const REASON_NAMES: Record<ExcludedReason, string> = {
@@ -25,6 +27,18 @@ export const REASON_NAMES: Record<ExcludedReason, string> = {
   unchecked: "尚未采集",
 };
 
+export const REASON_NAMES_I18N: Dict<Record<ExcludedReason, string>> = {
+  zh: REASON_NAMES,
+  en: {
+    unavailable: "Not offered in this App Store",
+    missing: "Plan not on the page",
+    review: "Several prices, needs review",
+    stale: "Price stale or last collection failed",
+    failed: "Last collection failed",
+    unchecked: "Not collected yet",
+  },
+};
+
 export type PageMeta = { title: string; description: string };
 
 const grouped = (text: string) => text.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -34,6 +48,12 @@ export const money = (value: number, currency: "CNY" | "USD") =>
   currency === "USD" ? dollars(value) : yuan(value);
 export const signedPercent = (value: number) => `${value > 0 ? "+" : ""}${value}%`;
 
+/** The converted amount readers see first: USD on the English site, CNY on the Chinese one. */
+export const mainCurrency = (lang: Lang): "CNY" | "USD" => (lang === "en" ? "USD" : "CNY");
+/** "$9.99" on the English site, "¥71.80" on the Chinese one. */
+export const approx = (value: { cny: number; usd: number }, lang: Lang) =>
+  lang === "en" ? dollars(value.usd) : yuan(value.cny);
+
 /** "5%–15%" for a published rate range, otherwise null. */
 export function taxRange(tax: RegionTax | null) {
   if (!tax || tax.min === undefined || tax.max === undefined) return null;
@@ -42,38 +62,75 @@ export function taxRange(tax: RegionTax | null) {
 }
 
 /** One line on a tax-exclusive price: the estimated checkout range, or that tax is added. */
-export function taxLine(amount: number, tax: RegionTax | null, currency: "CNY" | "USD") {
+export function taxLine(amount: number, tax: RegionTax | null, currency: "CNY" | "USD", lang: Lang = "zh") {
   if (!tax) return null;
   const range = withTax(amount, tax);
+  if (lang === "en")
+    return range
+      ? `excl. tax · about ${money(range[0], currency)}–${money(range[1], currency)} with tax`
+      : "excl. tax · sales tax added at checkout";
   return range ? `不含税 · 含税约 ${money(range[0], currency)}–${money(range[1], currency)}` : "不含税 · 结账另加销售税";
 }
 
+/** "（不含税）" / " (excl. tax)" after a tax-exclusive list price. */
+export const exclTax = (lang: Lang) => (lang === "en" ? " (excl. tax)" : "（不含税）");
+
 /** A yearly price against twelve months of the monthly plan in the same region. */
-export function yearlySaving(value: number) {
+export function yearlySaving(value: number, lang: Lang = "zh") {
+  if (lang === "en") {
+    if (value > 0) return `${value}% less than monthly`;
+    if (value < 0) return `${-value}% more than monthly`;
+    return "same as monthly ×12";
+  }
   if (value > 0) return `比月付省 ${value}%`;
   if (value < 0) return `比月付贵 ${-value}%`;
   return "与月付 ×12 相同";
 }
 
 /** Observation times are shown in China Standard Time, the site's audience. */
-export function beijingTime(iso: string) {
-  const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return "时间未知";
-  return `${new Date(at + 8 * 3_600_000).toISOString().slice(0, 16).replace("T", " ")} (UTC+8)`;
-}
+export const beijingTime = (iso: string) => formatTime(iso, "zh");
 
-export const planName = (plan: PlanRef) =>
-  `${plan.label}${plan.period === "year" ? "" : " 月付"}`;
+export const planName = (plan: PlanRef, lang: Lang = "zh") =>
+  lang === "en"
+    ? `${planLabelEn(plan.label)}${plan.period === "year" ? "" : " monthly"}`
+    : `${plan.label}${plan.period === "year" ? "" : " 月付"}`;
+
+/** "主力档" / "Standard tier". */
+export const tierLabel = (tier: { id: string; name: string }, lang: Lang = "zh") =>
+  lang === "en" ? `${TIERS_EN[tier.id]?.name ?? tier.name} tier` : `${tier.name}档`;
+/** The tier's one-line summary in one language. */
+export const tierSummary = (tier: { id: string; summary: string }, lang: Lang = "zh") =>
+  lang === "en" ? (TIERS_EN[tier.id]?.summary ?? tier.summary) : tier.summary;
+/** "月付" / "monthly". */
+export const PERIOD_LABELS: Dict<Record<"month" | "year", string>> = {
+  zh: { month: "月付", year: "年付" },
+  en: { month: "monthly", year: "yearly" },
+};
 
 /** Every compared app, in config order; a test keeps it in step with config/app-store.json. */
 export const APP_NAMES = "ChatGPT、Claude、Gemini、Grok、Perplexity、Copilot、Poe、Mistral Vibe、Character.AI";
 /** The first few app names, for titles and descriptions too short to name every app. */
 const leadingApps = (count: number) => APP_NAMES.split("、").slice(0, count).join("、");
 const APP_COUNT = APP_NAMES.split("、").length;
+/** The app names in one language's list style. */
+export const appNames = (lang: Lang) => listJoin(APP_NAMES.split("、"), lang);
+const leadingAppsEn = (count: number) => APP_NAMES.split("、").slice(0, count).join(", ");
 
-export function boardSummary(board: PlanBoard) {
+export function boardSummary(board: PlanBoard, lang: Lang = "zh") {
   const { lowest, highest, us } = board;
-  const name = planName(board.plan);
+  const name = planName(board.plan, lang);
+  if (lang === "en") {
+    if (!lowest) return `${name} has no comparable App Store price yet.`;
+    const parts = [
+      `${name} has comparable App Store prices in ${board.prices.length} regions`,
+      `the cheapest is ${lowest.name} at ${lowest.display_price}, about ${dollars(lowest.usd)}`,
+    ];
+    if (highest && board.save_vs_highest !== null)
+      parts.push(`${board.save_vs_highest}% less than the most expensive, ${highest.name} (about ${dollars(highest.usd)})`);
+    if (us && board.save_vs_us !== null && lowest.code !== "us")
+      parts.push(`${board.save_vs_us}% less than the US (${us.display_price})`);
+    return parts.join("; ") + ".";
+  }
   if (!lowest) return `${name} 暂无可比较的 App Store 价格。`;
   const parts = [
     `${name} 在 ${board.prices.length} 个地区的 App Store 有可比价格`,
@@ -86,9 +143,14 @@ export function boardSummary(board: PlanBoard) {
   return parts.join("，") + "。";
 }
 
-export function homeMeta(list: AppsResponse | null): PageMeta {
-  const regions = list ? `${list.regions} 个地区` : "各地区";
+export function homeMeta(list: AppsResponse | null, lang: Lang = "zh"): PageMeta {
   const count = list?.apps.length || APP_COUNT;
+  if (lang === "en")
+    return {
+      title: `Where are ${leadingAppsEn(2)} and ${count - 2} more AI subscriptions cheapest on the App Store · ${SITE_NAME}`,
+      description: `Compare App Store subscription prices of ${count} AI apps, including ${leadingAppsEn(5)}, across ${list ? `${list.regions} regions` : "regions"}: local list prices converted to USD and CNY, with the cheapest region, the difference from the US and the real collection time.`,
+    };
+  const regions = list ? `${list.regions} 个地区` : "各地区";
   return {
     title: `${leadingApps(2)} 等 ${count} 款 AI 订阅哪个区 App Store 最便宜 · ${SITE_NAME}`,
     description: `对比 ${leadingApps(5)} 等 ${count} 款 AI 应用在 ${regions} App Store 的订阅价格，本币标价折算人民币与美元，标注最低价、相对美区价格和真实采集时间。`,
@@ -101,8 +163,18 @@ export function selectedBoard(detail: AppDetailResponse, planId?: string) {
   return detail.plans.find((b) => b.plan.id === detail.featured) ?? detail.plans[0] ?? null;
 }
 
-export function appMeta(detail: AppDetailResponse, planId?: string): PageMeta {
+export function appMeta(detail: AppDetailResponse, planId?: string, lang: Lang = "zh"): PageMeta {
   const board = selectedBoard(detail, planId);
+  if (lang === "en") {
+    if (!board)
+      return { title: `${detail.app.name} App Store prices · ${SITE_NAME}`, description: `${detail.app.name} has no registered plan yet.` };
+    return {
+      title: planId
+        ? `Where is ${planName(board.plan, lang)} cheapest · App Store prices by region · ${SITE_NAME}`
+        : `${detail.app.name} App Store subscription prices by region · ${SITE_NAME}`,
+      description: boardSummary(board, lang),
+    };
+  }
   if (!board)
     return { title: `${detail.app.name} App Store 价格 · ${SITE_NAME}`, description: `${detail.app.name} 暂无已登记套餐。` };
   return {
@@ -113,16 +185,28 @@ export function appMeta(detail: AppDetailResponse, planId?: string): PageMeta {
   };
 }
 
-export function regionsMeta(list: RegionsResponse): PageMeta {
+export function regionsMeta(list: RegionsResponse, lang: Lang = "zh"): PageMeta {
+  if (lang === "en")
+    return {
+      title: `AI subscription prices by App Store region · ${SITE_NAME}`,
+      description: `Subscription prices of ${appNames(lang)} in ${list.regions.length} App Store regions: local list prices with USD and CNY conversions, region by region.`,
+    };
   return {
     title: `各地区 App Store AI 订阅价格 · ${SITE_NAME}`,
     description: `${list.regions.length} 个地区的 App Store 中 ${APP_NAMES} 订阅价格，按地区查看本币标价与人民币折算。`,
   };
 }
 
-export function regionMeta(detail: RegionDetailResponse): PageMeta {
+export function regionMeta(detail: RegionDetailResponse, lang: Lang = "zh"): PageMeta {
   const region = detail.region;
   const listed = detail.apps.filter((a) => a.status !== "unavailable").map((a) => a.app.name);
+  if (lang === "en")
+    return {
+      title: `AI subscription prices in the ${region.name} App Store · ${SITE_NAME}`,
+      description: listed.length
+        ? `${listJoin(listed, lang)} subscription prices in the ${region.name} App Store (${region.currency}), with USD and CNY conversions, the difference from the US and each plan's global rank.`
+        : `The ${region.name} App Store currently offers none of ${appNames(lang)}.`,
+    };
   return {
     title: `${region.name} App Store AI 订阅价格 · ${SITE_NAME}`,
     description: listed.length
@@ -131,35 +215,54 @@ export function regionMeta(detail: RegionDetailResponse): PageMeta {
   };
 }
 
-export const aboutMeta = (): PageMeta => ({
-  title: `数据说明 · ${SITE_NAME}`,
-  description: `${SITE_NAME} 的 App Store 价格来源、采集方式、汇率与税费口径说明。`,
-});
+export const aboutMeta = (lang: Lang = "zh"): PageMeta =>
+  lang === "en"
+    ? {
+        title: `About the data · ${SITE_NAME}`,
+        description: `Where ${SITE_NAME}'s App Store prices come from, how they are collected, and how exchange rates and taxes are handled.`,
+      }
+    : {
+        title: `数据说明 · ${SITE_NAME}`,
+        description: `${SITE_NAME} 的 App Store 价格来源、采集方式、汇率与税费口径说明。`,
+      };
 
-export const changesMeta = (): PageMeta => ({
-  title: `App Store 价格动态 · AI 订阅调价记录 · ${SITE_NAME}`,
-  description: `${APP_NAMES} 在各地区 App Store 的订阅调价记录，按本币标价计算涨跌，保留原观察时间。`,
-});
+export const changesMeta = (lang: Lang = "zh"): PageMeta =>
+  lang === "en"
+    ? {
+        title: `App Store price changes · AI subscription price history · ${SITE_NAME}`,
+        description: `Recorded App Store subscription price changes of ${appNames(lang)} in every region, measured on local list prices, with the original observation times.`,
+      }
+    : {
+        title: `App Store 价格动态 · AI 订阅调价记录 · ${SITE_NAME}`,
+        description: `${APP_NAMES} 在各地区 App Store 的订阅调价记录，按本币标价计算涨跌，保留原观察时间。`,
+      };
 
 /** Plan names of a tier, monthly before yearly, without repeating a plan family. */
-export function tierPlanNames(res: TierResponse) {
+export function tierPlanNames(res: TierResponse, lang: Lang = "zh") {
   const boards = res.apps.flatMap((a) => a.plans);
-  const month = boards.filter((b) => b.plan.period === "month").map((b) => b.plan.label);
-  return month.length ? month : boards.map((b) => planName(b.plan));
+  const month = boards
+    .filter((b) => b.plan.period === "month")
+    .map((b) => (lang === "en" ? planLabelEn(b.plan.label) : b.plan.label));
+  return month.length ? month : boards.map((b) => planName(b.plan, lang));
 }
 
-export function tierMeta(res: TierResponse): PageMeta {
-  const names = tierPlanNames(res);
+export function tierMeta(res: TierResponse, lang: Lang = "zh"): PageMeta {
+  const names = tierPlanNames(res, lang);
+  if (lang === "en")
+    return {
+      title: `${tierLabel(res.tier, lang)} AI subscriptions side by side · App Store prices in one region · ${SITE_NAME}`,
+      description: `${tierSummary(res.tier, lang)}. Compare ${names.length ? listJoin(names, lang) : "the plans"} side by side in one App Store region and see each plan's cheapest region; monthly and yearly plans are compared separately, with real collection times.`,
+    };
   return {
     title: `${res.tier.name}档 AI 订阅横向对比 · 同一地区各家 App Store 价格 · ${SITE_NAME}`,
     description: `${res.tier.summary}。${names.length ? `把 ${names.join("、")} 放在同一地区` : "同一地区"}并排比较 App Store 标价，并列出每个套餐最便宜的地区；月付、年付分开比较，保留真实采集时间。`,
   };
 }
 
-export const notFoundMeta = (): PageMeta => ({
-  title: `页面不存在 · ${SITE_NAME}`,
-  description: "没有找到这个应用、套餐或地区。",
-});
+export const notFoundMeta = (lang: Lang = "zh"): PageMeta =>
+  lang === "en"
+    ? { title: `Page not found · ${SITE_NAME}`, description: "No such app, plan or region." }
+    : { title: `页面不存在 · ${SITE_NAME}`, description: "没有找到这个应用、套餐或地区。" };
 
 /** Paragraphs of the data notes, shown on the about page and below price tables. */
 export const DATA_NOTES: [string, string][] = [
@@ -192,3 +295,35 @@ export const DATA_NOTES: [string, string][] = [
     "能否在某个地区购买取决于 Apple 账户所在地区和付款方式。本站只记录公开标价，不提供换区、代充或账号服务。",
   ],
 ];
+
+export const DATA_NOTES_EN: [string, string][] = [
+  [
+    "Where the prices come from",
+    "We read the in-app purchase list on each region's public App Store product page and record a price after checking the region, app and plan name. Every price keeps its collection time and source link. No third-party or competitor data is used, and missing prices are never estimated.",
+  ],
+  [
+    "How USD and CNY are converted",
+    "Local list prices are converted to US dollars and Chinese yuan at public exchange rates, for comparison only; this is not the amount you will be charged. Bank spreads, card fees and gift card premiums are not included.",
+  ],
+  [
+    "Tax",
+    "According to Apple, App Store prices include tax in every region except the United States and Canada, where sales tax is added at checkout; those prices are marked \"excl. tax\". For Canada an estimated range with tax is shown from the published 5%–15% combined GST/HST and provincial rates; US state rates vary and are not estimated. Rankings always use list prices, never estimates. The App Store checkout shows the final amount.",
+  ],
+  [
+    "Which regions are left out of rankings",
+    "Prices are not ranked when the App Store does not offer the app, the page lacks the plan, the same plan shows several prices that need review, the last collection failed, or the price is more than 7 days old. Each of these is listed with its reason.",
+  ],
+  [
+    "Promotions and trials",
+    "When a plan is sold at several prices at once (a promotion or a trial entry, for example), only the standard subscription price is tracked. If the standard price and another entry disagree, the price is marked for review and not ranked; the actual charge is never guessed.",
+  ],
+  [
+    "Why Copilot lists Microsoft 365 plans",
+    "The subscriptions sold in the Microsoft Copilot app are Microsoft 365 Premium, Personal and Family, listed here under their in-app purchase names. When the same plan has different prices in different subscription groups it is marked for review and not ranked.",
+  ],
+  [
+    "Can I buy in another region",
+    "Whether you can buy in a region depends on your Apple Account's country or region and your payment method. This site only records public list prices and offers no region switching, top-up or account services.",
+  ],
+];
+export const DATA_NOTES_I18N: Dict<[string, string][]> = { zh: DATA_NOTES, en: DATA_NOTES_EN };

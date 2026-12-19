@@ -168,6 +168,45 @@ converted price, the difference from the US price of the same plan, the original
 observation time and the my-regions star. Desktop keeps the tables. Every word on a
 card comes from a `PriceCardText` object, so another language passes its own text.
 
+## Languages
+
+Chinese is the default and keeps the bare URLs; every public page is also served
+in English under `/en/` (`/en/`, `/en/apps/...`, `/en/regions/...`, `/en/tiers/...`,
+`/en/changes`, `/en/planner`, `/en/map/...`, `/en/developers`, `/en/data-health`,
+`/en/about`) with the same snapshot, rankings and observation times. `/en` redirects
+to `/en/` and `/en/tiers` to the default tier; `/en/feed.xml` is the English RSS.
+The API, CSV files, embeds and share images have one address and stay Chinese.
+
+`shared/i18n.ts` splits a path into its language and page path, builds the other
+language's address and prefixes page links (`localizeHref`, `localizeLinks`).
+UI text lives in small dictionaries next to the component that uses it
+(`Dict<T>`: a `zh` and an `en` object of the same type, so TypeScript catches a
+missing string); shared titles, descriptions and data notes are in
+`shared/app-store-meta.ts`. In the browser `web/lib/i18n.ts` reads the language
+once from the address (`LANG`); `Link` and `navigate` keep links in it, and the
+language switch in the header and sidebar loads the same page in the other
+language in full, so the server renders its text, metadata and data.
+
+The snapshot and the API keep their Chinese names. `shared/names-en.ts` holds the
+English region names (by code), tax notes, tier names and summaries (by id); plan
+labels only lose their Chinese billing suffix (`ChatGPT Plus 年付` → `ChatGPT Plus
+yearly`), and data-health reasons are translated from the fixed texts that
+`healthResponse` writes. `localize(value, "en")` applies these to a snapshot or
+any API response without touching prices, codes, times or order. English pages are
+built from the localized snapshot, and the browser localizes every API read, so
+both show the same words (a test checks they match). A new region or tier needs its
+English name there; tests fail without it.
+
+English pages convert to US dollars by default (the toggle remembers each
+language's choice separately), show observation times in UTC instead of UTC+8 and
+put USD before CNY in server tables. Every page in both languages prints
+`<html lang>`, a canonical of its own address and `hreflang` alternates (`zh-CN`,
+`en`, and `x-default` pointing at the Chinese page); the sitemap lists both
+languages with the same alternates, and JSON-LD on English pages uses English names,
+`inLanguage: "en"` and `/en/` URLs while offers keep local list prices and
+observation times. Share images are drawn in Chinese only: English pages point
+`og:image` at the Chinese page's image (no new image routes).
+
 ## Installable app
 
 `/manifest.webmanifest` and its icons (`/icons/icon-192.png`, `icon-512.png`,
@@ -198,6 +237,7 @@ keep `/assets/*` as immutable. Current browsers install the site without one.
 | `/about` | Data source and rules |
 | `/apps/{app}/og.png`, `/apps/{app}/{plan}/og.png`, `/tiers/{tier}/og.png` | Share image (1200×630 PNG) of that page; `?v=` is the card version |
 | `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
+| `/en/...` | The same pages in English (`/en/`, `/en/apps/...`, …) and `/en/feed.xml`; see Languages |
 
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301
 redirects. Unknown paths return the app shell with a real 404 and `noindex`.

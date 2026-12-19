@@ -14,6 +14,8 @@ import type { RankedPrice } from "../../shared/app-prices";
 import { beijingTime, money, signedPercent } from "../../shared/app-store-meta";
 import { regionFlag } from "../../shared/region-flag";
 import { Link } from "./link";
+import { formatTime, type Dict } from "../../shared/i18n";
+import { LANG } from "../lib/i18n";
 
 export type PriceCardText = {
   /** Difference from the US price of the same plan, e.g. "比美区 -12%". */
@@ -52,13 +54,32 @@ export const PRICE_CARD_TEXT: PriceCardText = {
   time: beijingTime,
 };
 
+export const PRICE_CARD_TEXTS: Dict<PriceCardText> = {
+  zh: PRICE_CARD_TEXT,
+  en: {
+    vsUs: (percent) => `${percent} vs US`,
+    usBase: "US baseline",
+    noUs: "No comparable US price",
+    rank: (rank, total) => `${rank} of ${total}`,
+    observed: "Collected",
+    lowest: "Lowest",
+    highest: "Highest",
+    excludesTax: "excl. tax",
+    openStore: "Open this region's App Store page",
+    mine: " (my region)",
+    time: (iso) => formatTime(iso, "en"),
+  },
+};
+/** Card text in the page's language. */
+const TEXT = PRICE_CARD_TEXTS[LANG];
+
 export type CardCurrency = "CNY" | "USD";
 
 export const cardAmount = (price: RankedPrice, currency: CardCurrency) =>
   money(currency === "USD" ? price.usd : price.cny, currency);
 
 /** Tone and words for the difference from the US. */
-export function vsUsLabel(price: Pick<RankedPrice, "code" | "vs_us">, text: PriceCardText = PRICE_CARD_TEXT) {
+export function vsUsLabel(price: Pick<RankedPrice, "code" | "vs_us">, text: PriceCardText = TEXT) {
   if (price.code === "us") return { label: text.usBase, tone: undefined };
   if (price.vs_us === null) return { label: text.noUs, tone: undefined };
   return {
@@ -68,7 +89,7 @@ export function vsUsLabel(price: Pick<RankedPrice, "code" | "vs_us">, text: Pric
 }
 
 /** Flag, linked region name and currency. */
-export function RegionLabel({ price, mine, text = PRICE_CARD_TEXT }: {
+export function RegionLabel({ price, mine, text = TEXT }: {
   price: Pick<RankedPrice, "code" | "name" | "currency">;
   mine?: boolean;
   text?: PriceCardText;
@@ -101,7 +122,7 @@ export function PriceCard({
   mine,
   base,
   showMark = true,
-  text = PRICE_CARD_TEXT,
+  text = TEXT,
 }: {
   price: RankedPrice;
   currency: CardCurrency;
