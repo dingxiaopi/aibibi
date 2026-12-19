@@ -58,8 +58,8 @@
   display: grid;
   gap: 4px;
   width: 100%;
-  max-width: 980px;
-  margin: 0 auto;
+  max-width: 780px;
+  margin: 4px auto 0;
 }
 .map-tile {
   display: flex;
@@ -127,6 +127,13 @@
   background: radial-gradient(circle, var(--map-none) 1px, var(--map-land) 1.5px) 0 0 / 6px 6px;
   border: 1px dashed var(--map-none);
   color: var(--muted);
+}
+/* Keep labels readable over the hatch and dot patterns. */
+.map-tile[data-kind="unavailable"] span,
+.map-tile[data-kind="none"] span {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--map-land);
 }
 /* The US is the baseline. */
 .map-tile[data-base] {
