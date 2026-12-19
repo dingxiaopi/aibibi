@@ -12,7 +12,7 @@ import yoga from "satori/yoga.wasm";
 import resvg from "@resvg/resvg-wasm/index_bg.wasm";
 import { ogCard, ogImagePath, ogPage, ogVersion, OG_FILE, type OgCard } from "../../shared/og-card";
 import { SITE_LOGO } from "../../shared/site";
-import { loadSnapshot } from "../official-data";
+import { loadSnapshot, snapshotNow } from "../official-data";
 import { initRenderer, renderCard, OG_FONT_DIR, OG_FONTS, type OgAssets } from "./render";
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -74,7 +74,7 @@ export async function ogImage(request: Request, env: Env, ctx: ExecutionContext)
   const url = new URL(request.url);
   const page = ogPage(url.pathname);
   const data = await loadSnapshot(env);
-  const card = page ? ogCard(data, page, Date.now()) : null;
+  const card = page ? ogCard(data, page, snapshotNow(data)) : null;
   if (!page || !card)
     return new Response("Not found", {
       status: 404,

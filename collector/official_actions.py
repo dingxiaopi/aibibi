@@ -32,11 +32,56 @@ def fresh(stamp, started_at):
     return moment.tzinfo is not None and started_at <= moment <= datetime.now(timezone.utc)
 
 
-def assess(result, scope, started_at):
+MISSING = 'missing'
+
+
+def known_gaps(previous):
+    """Pages the last accepted snapshot recorded as unreadable, with the reason.
+
+    A failed page keeps its error text; a page that was read but where no registered
+    plan was found (every plan missing) is recorded as MISSING.
+    """
+    gaps = {(f['app'], f['region']): f.get('error', '') for f in previous.get('failures', [])
+            if f.get('channel', 'ios') == 'ios'}
+    statuses = {}
+    for row in previous.get('prices', []):
+        if row.get('channel', 'ios') == 'ios':
+            statuses.setdefault((row['app'], row['region']), set()).add(row.get('status'))
+    for key, seen in statuses.items():
+        if seen == {MISSING} and key not in gaps:
+            gaps[key] = MISSING
+    return gaps
+
+
+def repeated_gaps(result, scope, gaps, started_at):
+    """Pages in scope that failed again exactly as the last accepted snapshot recorded.
+
+    Only the same app, region and reason qualify: a different error, a new failure or a
+    page that was readable last time is real breakage and still counts against the gate.
+    """
+    errors = {(f['app'], f['region']): f.get('error', '') for f in result['failures']}
+    rows = {}
+    for row in result['prices']:
+        if fresh(row.get('observed_at'), started_at):
+            rows.setdefault((row['app'], row['region']), set()).add(row.get('status'))
+    repeated = set()
+    for key in scope & set(gaps):
+        if gaps[key] == MISSING:
+            if key not in errors and rows.get(key) == {MISSING}:
+                repeated.add(key)
+        elif key in errors and errors[key] == gaps[key]:
+            repeated.add(key)
+    return repeated
+
+
+def assess(result, scope, started_at, known=frozenset()):
     """Count pages checked in this run: fresh prices or a fresh "not listed here" answer.
 
     Retained, stale or unrelated rows never count. Each app must pass on its own.
+    Pages in `known` (see repeated_gaps) are left out of the gate and listed separately.
     """
+    known = set(known) & scope
+    scope = scope - known
     failed = {(f['app'], f['region']) for f in result['failures']}
     usable = set()
     for row in result['prices']:
@@ -53,8 +98,11 @@ def assess(result, scope, started_at):
     groups = [{'app': a, 'successful_regions': counts[a], 'requested_regions': n,
                'passed': counts[a] / n >= 0.8} for a, n in sorted(totals.items())]
     errors = [f for f in result['failures'] if (f['app'], f['region']) in scope]
-    return {'accepted': bool(groups) and all(g['passed'] for g in groups), 'groups': groups,
-            'successful_sources': len(usable), 'requested_sources': len(scope), 'failures': errors}
+    report = {'accepted': bool(groups) and all(g['passed'] for g in groups), 'groups': groups,
+              'successful_sources': len(usable), 'requested_sources': len(scope), 'failures': errors}
+    if known:
+        report['known_failures'] = [{'app': a, 'region': r} for a, r in sorted(known)]
+    return report
 
 
 def run(previous, regions, **kwargs):
@@ -169,7 +217,11 @@ def main():
             raise ValueError(unreadable)
         result = run(previous, regions, fx=fx_rates(),
                      progress=lambda app, region, status: print(f'{app}/{region}: {status}', flush=True))
-        report.update(assess(result, scope, started))
+        # A probe is a quick health check: a page that fails exactly as the last accepted
+        # snapshot already recorded (e.g. Poe has no in-app purchase list in ph) is not new
+        # breakage. Collection keeps the full gate, where such pages count as failed.
+        known = repeated_gaps(result, scope, known_gaps(previous), started) if args.mode == 'probe' else set()
+        report.update(assess(result, scope, started, known))
         write_json(args.output_dir / 'snapshot.json', result)
         differences = diff_report.diff(previous, result, args.change_threshold)
         diff_report.write(differences, args.output_dir)
@@ -181,9 +233,12 @@ def main():
     write_json(args.output_dir / 'report.json', report)
     set_output('held', 'true' if report['held'] else 'false')
     summary = f"App Store prices: {args.mode}\n\n"
-    summary += f"Accepted: {report['accepted']}; checked pages: {report.get('successful_sources', 0)}/{len(scope)}.\n\n"
+    summary += f"Accepted: {report['accepted']}; checked pages: {report.get('successful_sources', 0)}/{report.get('requested_sources', len(scope))}.\n\n"
     for group in report.get('groups', []):
         summary += f"- {group['app']}: {group['successful_regions']}/{group['requested_regions']} regions\n"
+    if report.get('known_failures'):
+        summary += ('\nAlready recorded in the last accepted snapshot with the same reason, not counted: '
+                    + ', '.join(f"{k['app']}/{k['region']}" for k in report['known_failures']) + '\n')
     summary += '\nProbe never saves the durable snapshot. Collection requires at least 80% freshly checked regions for every app. Publish mode pushes the saved snapshot to the site.\n'
     if report['held']:
         summary += ('\nHeld: the difference report lists anomalies, so this collection is not published. '

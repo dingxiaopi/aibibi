@@ -10,6 +10,7 @@ import { json, body } from "./auth";
 import { hash, now } from "./domain";
 import { officialBody, officialVersion, saveOfficial } from "./repo/official_snapshot";
 import { historyStatements } from "./price-history";
+import { DEMO_MODE } from "../shared/site";
 
 const CHECK_MS = 60_000;
 const MAX_BYTES = 2_000_000;
@@ -49,6 +50,14 @@ export async function loadSnapshot(env: Env): Promise<Snapshot> {
     }));
   return snapshot;
 }
+
+/**
+ * The time prices are judged against (fresh or older than the stale limit).
+ * A demo shows the bundled sample snapshot as it was when collected, so it
+ * does not turn stale a week after the snapshot was committed. Observation
+ * times are shown unchanged; only the reference time differs.
+ */
+export const snapshotNow = (data: Snapshot) => (DEMO_MODE ? Date.parse(data.collected_at) : Date.now());
 
 /** Collector push. Older snapshots are refused so a delayed run cannot roll prices back. */
 export async function ingestSnapshot(request: Request, env: Env) {

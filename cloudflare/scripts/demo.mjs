@@ -33,6 +33,8 @@ try {
   run("npm", ["run", "web:build"]);
   if (!prepareOnly) {
     console.log(`Demo: http://127.0.0.1:${port} (bundled App Store snapshot, isolated database${plain ? ", no demo notice" : ", noindex"})`);
+    // The demo judges freshness as of the snapshot's collection; --plain uses the real clock like production.
+    if (plain) console.log("--plain uses the real clock: prices observed more than 7 days ago are shown as stale.");
     const child = spawn(process.execPath, ["scripts/wrangler.mjs", "dev", "--local", "--port", String(port), "--persist-to", persist],
       { cwd: fromRoot("cloudflare"), env, stdio: "inherit" });
     for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { workerScript } from "./helpers/worker";
+import { FIXTURE_NOW, workerScript } from "./helpers/worker";
 import bundled from "../shared/official-prices.json" with { type: "json" };
 import { appDetail, appsResponse, regionDetail, regionsResponse, type Snapshot } from "../shared/app-prices";
 import { tierResponse, TIERS } from "../shared/plan-tiers";
@@ -20,7 +20,7 @@ import { shareCard, weeklyCard } from "../shared/share-card";
 import { PRICE_CARD_TEXTS, PriceCard } from "../web/components/price-card";
 
 const data = bundled as unknown as Snapshot;
-const NOW = Date.parse(data.collected_at) + 3_600_000;
+const NOW = FIXTURE_NOW;
 const CJK = /[\u4e00-\u9fff]/;
 const config = JSON.parse(readFileSync(new URL("../../config/app-store.json", import.meta.url), "utf8"));
 
@@ -164,7 +164,8 @@ before(async () => {
   mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
-      script: await workerScript(),
+      // The bundled snapshot is read as of its collection, whatever today's date is.
+      script: await workerScript(undefined, { now: FIXTURE_NOW }),
       compatibilityDate: "2026-10-13",
       compatibilityFlags: ["nodejs_compat"],
       d1Databases: { DB: crypto.randomUUID() },
