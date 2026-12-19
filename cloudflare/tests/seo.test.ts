@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { workerScript } from "./helpers/worker";
+import { FIXTURE_NOW, workerScript } from "./helpers/worker";
 import { safeJson, escapeHtml } from "../src/seo/content";
 
 const asset =
@@ -14,7 +14,8 @@ async function worker(bindings: Record<string, string>) {
   const instance = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
-      script: await workerScript(),
+      // The bundled snapshot is read as of its collection, whatever today's date is.
+      script: await workerScript(undefined, { now: FIXTURE_NOW }),
       compatibilityDate: "2026-10-13",
       compatibilityFlags: ["nodejs_compat"],
       d1Databases: { DB: crypto.randomUUID() },

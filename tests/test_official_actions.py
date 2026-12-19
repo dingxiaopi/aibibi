@@ -10,7 +10,8 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from collector.official_actions import assess, failed_regions, held, main, publish, run, scope_for
+from collector.official_actions import (assess, failed_regions, held, known_gaps, main, publish, repeated_gaps, run,
+                                       scope_for)
 from collector.official_prices import APPS, REGIONS
 
 
@@ -157,6 +158,119 @@ class ActionsMainTests(unittest.TestCase):
         code, report, output, _ = self.collect(env, self.previous)
         self.assertEqual((code, report['held']), (0, True))
         self.assertIn('held=true', output)
+
+
+NO_LIST = '页面没有应用内购买列表'
+
+
+class KnownGapTests(unittest.TestCase):
+    def setUp(self):
+        self.started = datetime.now(timezone.utc).replace(microsecond=0)
+        self.stamp = self.started.isoformat()
+        self.scope = {(a, r) for a in ('chatgpt', 'poe') for r in ('us', 'ph')}
+        self.previous = {
+            'failures': [{'app': 'poe', 'region': 'ph', 'channel': 'ios', 'error': NO_LIST},
+                         {'app': 'claude', 'region': 'ph', 'channel': 'web', 'error': 'web'}],
+            'prices': [{'app': 'chatgpt', 'region': 'ph', 'plan': p, 'status': 'missing', 'channel': 'ios'}
+                       for p in ('plus-month', 'pro-month')]
+                      + [{'app': 'poe', 'region': 'us', 'plan': 'x', 'status': 'ok', 'channel': 'ios'},
+                         {'app': 'poe', 'region': 'us', 'plan': 'y', 'status': 'missing', 'channel': 'ios'}],
+        }
+
+    def result(self, failures=(), ph_status='missing'):
+        prices = [{'app': a, 'region': 'us', 'plan': 'x', 'status': 'ok', 'observed_at': self.stamp}
+                  for a in ('chatgpt', 'poe')]
+        prices += [{'app': 'chatgpt', 'region': 'ph', 'plan': p, 'status': ph_status, 'observed_at': self.stamp}
+                   for p in ('plus-month', 'pro-month')]
+        return {'prices': prices, 'failures': list(failures), 'unavailable': []}
+
+    def test_known_gaps_are_failed_pages_and_pages_where_every_plan_was_missing(self):
+        self.assertEqual(known_gaps(self.previous), {('poe', 'ph'): NO_LIST, ('chatgpt', 'ph'): 'missing'})
+        self.assertEqual(known_gaps({}), {})
+
+    def test_only_the_same_page_failing_for_the_same_reason_is_excused(self):
+        gaps = known_gaps(self.previous)
+        again = self.result([{'app': 'poe', 'region': 'ph', 'error': NO_LIST}])
+        self.assertEqual(repeated_gaps(again, self.scope, gaps, self.started), {('poe', 'ph'), ('chatgpt', 'ph')})
+        other = self.result([{'app': 'poe', 'region': 'ph', 'error': 'HTTP Error 403: Forbidden'}], ph_status='ok')
+        self.assertEqual(repeated_gaps(other, self.scope, gaps, self.started), set())
+        moved = self.result([{'app': 'poe', 'region': 'us', 'error': NO_LIST}])
+        self.assertEqual(repeated_gaps(moved, self.scope, gaps, self.started), {('chatgpt', 'ph')})
+        self.assertEqual(repeated_gaps(again, {('poe', 'us')}, gaps, self.started), set())
+
+    def test_excused_pages_leave_the_gate_but_new_failures_still_fail_it(self):
+        failure = {'app': 'poe', 'region': 'ph', 'error': NO_LIST}
+        result = self.result([failure], ph_status='ok')
+        self.assertFalse(assess(result, self.scope, self.started)['accepted'])
+        report = assess(result, self.scope, self.started, {('poe', 'ph')})
+        self.assertTrue(report['accepted'])
+        self.assertEqual(report['known_failures'], [{'app': 'poe', 'region': 'ph'}])
+        self.assertEqual((report['successful_sources'], report['requested_sources']), (3, 3))
+        broken = self.result([failure, {'app': 'chatgpt', 'region': 'us', 'error': 'timed out'}], ph_status='ok')
+        broken['prices'] = [r for r in broken['prices'] if (r['app'], r['region']) != ('chatgpt', 'us')]
+        self.assertFalse(assess(broken, self.scope, self.started, {('poe', 'ph')})['accepted'])
+
+
+class ProbeMainTests(unittest.TestCase):
+    """Probe us,ph against a previous snapshot that already records Poe without an in-app list in ph."""
+
+    def setUp(self):
+        old = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec='seconds')
+        rows = [{'app': a['id'], 'plan': a['featured'], 'region': r, 'status': 'ok', 'channel': 'ios',
+                 'price': 20.0, 'currency': 'USD', 'display_price': '$20.00', 'observed_at': old,
+                 'source_url': 'https://apps.apple.com/x'} for a in APPS for r in ('us', 'ph')
+                if (a['id'], r) != ('poe', 'ph')]
+        self.previous = {
+            'schema_version': 2, 'collected_at': old,
+            'apps': [{'id': a['id'], 'name': a['name']} for a in APPS],
+            'plans': [{'app': a['id'], 'id': a['featured'], 'label': a['featured'], 'period': 'month'} for a in APPS],
+            'regions': [{'code': 'us', 'name': '美国', 'currency': 'USD'}, {'code': 'ph', 'name': '菲律宾', 'currency': 'USD'}],
+            'prices': rows, 'unavailable': [], 'unmatched': {},
+            'failures': [{'app': 'poe', 'region': 'ph', 'channel': 'ios', 'error': NO_LIST,
+                          'attempted_at': old, 'source_url': 'https://apps.apple.com/ph/app/x'}],
+        }
+
+    def probe(self, failures, mode='probe'):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / 'previous.json').write_text(json.dumps(self.previous))
+            started = datetime.now(timezone.utc).replace(microsecond=0)
+
+            def fake(prev, regions, **kw):
+                stamp = started.isoformat()
+                broken = {(f['app'], f['region']) for f in failures}
+                prices = [{**p, 'observed_at': stamp, 'stale': False} for p in prev['prices']
+                          if (p['app'], p['region']) not in broken]
+                return {**prev, 'collected_at': stamp, 'prices': prices,
+                        'failures': [{**f, 'channel': 'ios', 'attempted_at': stamp} for f in failures]}
+
+            argv = ['official_actions', '--mode', mode, '--regions', 'us,ph',
+                    '--previous', str(tmp / 'previous.json'), '--output-dir', str(tmp / 'out')]
+            stdout = io.StringIO()
+            with patch.object(sys, 'argv', argv), patch.dict(os.environ, {'GITHUB_OUTPUT': '', 'GITHUB_STEP_SUMMARY': ''}), \
+                    patch('collector.official_actions.run', side_effect=fake), \
+                    patch('collector.official_actions.fx_rates', return_value={}), patch('sys.stdout', new=stdout):
+                code = main()
+            return code, json.loads((tmp / 'out/report.json').read_text()), stdout.getvalue()
+
+    def test_probe_passes_when_poe_ph_fails_as_already_recorded(self):
+        code, report, summary = self.probe([{'app': 'poe', 'region': 'ph', 'error': NO_LIST}])
+        self.assertEqual(code, 0)
+        self.assertEqual(report['known_failures'], [{'app': 'poe', 'region': 'ph'}])
+        self.assertIn('poe/ph', summary)
+
+    def test_probe_still_fails_on_a_new_reason_or_a_new_page(self):
+        code, report, _ = self.probe([{'app': 'poe', 'region': 'ph', 'error': 'HTTP Error 403: Forbidden'}])
+        self.assertEqual(code, 1)
+        self.assertNotIn('known_failures', report)
+        code, _, _ = self.probe([{'app': 'poe', 'region': 'ph', 'error': NO_LIST},
+                                 {'app': 'chatgpt', 'region': 'ph', 'error': NO_LIST}])
+        self.assertEqual(code, 1)
+
+    def test_collect_keeps_the_full_gate(self):
+        code, report, _ = self.probe([{'app': 'poe', 'region': 'ph', 'error': NO_LIST}], mode='collect')
+        self.assertEqual(code, 1)
+        self.assertNotIn('known_failures', report)
 
 
 if __name__ == '__main__':

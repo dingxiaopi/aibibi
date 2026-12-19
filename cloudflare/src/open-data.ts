@@ -10,7 +10,7 @@ import { appDetail, type PlanBoard } from "../shared/app-prices";
 import { beijingTime, dollars, planName, selectedBoard, yuan } from "../shared/app-store-meta";
 import { csvExport, csvPath, EMBED, embedOptions, embedQuery, type EmbedOptions } from "../shared/open-data";
 import { DEMO_MODE, SITE_NAME, siteOrigin } from "../shared/site";
-import { loadSnapshot } from "./official-data";
+import { loadSnapshot, snapshotNow } from "./official-data";
 import { escapeHtml } from "./seo/content";
 
 export const openDataPath = (path: string) => csvPath(path) || EMBED.test(path);
@@ -31,7 +31,7 @@ async function csv(request: Request, env: Env, url: URL) {
   // Files take no parameters; one address per file keeps the edge cache small.
   if (url.search) return Response.redirect(new URL(url.pathname, url).href, 301);
   const data = await loadSnapshot(env);
-  const file = csvExport(data, url.pathname, Date.now());
+  const file = csvExport(data, url.pathname, snapshotNow(data));
   const common = {
     "Access-Control-Allow-Origin": "*",
     "X-Content-Type-Options": "nosniff",
@@ -96,7 +96,7 @@ function widget(origin: string, board: PlanBoard, app: { id: string; name: strin
 async function embed(request: Request, env: Env, url: URL) {
   const [, appId, planId] = EMBED.exec(url.pathname)!;
   const data = await loadSnapshot(env);
-  const detail = appDetail(data, appId, Date.now());
+  const detail = appDetail(data, appId, snapshotNow(data));
   const board = detail && selectedBoard(detail, planId);
   const html = {
     "Content-Type": "text/html; charset=utf-8",

@@ -59,7 +59,7 @@ import {
   type Lang,
 } from "../../shared/i18n";
 import { localize } from "../../shared/names-en";
-import { loadSnapshot } from "../official-data";
+import { loadSnapshot, snapshotNow } from "../official-data";
 import { readChanges, readHistory } from "../price-history";
 import type { ChangesResponse, PriceHistoryResponse } from "../../shared/price-history";
 import { escapeHtml, safeJson } from "./content";
@@ -572,7 +572,7 @@ export async function renderAppStore(request: Request, env: Env) {
   const snapshot = await loadSnapshot(env);
   const data = localize(snapshot, lang);
   const origin = siteOrigin(url.origin);
-  const now = Date.now();
+  const now = snapshotNow(snapshot);
   const page = buildPage(data, path, now, origin, url.searchParams, lang, snapshot);
   if (page.history) {
     const history = await readHistory(env, data, page.history.app, page.history.plan);

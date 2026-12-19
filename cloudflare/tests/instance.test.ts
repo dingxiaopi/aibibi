@@ -4,7 +4,8 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync, readdirSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { workerScript } from "./helpers/worker";
+import { FIXTURE_NOW, workerScript } from "./helpers/worker";
+import type { AppDetailResponse } from "../shared/app-prices";
 // @ts-expect-error Shared CLI modules are plain JavaScript.
 import { loadSiteConfig } from "../scripts/lib/instance.mjs";
 
@@ -67,5 +68,48 @@ test("demo instances render the bundled App Store snapshot but are never indexed
     assert.equal(await (await mf.dispatchFetch("https://demo.test/robots.txt")).text(), "User-agent: *\nDisallow: /\n");
   } finally {
     await mf.dispose();
+  }
+});
+
+/** A Worker over the bundled snapshot whose clock reads `now`. */
+async function snapshotWorker(site: Record<string, unknown>, now: number) {
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: await workerScript(site, { now }),
+    compatibilityDate: "2026-10-13", compatibilityFlags: ["nodejs_compat"],
+    d1Databases: { DB: crypto.randomUUID() }, bindings: { PUBLIC_SITE: "true" },
+    serviceBindings: { ASSETS: async () => new Response('<html><head><title>default</title></head><body><div id="root"></div></body></html>',
+      { headers: { "Content-Type": "text/html" } }) },
+    outboundService: async () => { throw Error("No live store access in demo tests"); },
+  }));
+  const db = await mf.getD1Database("DB");
+  for (const file of readdirSync("migrations").filter((f) => f.endsWith(".sql")).sort())
+    await db.exec(readFileSync(`migrations/${file}`, "utf8").replace(/^--.*$/gm, "").replace(/\n/g, " "));
+  return mf;
+}
+const reasons = (detail: AppDetailResponse) =>
+  new Set(detail.plans.flatMap((board) => board.excluded.map((e) => e.reason)));
+const counted = (detail: AppDetailResponse) => detail.plans.reduce((sum, board) => sum + board.prices.length, 0);
+
+test("a demo judges the bundled snapshot as of its collection, even long after it was committed", async () => {
+  const later = FIXTURE_NOW + 60 * 86_400_000;
+  const demo = await snapshotWorker({ demo: true }, later);
+  const live = await snapshotWorker({ demo: false }, later);
+  try {
+    const shown = await (await demo.dispatchFetch("https://demo.test/api/apps/chatgpt")).json() as AppDetailResponse;
+    assert.ok(counted(shown) > 0);
+    assert.ok(!reasons(shown).has("stale"));
+    // Observation times are the original ones, not moved to the reference time.
+    const bundled = JSON.parse(readFileSync("shared/official-prices.json", "utf8"));
+    const original = new Set(bundled.prices.map((p: { observed_at: string }) => p.observed_at));
+    for (const board of shown.plans) for (const price of board.prices) assert.ok(original.has(price.observed_at), price.observed_at);
+    const page = await (await demo.dispatchFetch("https://demo.test/planner?tier=main")).text();
+    assert.doesNotMatch(page, /过期/);
+    // A normal site keeps using the real clock: the same snapshot is stale two months later.
+    const old = await (await live.dispatchFetch("https://live.test/api/apps/chatgpt")).json() as AppDetailResponse;
+    assert.equal(counted(old), 0);
+    assert.ok(reasons(old).has("stale"));
+  } finally {
+    await demo.dispose();
+    await live.dispose();
   }
 });

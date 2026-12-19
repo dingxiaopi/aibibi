@@ -18,7 +18,7 @@ import { usePreference } from "@/components/region-picker";
 import "./site-layout.css";
 
 const zh = {
-  demo: "演示模式：本地运行，价格来自仓库内置的 App Store 快照。",
+  demo: "演示模式：本地运行，价格是仓库内置的 App Store 示例快照，不是当前价格；是否过期按快照采集时间判断。",
   expand: "展开导航",
   collapse: "收起导航",
   theme: "切换明暗主题",
@@ -35,7 +35,7 @@ const zh = {
   meta: (regions: number, at: string) => `收录 ${regions} 个地区 · App Store 价格采集于 ${at}`,
 };
 const en: typeof zh = {
-  demo: "Demo mode: running locally with the App Store snapshot bundled in the repository.",
+  demo: "Demo mode: running locally with sample App Store prices bundled in the repository, not current prices; freshness is judged as of the snapshot's collection time.",
   expand: "Expand navigation",
   collapse: "Collapse navigation",
   theme: "Toggle light and dark theme",
