@@ -157,6 +157,32 @@ it needs the Workers Paid CPU limit; the pages themselves do not depend on it.
 `npm run og:fonts` rebuilds the font subsets after a new region, app, plan or tier
 name adds Chinese characters (tests report missing glyphs).
 
+## Phones
+
+Below 640px (`NARROW_QUERY` in `web/lib/use-media.ts`) the plan and app rankings,
+the app's plan-by-region matrix, the region page's plans and the tier page's
+cheapest regions render as cards (`web/components/price-card.tsx`) instead of wide
+rows and tables: region with its emoji flag (`shared/region-flag.ts`, built from the
+region code, no images), the local list price linking to its App Store page, the
+converted price, the difference from the US price of the same plan, the original
+observation time and the my-regions star. Desktop keeps the tables. Every word on a
+card comes from a `PriceCardText` object, so another language passes its own text.
+
+## Installable app
+
+`/manifest.webmanifest` and its icons (`/icons/icon-192.png`, `icon-512.png`,
+`maskable-512.png`) are generated at build time from the site configuration and
+its SVG favicon (`shared/web-manifest.ts`, the `web-app-manifest` plugin in
+`vite.config.ts`), so each installation gets its own name and icons. The page
+head links the manifest, the existing `apple-touch-icon.png` and a `theme-color`
+that follows the site's light or dark theme.
+
+There is no service worker. Prices must come from the network with their
+observation times under the Worker's edge cache rules; a worker that cached HTML
+or `/api/*` could show old prices offline, and one that cached only the hashed
+assets would add an update lifecycle for little gain, since browsers already
+keep `/assets/*` as immutable. Current browsers install the site without one.
+
 ## Pages and URLs
 
 | Path | Content |

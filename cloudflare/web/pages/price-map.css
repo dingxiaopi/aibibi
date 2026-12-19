@@ -393,3 +393,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Phones: tiles are about 20px wide, so the codes and markers must fit inside. */
+@media (max-width: 640px) {
+  .map-tile-code {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .map-tile[data-kind="unavailable"] span,
+  .map-tile[data-kind="none"] span {
+    padding: 0 1px;
+  }
+  .map-tile[data-base] {
+    border-width: 1px;
+    border-style: dashed;
+  }
+}

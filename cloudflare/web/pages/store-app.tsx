@@ -34,6 +34,9 @@ import { recentChanges } from "../../shared/price-history";
 import { NotFound } from "./store-not-found";
 import { MyRegionsBoard } from "@/components/my-regions";
 import { mineFirst, useMyRegions } from "../lib/my-regions";
+import { useNarrow } from "../lib/use-media";
+import { MyRegionStar } from "@/components/my-region-star";
+import { RegionLabel, vsUsLabel } from "@/components/price-card";
 import "./app-store.css";
 
 type View = "regions" | "plans" | "history";
@@ -258,6 +261,7 @@ function RegionView({
 function PlanView({ data, currency }: { data: AppDetailResponse; currency: Currency }) {
   const [query, setQuery] = React.useState("");
   const { codes: mine } = useMyRegions();
+  const narrow = useNarrow();
   const featured = data.plans.find((b) => b.plan.id === data.featured) ?? data.plans[0];
   const regions = new Map<string, { code: string; name: string; currency: string }>();
   for (const board of [featured, ...data.plans])
@@ -283,6 +287,66 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
       <p className="store-caption">
         {mine.length > 0 ? "你收藏的地区排在最前，其余" : ""}按 {planName(featured.plan)} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。
       </p>
+      {narrow ? (
+        <ul className="price-cards">
+          {rows.map((region) => {
+            const prices = data.plans.map((b) => b.prices.find((p) => p.code === region.code));
+            // One shared observation time goes in the footer; differing times stay on each plan.
+            const times = [...new Set(prices.flatMap((p) => (p ? [p.observed_at] : [])))];
+            return (
+              <li key={region.code}>
+                <article className="price-card plan-matrix-card" data-mine={mine.includes(region.code) || undefined}>
+                  <header>
+                    <div className="price-card-title">
+                      <RegionLabel price={region} mine={mine.includes(region.code)} />
+                    </div>
+                    <MyRegionStar code={region.code} name={region.name} />
+                  </header>
+                  <dl>
+                    {data.plans.map((b, index) => {
+                      const price = prices[index];
+                      const vs = price && vsUsLabel(price);
+                      return (
+                        <div key={b.plan.id} data-mark={price?.mark ?? undefined}>
+                          <dt>
+                            <Link href={`/apps/${data.app.id}/${b.plan.id}`}>{b.plan.label}</Link>
+                            {!b.plan.label.includes("年付") && <small>{b.plan.period === "year" ? "年付" : "月付"}</small>}
+                          </dt>
+                          <dd>
+                            {price ? (
+                              <>
+                                <b>{converted(price, currency)}</b>
+                                <span>
+                                  <a href={price.source_url} target="_blank" rel="noreferrer" className="price-card-local">
+                                    {price.display_price}
+                                  </a>
+                                  <span className="price-card-vs" data-tone={vs?.tone}>
+                                    {vs?.label}
+                                  </span>
+                                </span>
+                                {times.length > 1 && (
+                                  <time dateTime={price.observed_at}>{beijingTime(price.observed_at)}</time>
+                                )}
+                              </>
+                            ) : (
+                              <span className="store-none">—</span>
+                            )}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  {times.length === 1 && (
+                    <footer className="price-card-meta">
+                      <time dateTime={times[0]}>采集于 {beijingTime(times[0])}</time>
+                    </footer>
+                  )}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
       <div className="store-table-wrap">
         <table className="store-matrix">
           <thead>
@@ -323,6 +387,7 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }

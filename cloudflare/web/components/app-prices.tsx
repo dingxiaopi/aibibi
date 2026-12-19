@@ -10,6 +10,8 @@ import { REASON_NAMES, type Currency } from "../lib/app-store";
 import { withTax } from "../../shared/region-tax";
 import { useMyRegions } from "../lib/my-regions";
 import { MyRegionStar } from "@/components/my-region-star";
+import { PriceCard } from "@/components/price-card";
+import { useNarrow } from "../lib/use-media";
 
 export const converted = (price: RankedPrice, currency: Currency) =>
   money(currency === "USD" ? price.usd : price.cny, currency);
@@ -182,10 +184,69 @@ export function PriceRanking({
   const [selected, setSelected] = React.useState<string>();
   const detail = prices.find((p) => p.code === selected);
   const changeDetail = selected ? changes?.get(selected) : undefined;
+  const narrow = useNarrow();
   const max = Math.max(...prices.map((p) => (currency === "USD" ? p.usd : p.cny)), 1);
   if (!prices.length) return <p className="store-empty">没有符合条件的地区。</p>;
+  const open = (code: string) => {
+    setSelected(code);
+    dialog.current?.showModal();
+  };
   return (
     <>
+      {narrow ? (
+        <ol className="price-cards" aria-label={`共 ${total} 个地区，显示 ${prices.length} 个`}>
+          {prices.map((price) => {
+            const change = changes?.get(price.code);
+            return (
+              <li key={price.code}>
+                <PriceCard
+                  price={price}
+                  currency={currency}
+                  total={total}
+                  mine={mine.includes(price.code)}
+                  base={price.code === base?.code}
+                  aside={<MyRegionStar code={price.code} name={price.name} />}
+                  amount={
+                    <Button
+                      variant="ghost"
+                      className="price-card-details"
+                      aria-label={`${price.name} ${converted(price, currency)} 价格详情`}
+                      onClick={() => open(price.code)}
+                    >
+                      {converted(price, currency)}
+                      <ChevronRight />
+                    </Button>
+                  }
+                  notes={
+                    (change || price.tax || price.vs_monthly != null) && (
+                      <>
+                        {change && (
+                          <small
+                            className="store-change"
+                            data-tone={change.pct < 0 ? "cheaper" : "pricier"}
+                            title={`${beijingTime(change.at)} 调价：${change.from.display_price} → ${change.to.display_price}`}
+                          >
+                            {change.pct < 0 ? "降价" : "涨价"} {signedPercent(change.pct)}
+                          </small>
+                        )}
+                        <YearlySaving price={price} />
+                        <TaxNote price={price} currency={currency} compact />
+                      </>
+                    )
+                  }
+                  meta={
+                    base && base.code !== "us" && base.code !== price.code ? (
+                      <span>
+                        相对{base.name} <Difference price={price} base={base} />
+                      </span>
+                    ) : undefined
+                  }
+                />
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
       <ol className="store-ranking" aria-label={`共 ${total} 个地区，显示 ${prices.length} 个`}>
         {prices.map((price) => {
           const value = currency === "USD" ? price.usd : price.cny;
@@ -230,10 +291,7 @@ export function PriceRanking({
                 variant="ghost"
                 className="store-converted"
                 aria-label={`${price.name} ${converted(price, currency)} 价格详情`}
-                onClick={() => {
-                  setSelected(price.code);
-                  dialog.current?.showModal();
-                }}
+                onClick={() => open(price.code)}
               >
                 {converted(price, currency)}
                 <ChevronRight />
@@ -246,6 +304,7 @@ export function PriceRanking({
           );
         })}
       </ol>
+      )}
       <dialog
         className="price-sheet"
         aria-labelledby="detail-title"

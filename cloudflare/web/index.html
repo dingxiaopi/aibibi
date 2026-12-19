@@ -6,6 +6,10 @@
     <link rel="icon" type="image/svg+xml" href="%SITE_FAVICON%" />
     <link rel="alternate icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="%THEME_DARK%" data-light="%THEME_LIGHT%" data-dark="%THEME_DARK%" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="%SITE_NAME%" />
     <link
       rel="preload"
       href="/fonts/ai-bibi-wordmark.woff2"
@@ -16,10 +20,13 @@
     <meta name="description" content="%SITE_DESCRIPTION%" />
     <title>%SITE_TITLE%</title>
     <script>
-      // Apply the saved theme before first paint; the app keeps it in sync afterwards.
+      // Apply the saved theme (and browser theme colour) before first paint; the app keeps both in sync afterwards.
       try {
-        if (localStorage.getItem("bijia-theme-v2") === "light")
+        if (localStorage.getItem("bijia-theme-v2") === "light") {
           document.documentElement.classList.remove("dark");
+          var themeColor = document.querySelector('meta[name="theme-color"]');
+          if (themeColor) themeColor.setAttribute("content", themeColor.getAttribute("data-light"));
+        }
       } catch {}
     </script>
     <style>

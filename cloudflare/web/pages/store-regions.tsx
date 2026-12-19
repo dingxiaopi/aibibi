@@ -18,6 +18,9 @@ import {
 import { NotFound } from "./store-not-found";
 import { MyRegionStar, MyRegionsButton } from "@/components/my-regions";
 import { useMyRegions } from "../lib/my-regions";
+import { useNarrow } from "../lib/use-media";
+import { PriceCard } from "@/components/price-card";
+import { regionFlag } from "../../shared/region-flag";
 import type { RegionsResponse } from "../../shared/app-prices";
 import "./app-store.css";
 
@@ -93,6 +96,7 @@ export function StoreRegions() {
 export function StoreRegion({ code }: { code: string }) {
   const { data, error, retry } = useRegionDetail(code);
   const [currency, setCurrency] = useCurrency();
+  const narrow = useNarrow();
   usePageMeta(data ? regionMeta(data) : null);
   if (!data)
     return error === "没有这个地区" ? (
@@ -113,7 +117,14 @@ export function StoreRegion({ code }: { code: string }) {
         {region.name}
       </div>
       <div className="catalog-page-title">
-        <h1>{region.name} App Store AI 订阅价格</h1>
+        <h1>
+          {narrow && regionFlag(region.code) && (
+            <span className="price-card-flag" aria-hidden="true">
+              {regionFlag(region.code)}{" "}
+            </span>
+          )}
+          {region.name} App Store AI 订阅价格
+        </h1>
         <p>
           币种 {region.currency}
           {region.area ? ` · ${AREA_NAMES[region.area]}` : ""} · 采集于 {beijingTime(data.collected_at)}。
@@ -144,6 +155,36 @@ export function StoreRegion({ code }: { code: string }) {
             <p className="store-empty">{`${region.name}的 App Store 未上架 ${app.name}。`}</p>
           ) : status === "failed" || status === "unchecked" ? (
             <p className="store-empty">{status === "failed" ? "最近一次采集失败，暂无可比较价格。" : "尚未采集这个地区。"}</p>
+          ) : narrow ? (
+            <ul className="price-cards">
+              {plans.map(({ plan, price, total, reason }) => (
+                <li key={plan.id}>
+                  {price ? (
+                    <PriceCard
+                      price={price}
+                      currency={currency}
+                      total={total}
+                      heading={<Link href={`/apps/${app.id}/${plan.id}`}>{planName(plan)}</Link>}
+                      notes={
+                        <>
+                          <YearlySaving price={price} />
+                          <TaxNote price={price} currency={currency} compact />
+                        </>
+                      }
+                    />
+                  ) : (
+                    <article className="price-card" data-empty>
+                      <header>
+                        <div className="price-card-title">
+                          <Link href={`/apps/${app.id}/${plan.id}`}>{planName(plan)}</Link>
+                        </div>
+                      </header>
+                      <span className="store-none">{reason ? REASON_NAMES[reason] : "暂无价格"}</span>
+                    </article>
+                  )}
+                </li>
+              ))}
+            </ul>
           ) : (
             <ul className="store-region-plans">
               {plans.map(({ plan, price, total, reason }) => (
