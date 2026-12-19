@@ -24,6 +24,9 @@ export function workerScript(site?: Record<string, unknown>) {
       builder.onLoad({ filter: /[/\\]\.local[/\\]site\.json$/ }, () => ({
         contents: JSON.stringify({ ...testSite, ...site }), loader: "json",
       }));
+      // Share-image WebAssembly is not loaded here; tests/og-image.test.ts draws with the real modules.
+      builder.onResolve({ filter: /\.wasm$/ }, (args) => ({ path: args.path, namespace: "wasm-stub" }));
+      builder.onLoad({ filter: /.*/, namespace: "wasm-stub" }, () => ({ contents: "export default null;", loader: "js" }));
     }}],
   }).then((result) => result.outputFiles[0].text);
   if (!site) bundledWorker = result;

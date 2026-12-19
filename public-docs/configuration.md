@@ -31,6 +31,7 @@
 
 采集器加载时会校验：地区与套餐不重复、正则可编译、`featured` 指向已登记套餐。
 新增地区时先用 `--dry-run` 确认 storefront 与币种，再正式采集。
+新名称用到分享图字体里没有的汉字时，运行 `cd cloudflare && npm run og:fonts` 重新生成字体子集（`npm test` 会提示缺字）。
 
 ## 档位：`config/plan-tiers.json`
 

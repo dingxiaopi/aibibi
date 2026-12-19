@@ -45,6 +45,7 @@ import { escapeHtml, safeJson } from "./content";
 import { developersPage } from "./developers";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 import { healthPage } from "./data-health";
+import { ogCard, ogImagePath, OG_HEIGHT, OG_WIDTH } from "../../shared/og-card";
 import { mapPage } from "./price-map";
 import { plannerPage } from "./planner";
 
@@ -372,6 +373,12 @@ export function legacyRedirect(url: URL) {
   return LEGACY_SHOP.test(url.pathname) ? new URL("/", url) : null;
 }
 
+/** Share image of the page, for Open Graph and X (Twitter) cards. */
+function ogTags(image: string, alt: string, page: PageMeta) {
+  const src = escapeHtml(image);
+  return `<meta property="og:image" content="${src}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${OG_WIDTH}"><meta property="og:image:height" content="${OG_HEIGHT}"><meta property="og:image:alt" content="${escapeHtml(alt)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(page.title)}"><meta name="twitter:description" content="${escapeHtml(page.description)}"><meta name="twitter:image" content="${src}"><meta name="twitter:image:alt" content="${escapeHtml(alt)}">`;
+}
+
 export async function renderAppStore(request: Request, env: Env) {
   const url = new URL(request.url);
   const asset = await env.ASSETS.fetch(new Request(new URL("/index.html", url), { method: "GET" }));
@@ -382,7 +389,8 @@ export async function renderAppStore(request: Request, env: Env) {
   const publicSite = env.PUBLIC_SITE === "true";
   const data = await loadSnapshot(env);
   const origin = siteOrigin(url.origin);
-  const page = buildPage(data, url.pathname, Date.now(), origin, url.searchParams);
+  const now = Date.now();
+  const page = buildPage(data, url.pathname, now, origin, url.searchParams);
   if (page.history) {
     const history = await readHistory(env, data, page.history.app, page.history.plan);
     if (history) page.initial[`/api/apps/${history.app}/${history.plan.id}/history`] = history;
@@ -394,14 +402,15 @@ export async function renderAppStore(request: Request, env: Env) {
     page.content = page.content.replace(CHANGES_SLOT, changesHtml(feed));
   }
   const canonical = origin + url.pathname;
+  const og = page.missing ? null : ogCard(data, url.pathname, now);
   // A demo instance shows fictitious shops and must never be indexed.
   const robots = !publicSite || DEMO_MODE || page.missing ? "noindex, nofollow" : "index, follow";
-  const tags = `<meta name="description" content="${escapeHtml(page.description)}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${escapeHtml(SITE_NAME)}"><meta name="robots" content="${robots}"><link rel="alternate" type="application/rss+xml" title="${escapeHtml(`${SITE_NAME} · App Store 调价记录`)}" href="${escapeHtml(origin + FEED_PATH)}">${page.jsonLd
+  const tags = `<meta name="description" content="${escapeHtml(page.description)}"><link rel="canonical" href="${escapeHtml(canonical)}"><meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${escapeHtml(SITE_NAME)}">${og ? ogTags(origin + ogImagePath(url.pathname, og), og.alt, page) : ""}<meta name="robots" content="${robots}"><link rel="alternate" type="application/rss+xml" title="${escapeHtml(`${SITE_NAME} · App Store 调价记录`)}" href="${escapeHtml(origin + FEED_PATH)}">${page.jsonLd
     .map((item) => `<script type="application/ld+json">${safeJson(item)}</script>`)
     .join("")}`;
   const html = new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(page.title) })
-    .on('meta[name="description"],meta[name="robots"],meta[property^="og:"],link[rel="canonical"],link[rel="alternate"][type="application/rss+xml"]', {
+    .on('meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"],link[rel="alternate"][type="application/rss+xml"]', {
       element: (el) => void el.remove(),
     })
     .on("head", { element: (el) => void el.append(tags, { html: true }) })
