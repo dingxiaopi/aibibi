@@ -1,4 +1,5 @@
 import * as React from "react";
+import { matchRegion } from "../../shared/text-match";
 import { Check, ExternalLink, Link2, MapPin, X } from "lucide-react";
 import { AREAS, type RankedPrice, type RegionRef } from "../../shared/app-prices";
 import { PERIOD_LABELS, money, tierLabel, tierSummary } from "../../shared/app-store-meta";
@@ -606,9 +607,7 @@ function RegionChecklist({
 }) {
   const t = useText(TEXT);
   const [query, setQuery] = React.useState("");
-  const text = query.trim().toLowerCase();
-  const match = (r: RegionRef) =>
-    !text || [r.name, r.code, r.currency].some((f) => f.toLowerCase().includes(text));
+  const match = (r: RegionRef) => matchRegion(query, r);
   const toggle = (code: string, on: boolean) =>
     onChange(on ? [...selected, code] : selected.filter((c) => c !== code));
   return (

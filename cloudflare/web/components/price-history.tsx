@@ -9,6 +9,7 @@ import {
   type TrendPoint,
 } from "../../shared/price-history";
 import { Link } from "@/components/link";
+import { Button } from "@/components/ui/button";
 import type { Currency } from "../lib/app-store";
 
 const zh = {
@@ -19,6 +20,7 @@ const zh = {
   head: ["时间", "地区", "原价", "新价", "变化"],
   since: (at: string) => `自 ${at} 开始记录，各地区价格还没有变化。有调价时会在这里显示走势和明细。`,
   none: "还没有价格记录。",
+  more: (n: number) => `显示全部（还有 ${n} 条）`,
 };
 const en: typeof zh = {
   series: { lowest: "Lowest worldwide", median: "Median", us: "US" },
@@ -28,11 +30,14 @@ const en: typeof zh = {
   head: ["Date", "Region", "Old price", "New price", "Change"],
   since: (at: string) => `Recorded since ${at}; no region's price has changed yet. Changes will appear here with a trend.`,
   none: "No prices recorded yet.",
+  more: (n: number) => `Show all (${n} more)`,
 };
 const T = ({ zh, en } as Dict<typeof zh>)[LANG];
 const SERIES = (["lowest", "median", "us"] as const).map((key) => ({ key, name: T.series[key] }));
 type SeriesKey = (typeof SERIES)[number]["key"];
 
+/** Changes listed before "show all". */
+const LOG_ROWS = 30;
 const HEIGHT = 220;
 const PAD = { top: 12, right: 12, bottom: 26, left: 56 };
 
@@ -257,7 +262,9 @@ export function PriceHistory({
   history: PriceHistoryResponse | null;
   currency: Currency;
 }) {
+  const [all, setAll] = React.useState(false);
   if (!history) return null;
+  const listed = all ? history.changes : history.changes.slice(0, LOG_ROWS);
   return (
     <section className="store-panel" aria-labelledby="price-history-title">
       <div className="store-panel-head">
@@ -276,7 +283,7 @@ export function PriceHistory({
                 </tr>
               </thead>
               <tbody>
-                {history.changes.slice(0, 30).map((c) => (
+                {listed.map((c) => (
                   <tr key={`${c.code}-${c.at}`}>
                     <td title={beijingTime(c.at)}>{beijingTime(c.at).slice(0, 10)}</td>
                     <th scope="row">
@@ -303,6 +310,13 @@ export function PriceHistory({
               </tbody>
             </table>
           </div>
+          {history.changes.length > listed.length && (
+            <div className="changes-more">
+              <Button variant="outline" onClick={() => setAll(true)}>
+                {T.more(history.changes.length - listed.length)}
+              </Button>
+            </div>
+          )}
         </>
       ) : (
         <p className="store-empty">

@@ -4,17 +4,12 @@ import { SiteShell } from "./components/site-shell";
 import { Loading } from "./components/loading";
 import { UmamiAnalytics } from "./components/umami";
 import { MyRegionsDialog } from "./components/my-regions";
-import { StoreHome } from "./pages/store-home";
-import { StoreApp } from "./pages/store-app";
-import { StoreRegion, StoreRegions } from "./pages/store-regions";
-import { StoreAbout } from "./pages/store-about";
-import { StoreChanges } from "./pages/store-changes";
-import { StoreTiers } from "./pages/store-tiers";
-import { StoreDataHealth } from "./pages/store-data-health";
-import { StoreDevelopers } from "./pages/store-developers";
-import { StorePlanner } from "./pages/store-planner";
-import { StoreMap } from "./pages/store-map";
 import { NotFound } from "./pages/store-not-found";
+import { PageBoundary } from "./components/page-boundary";
+// Shared by most pages. Loaded here so it always precedes the styles of a single page, whichever page opens first.
+import "./pages/app-store.css";
+import { loadPage } from "./lib/pages";
+import { pageSection } from "../shared/page-files";
 
 const SEGMENT = "([a-z0-9-]{1,40})";
 const APP_ROUTE = new RegExp(`^/apps/${SEGMENT}(?:/${SEGMENT})?$`);
@@ -22,22 +17,52 @@ const REGION_ROUTE = new RegExp(`^/regions/${SEGMENT}$`);
 const TIER_ROUTE = new RegExp(`^/tiers(?:/${SEGMENT})?$`);
 const MAP_ROUTE = new RegExp(`^/map(?:/${SEGMENT}(?:/${SEGMENT})?)?$`);
 
-function page(path: string) {
-  if (path === "/") return <StoreHome />;
-  if (path === "/regions") return <StoreRegions />;
-  if (path === "/about") return <StoreAbout />;
-  if (path === "/changes") return <StoreChanges />;
-  if (path === "/data-health") return <StoreDataHealth />;
-  if (path === "/developers") return <StoreDevelopers />;
-  if (path === "/planner") return <StorePlanner />;
+/** The page of a path; its chunk is loaded first (main.tsx loads the opening page's before rendering). */
+function Page({ path }: { path: string }) {
+  if (path === "/") {
+    const { StoreHome } = React.use(loadPage(""));
+    return <StoreHome />;
+  }
+  if (path === "/about") {
+    const { StoreAbout } = React.use(loadPage("about"));
+    return <StoreAbout />;
+  }
+  if (path === "/changes") {
+    const { StoreChanges } = React.use(loadPage("changes"));
+    return <StoreChanges />;
+  }
+  if (path === "/data-health") {
+    const { StoreDataHealth } = React.use(loadPage("data-health"));
+    return <StoreDataHealth />;
+  }
+  if (path === "/developers") {
+    const { StoreDevelopers } = React.use(loadPage("developers"));
+    return <StoreDevelopers />;
+  }
+  if (path === "/planner") {
+    const { StorePlanner } = React.use(loadPage("planner"));
+    return <StorePlanner />;
+  }
   const app = APP_ROUTE.exec(path);
-  if (app) return <StoreApp key={app[1]} app={app[1]} plan={app[2]} />;
+  if (app) {
+    const { StoreApp } = React.use(loadPage("apps"));
+    return <StoreApp key={app[1]} app={app[1]} plan={app[2]} />;
+  }
   const map = MAP_ROUTE.exec(path);
-  if (map) return <StoreMap app={map[1]} plan={map[2]} />;
+  if (map) {
+    const { StoreMap } = React.use(loadPage("map"));
+    return <StoreMap app={map[1]} plan={map[2]} />;
+  }
   const tier = TIER_ROUTE.exec(path);
-  if (tier) return <StoreTiers tier={tier[1]} />;
+  if (tier) {
+    const { StoreTiers } = React.use(loadPage("tiers"));
+    return <StoreTiers tier={tier[1]} />;
+  }
   const region = REGION_ROUTE.exec(path);
-  if (region) return <StoreRegion key={region[1]} code={region[1]} />;
+  if (region || path === "/regions") {
+    const { StoreRegion, StoreRegions } = React.use(loadPage("regions"));
+    return region ? <StoreRegion key={region[1]} code={region[1]} /> : <StoreRegions />;
+  }
   return <NotFound />;
 }
 
@@ -85,7 +110,11 @@ export function App() {
   return (
     <>
       <SiteShell path={path} dark={dark} onTheme={() => setDark((v) => !v)}>
-        <React.Suspense fallback={<Loading />}>{page(path)}</React.Suspense>
+        <PageBoundary key={pageSection(path) ?? "missing"}>
+          <React.Suspense fallback={<Loading />}>
+            <Page path={path} />
+          </React.Suspense>
+        </PageBoundary>
       </SiteShell>
       <MyRegionsDialog />
       <UmamiAnalytics path={route} />

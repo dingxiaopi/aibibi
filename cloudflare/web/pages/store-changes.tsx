@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, useCurrency, usePageMeta } from "../lib/app-store";
 import { useApi } from "../lib/use-api";
+import { useQueryParam } from "../lib/use-query-param";
 import "./app-store.css";
 
 type Direction = "all" | "down" | "up";
@@ -88,8 +89,8 @@ export function StoreChanges() {
   const t = useText(TEXT);
   const { data, error, retry } = useApi<ChangesResponse>("/api/changes");
   const [currency, setCurrency] = useCurrency();
-  const [direction, setDirection] = React.useState<Direction>("all");
-  const [app, setApp] = React.useState("all");
+  const [direction, setDirection] = useQueryParam<Direction>("dir", "all", ["all", "down", "up"]);
+  const [chosen, setApp] = useQueryParam<string>("app", "all");
   const [shown, setShown] = React.useState(PAGE_SIZE);
   // Fixed per visit so counts and the weekly card agree while the page is open.
   const [now] = React.useState(() => Date.now());
@@ -106,6 +107,7 @@ export function StoreChanges() {
   const capped = data.changes.length >= CHANGE_FEED_ITEMS && recent.length === data.changes.length;
   const count = (n: number) => `${n}${capped ? "+" : ""}`;
   const apps = [...new Map(data.changes.map((c) => [c.app.id, c.app])).values()];
+  const app = apps.some((a) => a.id === chosen) ? chosen : "all";
   const list = data.changes.filter(
     (c) =>
       (direction === "all" || (direction === "down" ? c.pct < 0 : c.pct > 0)) && (app === "all" || c.app.id === app),

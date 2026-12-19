@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { THEME_COLORS, iconSvg, webManifest } from "./shared/web-manifest.ts";
+import { PAGE_FILES } from "./shared/page-files.ts";
 
 export default defineConfig({
   root: "web",
@@ -31,6 +32,7 @@ export default defineConfig({
           .replaceAll("%THEME_DARK%", THEME_COLORS.dark),
     },
     webAppManifest(),
+    pagePreload(),
   ],
   server: {
     proxy: {
@@ -60,10 +62,51 @@ export default defineConfig({
         entryFileNames: "assets/app-[hash].js",
         chunkFileNames: "assets/[name]-[hash].js",
         assetFileNames: "assets/[name]-[hash][extname]",
+        // React changes far less often than the site, so returning visitors keep it across deploys.
+        codeSplitting: {
+          groups: [{ name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ }],
+        },
       },
     },
   },
 });
+
+/**
+ * index.html is one file for every page, so a small inline script requests the
+ * current page's chunk and styles with the app instead of after it has run.
+ */
+function pagePreload(): Plugin {
+  return {
+    name: "page-preload",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, { bundle }) {
+        if (!bundle) return html;
+        const chunks = Object.values(bundle).flatMap((item) => (item.type === "chunk" ? [item] : []));
+        const entry = chunks.find((c) => c.isEntry);
+        /** Files of a chunk and its static imports. */
+        const files = (name: string, seen = new Set<string>()): Set<string> => {
+          const chunk = chunks.find((c) => c.fileName === name);
+          if (!chunk || seen.has(name)) return seen;
+          seen.add(name);
+          for (const css of chunk.viteMetadata?.importedCss ?? []) seen.add(css);
+          for (const next of chunk.imports) files(next, seen);
+          return seen;
+        };
+        const shared = entry ? files(entry.fileName) : new Set<string>();
+        const pages = Object.fromEntries(
+          Object.entries(PAGE_FILES).map(([section, file]) => {
+            const chunk = chunks.find((c) => c.facadeModuleId?.endsWith(`/web/pages/${file}.tsx`));
+            if (!chunk) throw new Error(`No chunk for page ${file}`);
+            return [section, [...files(chunk.fileName)].filter((f) => !shared.has(f)).map((f) => `/${f}`)];
+          }),
+        );
+        const script = `(function(p){(p[location.pathname.replace(/^\\/en(?=\\/)/,"").split("/")[1]||""]||[]).forEach(function(f){var l=document.createElement("link");if(/\\.css$/.test(f)){l.rel="preload";l.as="style"}else{l.rel="modulepreload";l.crossOrigin=""}l.href=f;document.head.appendChild(l)})})(${JSON.stringify(pages)})`;
+        return [{ tag: "script", children: script, injectTo: "head" }];
+      },
+    },
+  };
+}
 
 /**
  * /manifest.webmanifest and its PNG icons, rendered from this installation's

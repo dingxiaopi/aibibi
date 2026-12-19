@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { MapPin, Star } from "lucide-react";
 import { useMyRegions } from "../lib/my-regions";
 import { AREAS, AREA_NAMES, type Area, type RegionRef } from "../../shared/app-prices";
@@ -25,28 +24,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select";
-
-export function usePreference(key: string, fallback: string) {
-  const [value, setValue] = useState(() => {
-    try {
-      return localStorage.getItem(key) || fallback;
-    } catch {
-      return fallback;
-    }
-  });
-  return [
-    value,
-    (next: string) => {
-      if (!next) return;
-      setValue(next);
-      try {
-        localStorage.setItem(key, next);
-      } catch {
-        /* Session only. */
-      }
-    },
-  ] as const;
-}
 
 export function RegionPicker({
   regions,

@@ -13,7 +13,8 @@ type Entry = {
   controller: AbortController | null;
   usedAt: number;
 };
-export const QUERY_TTL = 30_000;
+/** Prices change only when a collection is pushed and the edge cache holds reads for five minutes, so asking sooner returns the same data. */
+export const QUERY_TTL = 300_000;
 const ERRORS = EN
   ? {
       timeout: "The request timed out. Please try again.",

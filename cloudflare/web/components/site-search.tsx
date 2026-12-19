@@ -3,12 +3,13 @@ import { FileText, Globe2, Layers, Search, Star } from "lucide-react";
 import { tierLabel } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { LANG, showPlan as planName, useText } from "../lib/i18n";
+import { matchRegion, matchText, searchWords } from "../../shared/text-match";
 import { TIERS, tierOf } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { APP_BRAND, useApps, useRegions } from "../lib/app-store";
+import { APP_BRAND, REASON_NAMES, useApps, useRegions } from "../lib/app-store";
 import { navigate } from "../lib/navigation";
 import { trackEvent } from "@/components/umami";
 import { MY_REGIONS_SEARCH, mineFirst, openMyRegions, useMyRegions } from "../lib/my-regions";
@@ -180,7 +181,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   const [active, setActive] = React.useState(0);
   const text = query.trim().toLowerCase();
   const results = React.useMemo(() => {
-    const match = (...fields: string[]) => !text || fields.some((f) => f.toLowerCase().includes(text));
+    const match = (...fields: string[]) => matchText(text, ...fields);
     const out: Result[] = [];
     for (const app of apps.data?.apps ?? [])
       if (match(app.name, app.provider, app.id))
@@ -203,7 +204,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
       const plans: Result[] = [];
       for (const app of apps.data?.apps ?? [])
         for (const plan of app.plans)
-          if (match(planName(plan), plan.label, app.name, tierName(app.id, plan.id)))
+          if (match(planName(plan), plan.label, app.name, app.provider, tierName(app.id, plan.id)))
             plans.push({
               href: `/apps/${app.id}/${plan.id}`,
               title: planName(plan),
@@ -214,7 +215,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
       out.push(...plans.slice(0, LIMIT));
       out.push(
         ...mineFirst(regions.data?.regions ?? [], mine)
-          .filter((r) => match(r.name, r.code, r.currency))
+          .filter((r) => matchRegion(text, r))
           .slice(0, LIMIT)
           .map((r) => ({
             href: `/regions/${r.code}`,
@@ -223,6 +224,27 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             kind: "region" as const,
           })),
       );
+      // An app and a region together ("ChatGPT 土耳其"): that region's page, with the app's featured price.
+      const words = searchWords(text);
+      const pairs: Result[] = [];
+      for (const region of words.length > 1 ? mineFirst(regions.data?.regions ?? [], mine) : []) {
+        const rest = words.filter((word) => !matchRegion(word, region));
+        if (!rest.length || rest.length === words.length) continue;
+        for (const app of apps.data?.apps ?? []) {
+          if (!matchText(rest.join(" "), app.name, app.provider, app.id)) continue;
+          const board = app.featured;
+          const price = board?.prices.find((p) => p.code === region.code);
+          const reason = board?.excluded.find((e) => e.code === region.code)?.reason;
+          pairs.push({
+            href: `/regions/${region.code}`,
+            title: `${app.name} · ${region.name}`,
+            detail: board && price ? `${planName(board.plan)} ${price.display_price}` : reason ? REASON_NAMES[reason] : t.noPrice,
+            kind: "region",
+            icon: APP_BRAND[app.id],
+          });
+        }
+      }
+      out.push(...pairs.slice(0, LIMIT));
       if (match(...MY_REGIONS_SEARCH))
         out.push({
           href: "/regions",

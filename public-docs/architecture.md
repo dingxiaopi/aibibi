@@ -222,6 +222,26 @@ or `/api/*` could show old prices offline, and one that cached only the hashed
 assets would add an update lifecycle for little gain, since browsers already
 keep `/assets/*` as immutable. Current browsers install the site without one.
 
+## Frontend loading
+
+Each page is its own chunk (`web/lib/pages.ts`, sections in `shared/page-files.ts`).
+`index.html` is one file for every page, so the build adds a small inline script that
+requests the current page's chunk together with the app; the boot shell stays until
+that chunk is ready, and the other pages are fetched when the browser is idle (not
+with data saver on). React is a separate chunk, so a deploy does not make returning
+visitors download it again. `pages/app-store.css` is shared by most pages and loads
+with the app, so it always precedes the styles of a single page.
+
+An open tab asks for new data at most every five minutes, matching the edge cache.
+
+## Search and shareable views
+
+`shared/text-match.ts` is used by the site search and every region filter: each word
+must match, in any order, and regions are found by Chinese or English name, code or
+currency in both languages. An app and a region together (`ChatGPT 土耳其`) lead to
+that region's page. The app page keeps its view in `?view=history|plans` and
+`/changes` keeps its filters in `?dir=` and `?app=`; canonical URLs leave them out.
+
 ## Pages and URLs
 
 | Path | Content |

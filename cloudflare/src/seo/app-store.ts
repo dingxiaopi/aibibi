@@ -302,7 +302,8 @@ function homePage(data: Snapshot, now: number, origin: string, lang: Lang): Page
   return {
     ...meta,
     content: `<h1>${escapeHtml(meta.title.split(" · ")[0])}</h1><p>${escapeHtml(meta.description)}</p>${cards}<h2>${t.tiersHeading}</h2><ul>${TIERS.map((tier) => `<li><a href="/tiers/${tier.id}">${escapeHtml(tierLabel(tier, lang))}</a>${lang === "en" ? ": " : "："}${escapeHtml(tierSummary(tier, lang))}</li>`).join("")}</ul>${t.notes(list)}${t.byRegion}`,
-    initial: { "/api/apps": list },
+    // The region picker and region links need the region list on first paint.
+    initial: { "/api/apps": list, "/api/regions": regionsResponse(data, now) },
     missing: false,
     jsonLd: homeLd(origin, list, lang),
   };
