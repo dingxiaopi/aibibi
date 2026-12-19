@@ -11,6 +11,7 @@
     "build": "npm run web:build && node scripts/wrangler.mjs deploy --dry-run",
     "web:build": "vite build --config vite.config.ts",
     "web:dev": "vite --config vite.config.ts --host 127.0.0.1 --port 5173 --strictPort",
+    "og:fonts": "node scripts/og-fonts.mjs",
     "deploy": "npm run web:build && node scripts/wrangler.mjs deploy",
     "prepare": "node scripts/prepare-instance.mjs",
     "precheck": "node scripts/prepare-instance.mjs",
@@ -30,6 +31,7 @@
     "@vitejs/plugin-react": "6.1.2",
     "esbuild": "0.28.2",
     "prettier": "^3.9.10",
+    "subset-font": "^2.10.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
@@ -38,6 +40,7 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.2.3",
+    "@resvg/resvg-wasm": "2.6.2",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.55.0",
@@ -45,6 +48,7 @@
     "radix-ui": "1.8.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "satori": "0.26.0",
     "tailwind-merge": "3.7.0"
   },
   "license": "MIT",

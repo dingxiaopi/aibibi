@@ -4,16 +4,19 @@ import { FEED_PATH } from "./seo/structured-data";
 import { appStorePage, legacyRedirect, renderAppStore } from "./seo/app-store";
 import { json, RequestError } from "./auth";
 import { routeApi } from "./router";
+import { ogImage } from "./og/route";
+import { ogPage } from "../shared/og-card";
 import { openData, openDataPath } from "./open-data";
 import { cacheable, cached, invalidate } from "./cache";
 import { SITE_URL, SITE_REDIRECT_HOSTS } from "../shared/site";
 
-async function handle(request: Request, env: Env, url: URL) {
+async function handle(request: Request, env: Env, url: URL, ctx: ExecutionContext) {
   if (url.pathname.startsWith("/api/")) return routeApi(request, env, url);
   if (openDataPath(url.pathname)) return openData(request, env, url);
   if (["GET", "HEAD"].includes(request.method)) {
     if (url.pathname === "/sitemap.xml" || url.pathname === "/robots.txt") return discovery(request, env);
     if (url.pathname === FEED_PATH) return feed(request, env);
+    if (ogPage(url.pathname)) return ogImage(request, env, ctx);
     const moved = legacyRedirect(url);
     if (moved) return Response.redirect(moved.href, 301);
     if (appStorePage(url.pathname)) return renderAppStore(request, env);
@@ -48,8 +51,8 @@ export default {
       )
         return Response.redirect(`${SITE_URL}${url.pathname}${url.search}`, 301);
       invalidate(request);
-      if (cacheable(request, env, url)) return await cached(request, env, ctx, () => handle(request, env, url));
-      const response = await handle(request, env, url);
+      if (cacheable(request, env, url)) return await cached(request, env, ctx, () => handle(request, env, url, ctx));
+      const response = await handle(request, env, url, ctx);
       if (request.headers.has("Cookie") || request.headers.has("Authorization")) {
         const headers = new Headers(response.headers);
         headers.set("Cache-Control", "private, no-store");
