@@ -56,6 +56,24 @@ App Store price changes rather than exchange-rate movement. Ranking rows mark a
 price change within the last 30 days. `/api/changes` lists the changes of every
 app and plan, newest first (at most 200), with the new price converted at the
 current rate; the changes page, its weekly share card and the RSS feed use it.
+App Store prices change rarely, so the plan page states the last observed change in
+one line and `/changes` is linked from the footer and search, not the main navigation.
+The map, data health, data notes and open data pages are likewise kept out of the main navigation.
+The trend starts once at least half of the plan's regions have a record.
+
+`cloudflare/backfill/` holds SQL for observations this project collected before it
+recorded history. It is applied by hand (see deployment.md), never as a migration.
+
+## Worth buying in another region
+
+`shared/verdict.ts` compares a plan's price in the comparison region with its
+cheapest region: at least 10% and CNY 600 a year is "worth considering", at least
+5% and CNY 240 a year is "only with an account there", less is "not worth
+switching" (monthly plans count twelve months). Only comparable list prices are
+used. Gift card premiums and exchange losses are unknown, so the page shows the
+margin at which the saving disappears instead of assuming a cost, and says when a
+list price excludes tax. The home summary and server-rendered text compare monthly
+plans with the US; cards and plan pages follow the reader's comparison region.
 
 ## Yearly against monthly
 
@@ -91,71 +109,7 @@ Every price keeps its observation time and App Store source link.
 The whole state lives in the query string
 (`/planner?tier=top&period=year&apps=chatgpt:pro200-month,claude&regions=tr,ng`),
 read leniently and written back in one canonical order. The server renders the
-same state; the canonical URL is `/planner`. Opening `/planner` without a query
-preselects the reader's saved "my regions" (below); a shared link keeps its own
-regions, and 「用我的地区」 applies the saved ones at any time.
-
-## My regions
-
-Visitors can save the regions they hold an Apple account in (at most twelve).
-The list lives only in the browser's `localStorage` (`bijia-my-regions`); there is
-no account, cookie or API for it, and the Worker never reads it, so the
-server-rendered HTML, sitemap and caches are identical for everyone.
-`web/lib/my-regions.ts` keeps the list and its pure helpers; the dialog and panels
-are in `web/components/my-regions.tsx`. After the client renders, the region
-picker lists saved regions first, rankings and the plan matrix highlight them,
-and the home, plan and tier pages show the cheapest saved region per plan. Only
-ranked (comparable) prices can be that cheapest; saved regions without one show
-their recorded reason, and every price keeps its observation time.
-
-## Region price map
-
-`shared/price-map.ts` turns an ordinary plan board into map cells: a region is
-coloured only when it has a comparable price and the US has one too, in bands of
-its `vs_us` difference (±5% is neutral). App Store "not offered" and every other
-reason without a comparable price keep their own style and reason; nothing is
-estimated. The map is a tile map, not a geographic one: one equal square per
-registered region, placed by hand in `shared/map-tiles.ts` with continents
-grouped roughly north to south and west to east. It draws no borders, coastlines
-or country shapes and needs no map data. A new region needs one free cell there;
-a test checks that every configured region has exactly one tile.
-
-## Tax
-
-Apple lists every storefront tax-inclusive except the United States and Canada.
-Those two regions carry a `tax` rule in `config/app-store.json`, read at build
-time (`shared/region-tax.ts`), not from the snapshot. Prices are labelled as
-excluding tax; Canada also shows an estimated checkout range from its published
-5%–15% combined rate, and the US shows none because rates vary by state. Rankings
-always use list prices.
-
-## Structured data
-
-SSR pages add JSON-LD: breadcrumbs, the home page's app list, a
-`SoftwareApplication` with one `Offer` per ranked region (local list price and
-currency, `validFrom` = observation time, `valueAddedTaxIncluded`) and the data notes as `FAQPage`.
-Converted amounts are never published as offers.
-
-## Share images
-
-Plan, app and tier pages print `og:image` and `twitter:image` (`summary_large_image`).
-`shared/og-card.ts` picks the text from the same plan boards as the page: the
-cheapest region, its App Store list price (with the CNY/USD conversion), the
-board's percentage against the US price, the original observation time and the
-site name. A plan without a comparable price says so; nothing is estimated. Tier
-images list each plan's cheapest region for one billing period (monthly when the
-tier has monthly plans).
-
-The Worker draws the image (`src/og/`) with satori (layout to SVG) and
-resvg-wasm (SVG to PNG), using font subsets served from `/fonts/og/`. The image
-address carries a version derived from the card text (`og.png?v=...`), so it
-changes exactly when a pushed snapshot, or a price ageing out of the comparison,
-changes what the image shows. A matching request is drawn once and then served
-from the isolate and the colo's edge cache as `immutable`; a missing or outdated
-version redirects to the current one. Drawing takes roughly 50–150 ms of CPU, so
-it needs the Workers Paid CPU limit; the pages themselves do not depend on it.
-`npm run og:fonts` rebuilds the font subsets after a new region, app, plan or tier
-name adds Chinese characters (tests report missing glyphs).
+same state; the canonical URL is `/planner`.
 
 ## Phones
 
@@ -164,8 +118,8 @@ the app's plan-by-region matrix, the region page's plans and the tier page's
 cheapest regions render as cards (`web/components/price-card.tsx`) instead of wide
 rows and tables: region with its emoji flag (`shared/region-flag.ts`, built from the
 region code, no images), the local list price linking to its App Store page, the
-converted price, the difference from the US price of the same plan, the original
-observation time and the my-regions star. Desktop keeps the tables. Every word on a
+converted price, the difference from the US price of the same plan and the original
+observation time. Desktop keeps the tables. Every word on a
 card comes from a `PriceCardText` object, so another language passes its own text.
 
 ## Languages

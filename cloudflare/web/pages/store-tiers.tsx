@@ -17,9 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, REASON_NAMES, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
 import { useApi } from "../lib/use-api";
 import { NotFound } from "./store-not-found";
-import { MyRegionStar, MyRegionsButton, MyRegionsCheapest } from "@/components/my-regions";
 import { PriceCard } from "@/components/price-card";
-import { useMyRegions } from "../lib/my-regions";
 import { useNarrow } from "../lib/use-media";
 import "./app-store.css";
 
@@ -45,9 +43,6 @@ const zh = {
   noPlan: (tier: string, period: string) => `没有${tier}${period}套餐`,
   exclTax: " · 不含税",
   globalRank: (rank: number, total: number) => `全球第 ${rank} / ${total}`,
-  mineTitle: (tier: string, period: string) => `你的地区里 · ${tier}${period}`,
-  mineCaption: (tier: string, period: string) =>
-    `${tier}${period}套餐在你收藏的地区里最便宜的标价，按折算价从低到高，并与全球最低比较。`,
   cheapest: "每个套餐最便宜的地区",
   cheapestCaption: (tier: string, period: string, n: number) =>
     `${tier}${period}套餐在全部 ${n} 个地区里最便宜的地方，按折算价从低到高。`,
@@ -77,9 +72,6 @@ const en: typeof zh = {
   noPlan: (tier: string, period: string) => `No ${period} ${tier} plan`,
   exclTax: " · excl. tax",
   globalRank: (rank: number, total: number) => `${rank} of ${total} worldwide`,
-  mineTitle: (tier: string, period: string) => `In your regions · ${tier}, ${period}`,
-  mineCaption: (tier: string, period: string) =>
-    `The cheapest list price of each ${period} ${tier} plan among your saved regions, cheapest first, compared with the global lowest.`,
   cheapest: "Cheapest region of each plan",
   cheapestCaption: (tier: string, period: string, n: number) =>
     `Where each ${period} ${tier} plan is cheapest among all ${n} regions, cheapest first.`,
@@ -115,7 +107,6 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
   const [code, setCode] = usePreference("bijia-region", "us");
   const [chosen, setPeriod] = usePreference("bijia-tier-period", "month");
   const narrow = useNarrow();
-  const { codes: mine } = useMyRegions();
   usePageMeta(data ? tierMeta(data, LANG) : null);
   if (!data)
     return error === "没有这个档位" ? (
@@ -175,7 +166,6 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
             {PERIOD_NAMES.year}
           </ToggleGroupItem>
         </ToggleGroup>
-        <MyRegionsButton />
         <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
 
@@ -248,12 +238,6 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
         </div>
       </section>
 
-      <MyRegionsCheapest
-        rows={boards}
-        currency={currency}
-        title={t.mineTitle(tierName, periodName)}
-        caption={t.mineCaption(tierName, periodName)}
-      />
       <section className="store-section">
         <h2>{t.cheapest}</h2>
         <p className="store-caption">{t.cheapestCaption(tierName, periodName, data.regions.length)}</p>
@@ -280,8 +264,6 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
                         heading={planLink}
                         showRegion
                         showMark={false}
-                        mine={mine.includes(lowest.code)}
-                        aside={<MyRegionStar code={lowest.code} name={lowest.name} />}
                         notes={<TaxNote price={lowest} currency={currency} compact />}
                         meta={
                           region?.code !== "us" && (

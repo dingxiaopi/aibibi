@@ -34,8 +34,6 @@ export type PriceCardText = {
   excludesTax: string;
   /** Tooltip of the local price link. */
   openStore: string;
-  /** Screen-reader note for a saved region. */
-  mine: string;
   /** Formats the original observation time. */
   time: (iso: string) => string;
 };
@@ -50,7 +48,6 @@ export const PRICE_CARD_TEXT: PriceCardText = {
   highest: "最高",
   excludesTax: "不含税",
   openStore: "打开该地区 App Store 页面",
-  mine: "（我的地区）",
   time: beijingTime,
 };
 
@@ -66,7 +63,6 @@ export const PRICE_CARD_TEXTS: Dict<PriceCardText> = {
     highest: "Highest",
     excludesTax: "excl. tax",
     openStore: "Open this region's App Store page",
-    mine: " (my region)",
     time: (iso) => formatTime(iso, "en"),
   },
 };
@@ -89,10 +85,8 @@ export function vsUsLabel(price: Pick<RankedPrice, "code" | "vs_us">, text: Pric
 }
 
 /** Flag, linked region name and currency. */
-export function RegionLabel({ price, mine, text = TEXT }: {
+export function RegionLabel({ price }: {
   price: Pick<RankedPrice, "code" | "name" | "currency">;
-  mine?: boolean;
-  text?: PriceCardText;
 }) {
   const flag = regionFlag(price.code);
   return (
@@ -103,7 +97,6 @@ export function RegionLabel({ price, mine, text = TEXT }: {
         </span>
       )}
       <Link href={`/regions/${price.code}`}>{price.name}</Link>
-      {mine && <span className="sr-only">{text.mine}</span>}
       <small>{price.currency}</small>
     </span>
   );
@@ -115,11 +108,9 @@ export function PriceCard({
   heading,
   showRegion = !heading,
   total,
-  aside,
   amount,
   notes,
   meta,
-  mine,
   base,
   showMark = true,
   text = TEXT,
@@ -132,15 +123,12 @@ export function PriceCard({
   showRegion?: boolean;
   /** Number of comparable regions; shows the rank when given. */
   total?: number;
-  /** Top-right slot, e.g. the my-regions star. */
-  aside?: React.ReactNode;
   /** Replaces the converted price, e.g. with a button that opens details. */
   amount?: React.ReactNode;
   /** Extra lines under the prices: tax estimate, yearly saving, recent change. */
   notes?: React.ReactNode;
   /** Extra items in the meta line, e.g. the difference from the chosen region. */
   meta?: React.ReactNode;
-  mine?: boolean;
   /** The comparison region of the page. */
   base?: boolean;
   /** Label the globally lowest and highest regions; off where every card is a lowest price. */
@@ -155,7 +143,6 @@ export function PriceCard({
     <article
       className="price-card"
       data-mark={price.mark ?? undefined}
-      data-mine={mine || undefined}
       data-base={base || undefined}
     >
       <header>
@@ -166,10 +153,9 @@ export function PriceCard({
         )}
         <div className="price-card-title">
           {heading}
-          {showRegion && <RegionLabel price={price} mine={mine} text={text} />}
+          {showRegion && <RegionLabel price={price} />}
         </div>
         {mark && <span className="price-card-mark">{mark}</span>}
-        {aside}
       </header>
       <div className="price-card-prices">
         <strong className="price-card-converted">{amount ?? cardAmount(price, currency)}</strong>

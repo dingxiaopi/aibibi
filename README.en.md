@@ -32,16 +32,16 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
 
 ## What it does
 
+- **Is it worth it?**: the home page says which monthly plans are worth buying in another region and which are not; plan pages show the saving, the break-even margin for gift card premiums and exchange losses, and what to check before changing region. List prices only; the rule is published on `/about`.
 - **App pages**: one page per app with a per-region price ranking for every plan (e.g. ChatGPT Plus monthly,
   Claude Max yearly), plus lowest, highest, median and difference from the US price.
 - **Region pages**: every plan of every app in one region, and the apps not offered there.
 - **Unavailable and stale prices**: regions where the App Store explicitly does not offer an app are listed separately;
   failed, missing and prices older than seven days are excluded from rankings.
-- **Price history**: every App Store price change is recorded; plan pages show a 90-day trend and a change log, and
+- **Price history**: every App Store price change is recorded; plan pages show the last change, a 90-day trend and a change log, and
   rankings mark regions whose price changed in the last 30 days.
 - **Same-tier comparison**: `/tiers/{entry|main|top}` puts every app's plans of one tier side by side in one region, monthly and yearly apart, and lists each plan's cheapest region; tiers are assigned in `config/plan-tiers.json`.
 - **Region price map**: `/map` is a tile map (one equal square per region, grouped roughly by continent, with no borders or coastlines) coloured by each region's price against the US for one plan; switch apps and plans, hover or tap for the local price, conversions and observation time. Regions where the app is not offered or the price is missing are styled apart.
-- **My regions**: save the regions you hold an Apple account in (kept only in this browser's localStorage; no sign-in, nothing uploaded); the home, plan and tier pages put them first and show the cheapest of them.
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
 - **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
 - **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.

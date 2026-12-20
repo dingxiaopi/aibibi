@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FileText, Globe2, Layers, Search, Star } from "lucide-react";
+import { FileText, Globe2, Layers, Search } from "lucide-react";
 import { tierLabel } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { LANG, showPlan as planName, useText } from "../lib/i18n";
@@ -12,11 +12,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { APP_BRAND, REASON_NAMES, useApps, useRegions } from "../lib/app-store";
 import { navigate } from "../lib/navigation";
 import { trackEvent } from "@/components/umami";
-import { MY_REGIONS_SEARCH, mineFirst, openMyRegions, useMyRegions } from "../lib/my-regions";
 
 type Kind = "app" | "tier" | "plan" | "region" | "page";
-/** `action` runs instead of following `href` (e.g. opening the "my regions" dialog). */
-type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string; action?: () => void };
+type Result = { href: string; title: string; detail: string; kind: Kind; icon?: string };
 const LIMIT = 6;
 const zh = {
   kinds: { app: "应用", tier: "同档对比", plan: "套餐", region: "地区", page: "页面" } as Record<Kind, string>,
@@ -30,10 +28,6 @@ const zh = {
   tierDetail: "同一地区各家并排比价",
   lowest: (region: string, price: string) => `最低 ${region} ${price}`,
   noPrice: "暂无可比价格",
-  mine: (currency: string) => `我的地区 · ${currency}`,
-  myRegions: "我的地区",
-  saved: (n: number) => `已收藏 ${n} 个地区`,
-  save: "收藏你有账号的地区",
   placeholder: "ChatGPT、主力档、土耳其、TRY…",
   inputLabel: "搜索应用、档位、套餐或地区",
   results: "搜索结果",
@@ -51,10 +45,6 @@ const en: typeof zh = {
   tierDetail: "Every app side by side in one region",
   lowest: (region: string, price: string) => `Lowest: ${region} ${price}`,
   noPrice: "No comparable price",
-  mine: (currency: string) => `My region · ${currency}`,
-  myRegions: "My regions",
-  saved: (n: number) => `${n} saved ${n === 1 ? "region" : "regions"}`,
-  save: "Save the regions you have an account in",
   placeholder: "ChatGPT, standard tier, Turkey, TRY…",
   inputLabel: "Search apps, tiers, plans or regions",
   results: "Search results",
@@ -176,7 +166,6 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   const t = useText(TEXT);
   const apps = useApps();
   const regions = useRegions();
-  const { codes: mine } = useMyRegions();
   const [query, setQuery] = React.useState("");
   const [active, setActive] = React.useState(0);
   const text = query.trim().toLowerCase();
@@ -214,20 +203,20 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
             });
       out.push(...plans.slice(0, LIMIT));
       out.push(
-        ...mineFirst(regions.data?.regions ?? [], mine)
+        ...(regions.data?.regions ?? [])
           .filter((r) => matchRegion(text, r))
           .slice(0, LIMIT)
           .map((r) => ({
             href: `/regions/${r.code}`,
             title: r.name,
-            detail: mine.includes(r.code) ? t.mine(r.currency) : r.currency,
+            detail: r.currency,
             kind: "region" as const,
           })),
       );
       // An app and a region together ("ChatGPT 土耳其"): that region's page, with the app's featured price.
       const words = searchWords(text);
       const pairs: Result[] = [];
-      for (const region of words.length > 1 ? mineFirst(regions.data?.regions ?? [], mine) : []) {
+      for (const region of words.length > 1 ? (regions.data?.regions ?? []) : []) {
         const rest = words.filter((word) => !matchRegion(word, region));
         if (!rest.length || rest.length === words.length) continue;
         for (const app of apps.data?.apps ?? []) {
@@ -245,26 +234,17 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
         }
       }
       out.push(...pairs.slice(0, LIMIT));
-      if (match(...MY_REGIONS_SEARCH))
-        out.push({
-          href: "/regions",
-          title: t.myRegions,
-          detail: mine.length ? t.saved(mine.length) : t.save,
-          kind: "page",
-          action: openMyRegions,
-        });
       for (const page of PAGES)
         if (match(page.title, ...page.keywords))
           out.push({ href: page.href, title: page.title, detail: page.detail, kind: "page" });
     }
     return out;
-  }, [apps.data, regions.data, text, mine, t]);
+  }, [apps.data, regions.data, text, t]);
   const go = (result: Result | undefined) => {
     if (!result) return;
     trackEvent("site_search", { kind: result.kind });
     onDone();
-    if (result.action) result.action();
-    else navigate(result.href);
+    navigate(result.href);
   };
   let last = "";
   return (
@@ -310,19 +290,13 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
                   href={r.href}
                   tabIndex={-1}
                   onMouseEnter={() => setActive(i)}
-                  onClick={(event) => {
+                  onClick={() => {
                     trackEvent("site_search", { kind: r.kind });
                     onDone();
-                    if (r.action) {
-                      event.preventDefault();
-                      r.action();
-                    }
                   }}
                 >
                   {r.icon ? (
                     <BrandIcon category={r.icon} size={18} />
-                  ) : r.action ? (
-                    <Star size={18} aria-hidden="true" data-filled />
                   ) : r.kind === "tier" ? (
                     <Layers size={18} aria-hidden="true" />
                   ) : r.kind === "region" ? (

@@ -7,15 +7,15 @@ import { homeMeta, tierLabel, tierSummary } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { LANG, LIST_SEP, showPlan as planName, useText } from "../lib/i18n";
 import { AREA_LABELS } from "@/components/region-picker";
-import { DEFAULT_TIER, TIERS, TIER_PLANS, findTier } from "../../shared/plan-tiers";
+import { TIERS, TIER_PLANS } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { CurrencyToggle, converted } from "@/components/app-prices";
 import { REASON_NAMES, APP_BRAND, useApps, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
-import { MyRegionsCheapest } from "@/components/my-regions";
-import { useMyRegions } from "../lib/my-regions";
+import { HomeVerdict, WorthBadge } from "@/components/verdict";
+import { savedText, verdict } from "../../shared/verdict";
 import "./app-store.css";
 
 const zh = {
@@ -23,20 +23,13 @@ const zh = {
   title: "AI 订阅，哪个区最便宜？",
   intro: (apps: number, regions: number, days: number) =>
     `对比 ${apps} 款 AI 应用在 ${regions} 个地区的 App Store 标价，仅展示近 ${days} 天的有效价格。`,
-  tierLink: (tier: string) => `同档横向对比：${tier}各家套餐在同一地区并排比价`,
   layout: "首页布局",
   cards: "卡片视图",
   list: "列表视图",
-  mineTitle: "你的地区里最便宜的",
-  mineCaption: (days: number) =>
-    `每款应用的主推套餐在你收藏的地区里最便宜的标价，按折算价从低到高；只比较近 ${days} 天采集成功的价格。`,
   lowest: (region: string) => `全球最低 · ${region}`,
   exclTax: " · 不含税",
   listPrice: (region: string) => `${region}标价`,
   noPrice: "暂无可比价格",
-  save: (pct: number) => `可省 ${pct}%`,
-  isLowest: "已是最低",
-  tiny: "差价不足 1%",
   noFeatured: "主推套餐暂无可比较价格。",
   priced: (n: number) => `${n} 个地区有价格`,
   unavailable: (names: string) => ` · ${names}未上架`,
@@ -53,20 +46,13 @@ const en: typeof zh = {
   title: "Where is your AI subscription cheapest?",
   intro: (apps: number, regions: number, days: number) =>
     `App Store list prices of ${apps} AI apps in ${regions} regions, showing only valid prices from the last ${days} days.`,
-  tierLink: (tier: string) => `Same-tier comparison: every ${tier} plan side by side in one region`,
   layout: "Home layout",
   cards: "Card view",
   list: "List view",
-  mineTitle: "Cheapest of your regions",
-  mineCaption: (days: number) =>
-    `The cheapest list price of each app's featured plan among your saved regions, cheapest first; only prices collected in the last ${days} days are compared.`,
   lowest: (region: string) => `Lowest worldwide · ${region}`,
   exclTax: " · excl. tax",
   listPrice: (region: string) => `${region} list price`,
   noPrice: "No comparable price",
-  save: (pct: number) => `Save ${pct}%`,
-  isLowest: "Already the lowest",
-  tiny: "Less than 1% apart",
   noFeatured: "The featured plan has no comparable price yet.",
   priced: (n: number) => `${n} regions with a price`,
   unavailable: (names: string) => ` · not offered in ${names}`,
@@ -87,7 +73,6 @@ export function StoreHome() {
   const [currency, setCurrency] = useCurrency();
   const [code, setCode] = usePreference("bijia-region", "us");
   const [layout, setLayout] = usePreference("bijia-layout", "cards");
-  const { codes: mine } = useMyRegions();
   const options = regions.data?.regions ?? [];
   const region = options.find((r) => r.code === code) ?? options.find((r) => r.code === "us") ?? options[0];
   usePageMeta(homeMeta(data, LANG));
@@ -102,12 +87,8 @@ export function StoreHome() {
       <div className="catalog-page-title store-hero">
         <h1>{t.title}</h1>
         <p>{t.intro(data.apps.length, data.regions, data.stale_days)}</p>
-        <Link href={`/tiers/${DEFAULT_TIER}`} className="store-link">
-          <Layers size={14} aria-hidden="true" />
-          {t.tierLink(tierLabel(findTier(DEFAULT_TIER) ?? { id: DEFAULT_TIER, name: DEFAULT_TIER }, LANG))}
-          <ArrowRight size={13} aria-hidden="true" />
-        </Link>
       </div>
+      <HomeVerdict data={data} currency={currency} />
       <div className="store-toolbar home-controls">
         {region && <RegionPicker regions={options} code={region.code} onChange={setCode} />}
         <CurrencyToggle value={currency} onChange={setCurrency} />
@@ -128,19 +109,13 @@ export function StoreHome() {
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
-      <MyRegionsCheapest
-        rows={data.apps.flatMap((app) => (app.featured ? [{ app, board: app.featured }] : []))}
-        currency={currency}
-        title={t.mineTitle}
-        caption={t.mineCaption(data.stale_days)}
-      />
       <div className="store-apps" data-layout={layout}>
         {data.apps.map((app) => {
           const board = app.featured;
           const lowest = board?.lowest;
           const base = board?.prices.find((r) => r.code === (region?.code ?? code));
           const missing = board?.excluded.find((r) => r.code === (region?.code ?? code));
-          const saving = base && lowest && base.cny > 0 ? Math.round((1 - lowest.cny / base.cny) * 100) : null;
+          const worth = board ? verdict(base, lowest, board.plan.period) : null;
           return (
             <article className="store-app-card" key={app.id}>
               <header>
@@ -174,10 +149,15 @@ export function StoreHome() {
                           : t.noPrice}
                     </small>
                   </div>
-                  {saving !== null && (
-                    <em>
-                      {saving > 0 ? t.save(saving) : base?.cny === lowest.cny ? t.isLowest : t.tiny}
-                    </em>
+                  {worth && (
+                    <span className="card-verdict">
+                      <WorthBadge worth={worth.worth} />
+                      {worth.worth !== "none" && (
+                        <span>
+                          {savedText(worth, board.plan.period, currency, LANG)} · {worth.pct}%
+                        </span>
+                      )}
+                    </span>
                   )}
                 </Link>
               ) : (
@@ -256,7 +236,6 @@ export function StoreHome() {
                         key={r.code}
                         href={`/regions/${r.code}`}
                         data-empty={r.plans === 0 || undefined}
-                        data-mine={mine.includes(r.code) || undefined}
                       >
                         {r.name}
                       </Link>

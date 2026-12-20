@@ -161,12 +161,23 @@ export function recentChanges(history: PriceHistoryResponse, now: number) {
   return recent;
 }
 
+/**
+ * The newest changes observed together: the latest one and those within a day
+ * before it, since one App Store repricing usually covers several regions.
+ */
+export function lastChanges(history: Pick<PriceHistoryResponse, "changes">): PriceChange[] {
+  const latest = history.changes[0];
+  return latest ? history.changes.filter((c) => Date.parse(latest.at) - Date.parse(c.at) < DAY) : [];
+}
+
 export type TrendPoint = { day: string; lowest: number | null; median: number | null; us: number | null };
 
 /**
  * Daily lowest, median and US price over the last `days` days, converted at
  * the current rate. A region counts from its first record; the price in force
- * on a day is its latest record up to the end of that day.
+ * on a day is its latest record up to the end of that day. Days on which fewer
+ * than half of the regions had a record stay empty: a lowest or median price of
+ * a few regions is not comparable with one of them all.
  */
 export function trendSeries(
   history: PriceHistoryResponse,
@@ -179,6 +190,11 @@ export function trendSeries(
   for (let d = days - 1; d >= 0; d--) {
     const start = today - d * DAY;
     const end = start + DAY;
+    const recorded = history.regions.filter((r) => Date.parse(r.points[0].at) < end).length;
+    if (!recorded || recorded * 2 < history.regions.length) {
+      series.push({ day: new Date(start).toISOString().slice(0, 10), lowest: null, median: null, us: null });
+      continue;
+    }
     const values: number[] = [];
     let us: number | null = null;
     for (const region of history.regions) {

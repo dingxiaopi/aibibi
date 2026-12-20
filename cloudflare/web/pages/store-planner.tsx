@@ -33,7 +33,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
-import { readMyRegions, useMyRegions } from "../lib/my-regions";
 import { useApi } from "../lib/use-api";
 import "./app-store.css";
 import "./planner.css";
@@ -92,7 +91,6 @@ const zh = {
   remove: (region: string) => `移除${region}`,
   anyRegion: (n: number) => `不限地区（全部 ${n} 个）`,
   choose: "选择地区",
-  useMine: "用我的地区",
   clearRegions: "不限地区",
   dialogTitle: "你能用的 App Store 地区",
   dialogText: "只在勾选的地区里找最低价；一个都不选表示不限地区。",
@@ -153,7 +151,6 @@ const en: typeof zh = {
   remove: (region: string) => `Remove ${region}`,
   anyRegion: (n: number) => `Any region (all ${n})`,
   choose: "Choose regions",
-  useMine: "Use my regions",
   clearRegions: "Any region",
   dialogTitle: "App Store regions you can use",
   dialogText: "The cheapest price is searched only in the ticked regions; none ticked means any region.",
@@ -169,11 +166,7 @@ const pick = (v: { cny: number; usd: number }, currency: Currency) => (currency 
 
 /** The planner state follows the address bar, so back/forward and shared links restore it. */
 function usePlannerState() {
-  const [state, setState] = React.useState(() => {
-    const parsed = parsePlannerQuery(location.search);
-    // A fresh visit starts from the reader's saved regions; shared links keep their own choice.
-    return location.search ? parsed : { ...parsed, regions: readMyRegions() };
-  });
+  const [state, setState] = React.useState(() => parsePlannerQuery(location.search));
   React.useEffect(() => {
     const read = () => setState(parsePlannerQuery(location.search));
     addEventListener("popstate", read);
@@ -539,11 +532,8 @@ function RegionField({
 }) {
   const t = useText(TEXT);
   const [open, setOpen] = React.useState(false);
-  const { codes: saved } = useMyRegions();
-  const mine = saved.filter((c) => regions.some((r) => r.code === c));
   const name = (code: string) => regions.find((r) => r.code === code)?.name ?? code;
   const ordered = (codes: string[]) => regions.map((r) => r.code).filter((c) => codes.includes(c));
-  const same = mine.length > 0 && mine.length === selected.length && mine.every((c) => selected.includes(c));
   return (
     <div className="planner-field">
       <span className="planner-label">{t.regions}</span>
@@ -564,11 +554,6 @@ function RegionField({
           <MapPin />
           {t.choose}
         </Button>
-        {mine.length > 0 && !same && (
-          <Button variant="outline" size="sm" onClick={() => onChange(ordered(mine))}>
-            {t.useMine}
-          </Button>
-        )}
         {selected.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => onChange([])}>
             {t.clearRegions}

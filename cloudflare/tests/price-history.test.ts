@@ -9,6 +9,7 @@ import {
   changeFeed,
   historyChanges,
   historyResponse,
+  lastChanges,
   recentChanges,
   snapshotRows,
   trendSeries,
@@ -86,6 +87,43 @@ test("history lists changes newest first with percent, marks recent changes and 
   const trUsd = (price: number) => Math.round(price * history.regions.find((r) => r.code === "tr")!.usd_rate * 100) / 100;
   assert.equal(day("2026-12-05").lowest, Math.min(20, trUsd(100)));
   assert.equal(day("2026-12-25").median, Math.round(((25 + trUsd(150)) / 2) * 100) / 100);
+});
+
+test("the last change groups one repricing; the trend waits for half of the regions", () => {
+  const data = base();
+  const t0 = Date.parse("2026-12-01T00:00:00Z");
+  const row = (region: string, at: number, price: number): HistoryRow => {
+    const p = priceOf(data, "chatgpt", "plus-month", region);
+    return { app: "chatgpt", plan: "plus-month", region, observed_at: new Date(at).toISOString(), price, currency: p.currency!, display_price: String(price) };
+  };
+  const rows = [
+    row("tr", t0, 100), row("tr", t0 + 2 * DAY, 110), row("tr", t0 + 10 * DAY, 120),
+    row("us", t0 + 5 * DAY, 20), row("us", t0 + 10 * DAY + 60_000, 25), row("jp", t0 + 5 * DAY, 3000),
+  ];
+  const history = historyResponse(data, "chatgpt", "plus-month", rows)!;
+  assert.deepEqual(lastChanges(history).map((c) => c.code), ["us", "tr"]);
+  assert.deepEqual(lastChanges({ changes: [] }), []);
+  const series = trendSeries(history, "USD", t0 + 12 * DAY, 13);
+  assert.equal(series.find((p) => p.day === "2026-12-03")!.lowest, null, "one region of three is not a trend");
+  assert.equal(series.find((p) => p.day === "2026-12-06")!.us, 20);
+});
+
+test("the backfill adds the earlier Gemini prices once, and nothing to a database without history", async () => {
+  const mf = await worker(ALL);
+  workers.push(mf);
+  const db = await mf.getD1Database("DB");
+  const sql = readFileSync("backfill/2026-11-09-price-history.sql", "utf8").replace(/^--.*$/gm, "").replace(/\n/g, " ");
+  const count = async () => (await db.prepare("SELECT COUNT(*) n FROM price_history").first<{ n: number }>())!.n;
+  await db.exec(sql);
+  assert.equal(await count(), 0);
+  await push(mf, base());
+  const before = await count();
+  await db.exec(sql);
+  await db.exec(sql);
+  assert.equal(await count(), before + 7);
+  const { data } = await history(mf, "gemini/plus-month");
+  assert.deepEqual(data.changes.map((c) => c.code).sort(), ["eg", "in", "ph", "tr"]);
+  assert.ok(data.changes.every((c) => c.pct > 0 && c.from.at === "2026-11-09T11:08:12+00:00"));
 });
 
 async function worker(migrations: string[]) {

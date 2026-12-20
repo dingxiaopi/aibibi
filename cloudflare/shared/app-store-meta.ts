@@ -291,6 +291,10 @@ export const DATA_NOTES: [string, string][] = [
     "Microsoft Copilot 应用在 App Store 内销售的订阅就是 Microsoft 365 Premium、Personal 和 Family，本站按应用内购买名称原样列出。同一套餐在不同订阅组里价格不一致时记为待核对，不参与排行。",
   ],
   [
+    "值不值得跨区怎么判断",
+    "比较对比地区和最便宜地区的标价：差价至少 10%、一年至少省 ¥600，标为「值得考虑」；差价至少 5%、一年至少省 ¥240，标为「有该区账户再考虑」；再少就是「不建议换区」。月付按 12 个月计。礼品卡溢价、汇损和换区的麻烦没有公开数据，不计入，只列出溢价超过多少就不省钱。",
+  ],
+  [
     "能不能用别的地区购买",
     "能否在某个地区购买取决于 Apple 账户所在地区和付款方式。本站只记录公开标价，不提供换区、代充或账号服务。",
   ],
@@ -320,6 +324,10 @@ export const DATA_NOTES_EN: [string, string][] = [
   [
     "Why Copilot lists Microsoft 365 plans",
     "The subscriptions sold in the Microsoft Copilot app are Microsoft 365 Premium, Personal and Family, listed here under their in-app purchase names. When the same plan has different prices in different subscription groups it is marked for review and not ranked.",
+  ],
+  [
+    "How \"worth it\" is judged",
+    "The list price in your comparison region is compared with the cheapest region. At least 10% and CNY 600 a year less is \"worth considering\"; at least 5% and CNY 240 a year is \"only with an account there\"; anything less is \"not worth switching\". Monthly plans count twelve months. Gift card premiums, exchange losses and the effort of switching have no public data, so they are left out and the break-even margin is shown instead.",
   ],
   [
     "Can I buy in another region",

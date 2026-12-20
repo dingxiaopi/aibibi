@@ -35,13 +35,11 @@ import {
   type Currency,
 } from "../lib/app-store";
 import { ShareCardButton } from "@/components/share-card";
-import { PriceHistory } from "@/components/price-history";
+import { LastChange, PriceHistory } from "@/components/price-history";
 import { recentChanges } from "../../shared/price-history";
+import { PlanVerdict } from "@/components/verdict";
 import { NotFound } from "./store-not-found";
-import { MyRegionsBoard } from "@/components/my-regions";
-import { mineFirst, useMyRegions } from "../lib/my-regions";
 import { useNarrow } from "../lib/use-media";
-import { MyRegionStar } from "@/components/my-region-star";
 import { RegionLabel, vsUsLabel } from "@/components/price-card";
 import "./app-store.css";
 
@@ -67,7 +65,6 @@ const zh = {
   ranking: (plan: string) => `${plan} · 全球价格排行`,
   byArea: "按洲筛选",
   all: "全部",
-  mine: "我的地区",
   search: "搜地区或币种",
   sorted: "按折算价从低到高排列；",
   against: (region: string) => `百分比相对${region}同一套餐。`,
@@ -76,7 +73,6 @@ const zh = {
   yearlyBefore: " 「比月付省」用同一地区的本币标价计算：年付 ÷（",
   yearlyAfter: " × 12），不受汇率影响。",
   matrixTitle: (app: string) => `${app} 各套餐 · 按地区对比`,
-  mineFirst: "你收藏的地区排在最前，其余",
   matrixCaption: (plan: string) => `按 ${plan} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。`,
   collectedAt: "采集于",
   region: "地区",
@@ -100,7 +96,6 @@ const en: typeof zh = {
   ranking: (plan: string) => `${plan} · global price ranking`,
   byArea: "Filter by continent",
   all: "All",
-  mine: "My regions",
   search: "Search regions or currencies",
   sorted: "Cheapest first by converted price; ",
   against: (region: string) => `percentages compare with the same plan in ${region}. `,
@@ -109,8 +104,7 @@ const en: typeof zh = {
   yearlyBefore: " “Less than monthly” uses local list prices in the same region: yearly ÷ (",
   yearlyAfter: " × 12), unaffected by exchange rates.",
   matrixTitle: (app: string) => `Every ${app} plan · by region`,
-  mineFirst: "Your saved regions come first; the rest are ",
-  matrixCaption: (plan: string) => `sorted by ${plan}, cheapest first. Green marks a plan's lowest price worldwide; a dash means no comparable price in that region.`,
+  matrixCaption: (plan: string) => `Sorted by ${plan}, cheapest first. Green marks a plan's lowest price worldwide; a dash means no comparable price in that region.`,
   collectedAt: "Collected",
   region: "Region",
 };
@@ -184,7 +178,13 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
         <CurrencyToggle value={currency} onChange={setCurrency} />
       </div>
       {view !== "plans" ? (
-        <RegionView trend={view === "history"} data={data} planId={board.plan.id} currency={currency} />
+        <RegionView
+          trend={view === "history"}
+          data={data}
+          planId={board.plan.id}
+          currency={currency}
+          onShowHistory={() => setView("history")}
+        />
       ) : (
         <PlanView data={data} currency={currency} />
       )}
@@ -206,8 +206,10 @@ function RegionView({
   planId,
   currency,
   trend,
+  onShowHistory,
 }: {
   trend: boolean;
+  onShowHistory: () => void;
   data: AppDetailResponse;
   planId: string;
   currency: Currency;
@@ -218,8 +220,7 @@ function RegionView({
   const planHref = (id: string) => `/apps/${data.app.id}/${id}${trend ? "?view=history" : ""}`;
   const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
-  const [area, setArea] = React.useState<Area | "all" | "mine">("all");
-  const { codes: mine } = useMyRegions();
+  const [area, setArea] = React.useState<Area | "all">("all");
   const [query, setQuery] = React.useState("");
   const [code, setCode] = usePreference("bijia-region", "us");
   const regions = [...board.prices, ...board.excluded];
@@ -227,8 +228,7 @@ function RegionView({
   const base = board.prices.find((r) => r.code === region?.code);
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
   const prices = board.prices.filter(
-    (p) =>
-      (area === "all" || p.area === area || (area === "mine" && mine.includes(p.code))) && matchRegion(query, p),
+    (p) => (area === "all" || p.area === area) && matchRegion(query, p),
   );
   return (
     <>
@@ -280,7 +280,8 @@ function RegionView({
               />
             </div>
           )}
-          <MyRegionsBoard board={board} currency={currency} onPick={setCode} />
+          <PlanVerdict board={board} base={base} currency={currency} />
+          {history && <LastChange history={history} onShow={onShowHistory} />}
           <SummaryCards board={board} currency={currency} base={base} region={region} />
           <section className="store-panel">
             <div className="store-panel-head">
@@ -292,11 +293,10 @@ function RegionView({
                   size="sm"
                   spacing={0}
                   value={area}
-                  onValueChange={(next) => next && setArea(next as Area | "all" | "mine")}
+                  onValueChange={(next) => next && setArea(next as Area | "all")}
                   aria-label={t.byArea}
                 >
                   <ToggleGroupItem value="all">{t.all}</ToggleGroupItem>
-                  {(mine.length > 0 || area === "mine") && <ToggleGroupItem value="mine">{t.mine}</ToggleGroupItem>}
                   {areas.map((a) => (
                     <ToggleGroupItem key={a} value={a}>
                       {AREA_LABELS[a]}
@@ -348,13 +348,12 @@ function RegionView({
 function PlanView({ data, currency }: { data: AppDetailResponse; currency: Currency }) {
   const t = useText(TEXT);
   const [query, setQuery] = React.useState("");
-  const { codes: mine } = useMyRegions();
   const narrow = useNarrow();
   const featured = data.plans.find((b) => b.plan.id === data.featured) ?? data.plans[0];
   const regions = new Map<string, { code: string; name: string; currency: string }>();
   for (const board of [featured, ...data.plans])
     for (const p of board.prices) if (!regions.has(p.code)) regions.set(p.code, p);
-  const rows = mineFirst([...regions.values()], mine).filter((r) => matchRegion(query, r));
+  const rows = [...regions.values()].filter((r) => matchRegion(query, r));
   return (
     <section className="store-panel">
       <div className="store-panel-head">
@@ -370,7 +369,6 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
         </label>
       </div>
       <p className="store-caption">
-        {mine.length > 0 ? t.mineFirst : ""}
         {t.matrixCaption(planName(featured.plan))}
       </p>
       {narrow ? (
@@ -381,12 +379,11 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
             const times = [...new Set(prices.flatMap((p) => (p ? [p.observed_at] : [])))];
             return (
               <li key={region.code}>
-                <article className="price-card plan-matrix-card" data-mine={mine.includes(region.code) || undefined}>
+                <article className="price-card plan-matrix-card">
                   <header>
                     <div className="price-card-title">
-                      <RegionLabel price={region} mine={mine.includes(region.code)} />
+                      <RegionLabel price={region} />
                     </div>
-                    <MyRegionStar code={region.code} name={region.name} />
                   </header>
                   <dl>
                     {data.plans.map((b, index) => {
@@ -450,7 +447,7 @@ function PlanView({ data, currency }: { data: AppDetailResponse; currency: Curre
           </thead>
           <tbody>
             {rows.map((region) => (
-              <tr key={region.code} data-mine={mine.includes(region.code) || undefined}>
+              <tr key={region.code}>
                 <th scope="row">
                   <Link href={`/regions/${region.code}`}>{region.name}</Link>
                   <small>{region.currency}</small>

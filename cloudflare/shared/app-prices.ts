@@ -146,6 +146,7 @@ export type AppSummary = AppRef & {
   featured: PlanBoard | null;
   plans: (PlanRef & {
     lowest: RankedPrice | null;
+    us: RankedPrice | null;
     regions: number;
   })[];
   unavailable: RegionRef[];
@@ -370,7 +371,7 @@ export function appsResponse(data: Snapshot, now: number): AppsResponse {
         featured: featured ? planBoard(data, app, featured, now) : null,
         plans: plansOf(data, app).map((plan) => {
           const board = planBoard(data, app, plan, now);
-          return { ...planRef(plan), lowest: board.lowest, regions: board.prices.length };
+          return { ...planRef(plan), lowest: board.lowest, us: board.us, regions: board.prices.length };
         }),
         unavailable: regionsMarked(data, data.unavailable, app.id),
       };

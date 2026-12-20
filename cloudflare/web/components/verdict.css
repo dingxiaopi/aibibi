@@ -1,0 +1,65 @@
+/* "Worth buying in another region?" on the home and plan pages. */
+.worth-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--muted) 16%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.worth-badge[data-worth="worth"] {
+  background: color-mix(in oklch, var(--official-good) 16%, transparent);
+  color: var(--official-good);
+}
+.worth-badge[data-worth="maybe"] {
+  background: color-mix(in oklch, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.home-verdict h2 { font-size: 18px; font-weight: 600; }
+.home-verdict > p { font-size: 14px; line-height: 1.7; }
+.home-verdict ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.home-verdict li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.home-verdict li a:hover { border-color: var(--accent); }
+.home-verdict li a > span { display: grid; flex: 1; min-width: 0; }
+.home-verdict li b { font-size: 14px; font-weight: 600; }
+.home-verdict li small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.home-verdict li strong {
+  display: grid;
+  justify-items: end;
+  color: var(--official-good);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-verdict li svg:last-child { flex: none; color: var(--muted); }
+.home-verdict .home-verdict-rest { color: var(--muted); font-size: 13px; }
+.home-verdict-rest b { color: var(--ink); font-weight: 600; }
+.home-verdict-rest a:hover { color: var(--accent); }
+.home-verdict .store-caption { margin: 8px 0 0; font-size: 12px; }
+.plan-verdict { display: grid; justify-items: start; gap: 6px; margin-bottom: 14px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.plan-verdict .plan-verdict-text { color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.5; }
+.plan-verdict b { color: var(--ink); font-weight: 600; }
+.plan-verdict a { color: var(--accent); }
+.store-app-headline .card-verdict {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}

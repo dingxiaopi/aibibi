@@ -52,21 +52,16 @@ test("a ranking card shows region, flag, local and converted price, the US diffe
       price: price({ mark: "lowest" }),
       currency: "CNY",
       total: 39,
-      mine: true,
-      aside: React.createElement("button", { className: "star-slot" }, "★"),
     }),
   );
   assert.match(html, /🇹🇷/);
   assert.match(html, /href="\/regions\/tr">土耳其<\/a>/);
-  assert.match(html, /（我的地区）/);
   assert.match(html, /₺999,99/);
   assert.match(html, /href="https:\/\/apps\.apple\.com\/tr\//);
   assert.match(html, /¥130\.63/);
   assert.match(html, /比美区 -8%/);
   assert.match(html, /最低/);
   assert.match(html, /<time dateTime="2026-12-12T05:35:00Z">采集于 2026-12-12 13:35 \(UTC\+8\)<\/time>/);
-  assert.match(html, /class="star-slot"/);
-  assert.match(html, /data-mine="true"/);
 });
 
 test("card text is passed in, so another language needs no component changes", () => {
@@ -80,7 +75,6 @@ test("card text is passed in, so another language needs no component changes", (
     highest: "Highest",
     excludesTax: "excl. tax",
     openStore: "Open the App Store page",
-    mine: " (my region)",
     time: (iso) => iso.slice(0, 10),
   };
   assert.deepEqual(Object.keys(english).sort(), Object.keys(PRICE_CARD_TEXT).sort());

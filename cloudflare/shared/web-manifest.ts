@@ -36,7 +36,6 @@ export const MANIFEST_TEXT_ZH: ManifestText = {
   shortcuts: [
     { name: "省钱计算器", url: "/planner" },
     { name: "同档对比", url: "/tiers" },
-    { name: "价格动态", url: "/changes" },
   ],
 };
 

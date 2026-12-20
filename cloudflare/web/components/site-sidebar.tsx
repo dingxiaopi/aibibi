@@ -1,10 +1,9 @@
-import { Activity, Braces, Calculator, Globe2, HeartPulse, Info, Layers, LayoutGrid, Map as MapIcon } from "lucide-react";
+import { Calculator, Globe2, Layers, LayoutGrid } from "lucide-react";
 import type { AppsResponse } from "../../shared/app-prices";
 import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { APP_BRAND, NAV_APPS } from "../lib/app-store";
-import { MyRegionsNavItem } from "@/components/my-region-star";
 import { LanguageSwitch } from "@/components/language-switch";
 import type { Dict } from "../../shared/i18n";
 import { useText } from "../lib/i18n";
@@ -14,12 +13,7 @@ const BROWSE: { href: string; section?: string; label: Dict<string>; Icon: typeo
   { href: "/", label: { zh: "全部应用", en: "All apps" }, Icon: LayoutGrid },
   { href: `/tiers/${DEFAULT_TIER}`, section: "/tiers", label: { zh: "同档对比", en: "Same-tier comparison" }, Icon: Layers },
   { href: "/planner", label: { zh: "省钱计算器", en: "Savings planner" }, Icon: Calculator },
-  { href: "/changes", label: { zh: "价格动态", en: "Price changes" }, Icon: Activity },
   { href: "/regions", label: { zh: "按地区", en: "By region" }, Icon: Globe2 },
-  { href: "/map", label: { zh: "价格地图", en: "Price map" }, Icon: MapIcon },
-  { href: "/data-health", label: { zh: "数据健康", en: "Data health" }, Icon: HeartPulse },
-  { href: "/about", label: { zh: "数据说明", en: "About the data" }, Icon: Info },
-  { href: "/developers", label: { zh: "开放数据", en: "Open data" }, Icon: Braces },
 ];
 const TEXT: Dict<{ nav: string; apps: string; plans: (n: number) => string; language: string }> = {
   zh: { nav: "主导航", apps: "AI 应用", plans: (n) => `${n} 个套餐`, language: "语言" },
@@ -57,7 +51,6 @@ export function SiteSidebar({
             </Link>
           </li>
         ))}
-        <MyRegionsNavItem onNavigate={onNavigate} />
       </ul>
       <h2>{t.apps}</h2>
       <ul>

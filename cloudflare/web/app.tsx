@@ -3,7 +3,6 @@ import { readRoute, routePath } from "./lib/navigation";
 import { SiteShell } from "./components/site-shell";
 import { Loading } from "./components/loading";
 import { UmamiAnalytics } from "./components/umami";
-import { MyRegionsDialog } from "./components/my-regions";
 import { NotFound } from "./pages/store-not-found";
 import { PageBoundary } from "./components/page-boundary";
 // Shared by most pages. Loaded here so it always precedes the styles of a single page, whichever page opens first.
@@ -116,7 +115,6 @@ export function App() {
           </React.Suspense>
         </PageBoundary>
       </SiteShell>
-      <MyRegionsDialog />
       <UmamiAnalytics path={route} />
     </>
   );

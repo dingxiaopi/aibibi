@@ -19,8 +19,6 @@ import {
   useRegions,
 } from "../lib/app-store";
 import { NotFound } from "./store-not-found";
-import { MyRegionStar, MyRegionsButton } from "@/components/my-regions";
-import { useMyRegions } from "../lib/my-regions";
 import { useNarrow } from "../lib/use-media";
 import { PriceCard } from "@/components/price-card";
 import { regionFlag } from "../../shared/region-flag";
@@ -36,9 +34,7 @@ const zh = {
   byRegion: "按地区",
   title: "按地区查看 App Store 价格",
   intro: (n: number, apps: string) => `${n} 个地区，选择 Apple 账户所在地区，查看 ${apps} 各套餐的本币标价和全球排名。`,
-  mine: "我的地区",
-  mineHint:
-    "点地区卡片右上角的星标，收藏你有 Apple 账户的地区；首页、套餐页和同档对比会优先显示它们。只保存在这个浏览器里，不会上传。",
+  map: "用价格地图看各地区相对美区的价格",
   regionTitle: (region: string) => `${region} App Store AI 订阅价格`,
   meta: (currency: string, area: string, at: string) =>
     `币种 ${currency}${area ? ` · ${area}` : ""} · 采集于 ${at}。排名是该套餐在全部可比地区中从便宜到贵的位置。`,
@@ -62,9 +58,7 @@ const en: typeof zh = {
   title: "App Store prices by region",
   intro: (n: number, apps: string) =>
     `${n} regions. Pick the region of your Apple Account to see the local list prices and global ranks of every ${apps} plan.`,
-  mine: "My regions",
-  mineHint:
-    "Tap the star on a region card to save the regions you have an Apple Account in; the home, plan and same-tier pages show them first. Saved only in this browser and never uploaded.",
+  map: "See every region against the US on the price map",
   regionTitle: (region: string) => `AI subscription prices in the ${region} App Store`,
   meta: (currency: string, area: string, at: string) =>
     `Currency ${currency}${area ? ` · ${area}` : ""} · collected ${at}. The rank is the plan's position among all comparable regions, cheapest first.`,
@@ -80,25 +74,20 @@ const en: typeof zh = {
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
-/** One region card with a star to save it; the star sits beside the link, not inside it. */
-function RegionCard({ region: r, mine }: { region: RegionsResponse["regions"][number]; mine: boolean }) {
+function RegionCard({ region: r }: { region: RegionsResponse["regions"][number] }) {
   const t = useText(TEXT);
   return (
-    <div className="my-region-card" data-mine={mine || undefined}>
-      <Link href={`/regions/${r.code}`} className="store-region-card" data-empty={r.plans === 0 || undefined}>
-        <b>{r.name}</b>
-        <small>{r.currency}</small>
-        <span>{r.plans ? t.priced(r.apps, r.plans) : t.none}</span>
-      </Link>
-      <MyRegionStar code={r.code} name={r.name} />
-    </div>
+    <Link href={`/regions/${r.code}`} className="store-region-card" data-empty={r.plans === 0 || undefined}>
+      <b>{r.name}</b>
+      <small>{r.currency}</small>
+      <span>{r.plans ? t.priced(r.apps, r.plans) : t.none}</span>
+    </Link>
   );
 }
 
 export function StoreRegions() {
   const t = useText(TEXT);
   const { data, error, retry } = useRegions();
-  const { codes } = useMyRegions();
   usePageMeta(data ? regionsMeta(data, LANG) : null);
   if (!data)
     return error ? <RequestError message={error} retry={retry} /> : <PageSkeleton variant="table" label={t.loadingRegions} />;
@@ -106,7 +95,6 @@ export function StoreRegions() {
     ...AREAS.map((area) => [AREA_LABELS[area], data.regions.filter((r) => r.area === area)] as const),
     [t.other, data.regions.filter((r) => !r.area)] as const,
   ].filter(([, items]) => items.length);
-  const mine = codes.flatMap((c) => data.regions.filter((r) => r.code === c));
   return (
     <>
       <div className="catalog-breadcrumb">
@@ -117,28 +105,16 @@ export function StoreRegions() {
       <div className="catalog-page-title">
         <h1>{t.title}</h1>
         <p>{t.intro(data.regions.length, appNames(LANG))}</p>
+        <Link href="/map" className="store-link">
+          {t.map}
+        </Link>
       </div>
-      <section className="store-section">
-        <h2 className="my-region-heading">
-          {t.mine}
-          <MyRegionsButton />
-        </h2>
-        {mine.length ? (
-          <div className="store-region-grid">
-            {mine.map((r) => (
-              <RegionCard key={r.code} region={r} mine />
-            ))}
-          </div>
-        ) : (
-          <p className="store-caption">{t.mineHint}</p>
-        )}
-      </section>
       {groups.map(([label, items]) => (
         <section className="store-section" key={label}>
           <h2>{label}</h2>
           <div className="store-region-grid">
             {items.map((r) => (
-              <RegionCard key={r.code} region={r} mine={codes.includes(r.code)} />
+              <RegionCard key={r.code} region={r} />
             ))}
           </div>
         </section>
@@ -188,7 +164,6 @@ export function StoreRegion({ code }: { code: string }) {
           </p>
         )}
         <div className="store-toolbar">
-          <MyRegionStar code={region.code} name={region.name} label />
           <CurrencyToggle value={currency} onChange={setCurrency} />
         </div>
       </div>

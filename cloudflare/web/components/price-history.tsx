@@ -4,6 +4,7 @@ import type { Dict } from "../../shared/i18n";
 import { LANG, showTime as beijingTime } from "../lib/i18n";
 import {
   TREND_DAYS,
+  lastChanges,
   trendSeries,
   type PriceHistoryResponse,
   type TrendPoint,
@@ -21,6 +22,10 @@ const zh = {
   since: (at: string) => `自 ${at} 开始记录，各地区价格还没有变化。有调价时会在这里显示走势和明细。`,
   none: "还没有价格记录。",
   more: (n: number) => `显示全部（还有 ${n} 条）`,
+  last: (at: string) => `最近一次调价：${at} 采集到`,
+  regions: (n: number) => `${n} 个地区`,
+  details: "查看调价记录",
+  unchanged: (at: string) => `自 ${at} 开始记录以来没有调价`,
 };
 const en: typeof zh = {
   series: { lowest: "Lowest worldwide", median: "Median", us: "US" },
@@ -31,6 +36,10 @@ const en: typeof zh = {
   since: (at: string) => `Recorded since ${at}; no region's price has changed yet. Changes will appear here with a trend.`,
   none: "No prices recorded yet.",
   more: (n: number) => `Show all (${n} more)`,
+  last: (at: string) => `Last price change: observed ${at},`,
+  regions: (n: number) => `${n} regions`,
+  details: "See the changes",
+  unchanged: (at: string) => `No price change since records began on ${at}`,
 };
 const T = ({ zh, en } as Dict<typeof zh>)[LANG];
 const SERIES = (["lowest", "median", "us"] as const).map((key) => ({ key, name: T.series[key] }));
@@ -251,6 +260,30 @@ export function PriceTrend({
         )}
       </div>
     </figure>
+  );
+}
+
+/** One line above the ranking: when this plan's price last changed, where and by how much. */
+export function LastChange({ history, onShow }: { history: PriceHistoryResponse; onShow: () => void }) {
+  const changes = lastChanges(history);
+  if (!changes.length)
+    return history.since ? (
+      <p className="store-last-change">{T.unchanged(beijingTime(history.since).slice(0, 10))}</p>
+    ) : null;
+  const pcts = changes.map((c) => c.pct);
+  const low = Math.min(...pcts);
+  const high = Math.max(...pcts);
+  return (
+    <p className="store-last-change">
+      {T.last(beijingTime(changes[0].at).slice(0, 10))}{" "}
+      {changes.length === 1 ? changes[0].name : T.regions(changes.length)}{" "}
+      <span className="store-delta" data-tone={high < 0 ? "cheaper" : low > 0 ? "pricier" : undefined}>
+        {low === high ? signedPercent(low) : `${signedPercent(low)} ~ ${signedPercent(high)}`}
+      </span>
+      <Button type="button" variant="link" size="sm" onClick={onShow}>
+        {T.details}
+      </Button>
+    </p>
   );
 }
 

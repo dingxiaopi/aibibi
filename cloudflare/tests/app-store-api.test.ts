@@ -145,6 +145,7 @@ test("home and about pages are server-rendered from the App Store data", async (
   assert.match(html, /<div class="ssr-fallback"><main><h1>/);
   assert.match(html, /<a href="\/apps\/claude\/max-month">Claude Max 月付<\/a>/);
   assert.deepEqual(Object.keys(initialData(html)), ["/api/apps", "/api/regions"]);
+  assert.match(html, /值不值得跨区买？/);
   const about = await (await get("/about")).text();
   assert.match(about, /<title>数据说明/);
   assert.match(about, /<h2>价格从哪里来<\/h2>/);

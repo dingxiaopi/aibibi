@@ -10,8 +10,6 @@ import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
 import { withTax } from "../../shared/region-tax";
-import { useMyRegions } from "../lib/my-regions";
-import { MyRegionStar } from "@/components/my-region-star";
 import { PriceCard } from "@/components/price-card";
 import { useNarrow } from "../lib/use-media";
 
@@ -29,7 +27,6 @@ const zh = {
   noPrice: "暂无可比价格",
   highestPrice: "最高价格",
   onlyOne: "只有一个地区有价格",
-  gap: "与最低价相差",
   against: (region: string) => `相对${region}标价`,
   base: "基准",
   noRegions: "没有符合条件的地区。",
@@ -39,7 +36,6 @@ const zh = {
   cut: "降价",
   rise: "涨价",
   vsRegion: (region: string) => `相对${region}`,
-  mine: "（我的地区）",
   openStore: "打开该地区 App Store 页面",
   lowest: "最低",
   highest: "最高",
@@ -68,7 +64,6 @@ const en: typeof zh = {
   noPrice: "No comparable price",
   highestPrice: "Highest price",
   onlyOne: "Only one region has a price",
-  gap: "Gap to the lowest",
   against: (region: string) => `against the ${region} list price`,
   base: "baseline",
   noRegions: "No region matches.",
@@ -78,7 +73,6 @@ const en: typeof zh = {
   cut: "Cut",
   rise: "Rise",
   vsRegion: (region: string) => `vs ${region}`,
-  mine: " (my region)",
   openStore: "Open this region's App Store page",
   lowest: "Lowest",
   highest: "Highest",
@@ -231,13 +225,6 @@ export function SummaryCards({
           )}
         </small>
       </div>
-      <div data-tone="cheaper">
-        <span>{t.gap}</span>
-        <strong>
-          {base ? money(currency === "USD" ? base.usd - lowest.usd : base.cny - lowest.cny, currency) : "—"}
-        </strong>
-        <small>{base ? t.against(base.name) : t.noPrice}</small>
-      </div>
     </div>
   );
 }
@@ -279,7 +266,6 @@ export function PriceRanking({
 }) {
   const t = useText(TEXT);
   const dialog = React.useRef<HTMLDialogElement>(null);
-  const { codes: mine } = useMyRegions();
   const [selected, setSelected] = React.useState<string>();
   const detail = prices.find((p) => p.code === selected);
   const changeDetail = selected ? changes?.get(selected) : undefined;
@@ -302,9 +288,7 @@ export function PriceRanking({
                   price={price}
                   currency={currency}
                   total={total}
-                  mine={mine.includes(price.code)}
                   base={price.code === base?.code}
-                  aside={<MyRegionStar code={price.code} name={price.name} />}
                   amount={
                     <Button
                       variant="ghost"
@@ -355,12 +339,10 @@ export function PriceRanking({
               key={price.code}
               data-base={price.code === base?.code || undefined}
               data-mark={price.mark ?? undefined}
-              data-mine={mine.includes(price.code) || undefined}
             >
               <span className="store-rank">{price.rank}</span>
               <span className="store-region">
                 <Link href={`/regions/${price.code}`}>{price.name}</Link>
-                {mine.includes(price.code) && <span className="sr-only">{t.mine}</span>}
                 <small>{price.currency}</small>
                 {change && (
                   <small
@@ -438,7 +420,6 @@ export function PriceRanking({
               {t.observed} {beijingTime(detail.observed_at)}
             </p>
             <footer>
-              <MyRegionStar code={detail.code} name={detail.name} label />
               <Button
                 variant="outline"
                 disabled={base?.code === detail.code}

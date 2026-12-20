@@ -1,0 +1,144 @@
+import { ArrowRight } from "lucide-react";
+import type { AppsResponse, PlanBoard, RankedPrice } from "../../shared/app-prices";
+import type { Dict } from "../../shared/i18n";
+import {
+  REGION_CHANGE_STEPS,
+  REGION_CHANGE_URL,
+  WORTH_LABELS,
+  homeVerdictText,
+  homeVerdicts,
+  savedText,
+  verdict,
+  verdictCaveat,
+  verdictPlanName,
+  verdictText,
+  type Worth,
+} from "../../shared/verdict";
+import { LANG, LIST_SEP, useText } from "../lib/i18n";
+import { APP_BRAND, type Currency } from "../lib/app-store";
+import { BrandIcon } from "@/components/brand-icon";
+import { Link } from "@/components/link";
+import { StoreLink, converted } from "@/components/app-prices";
+import "./verdict.css";
+
+const zh = {
+  maybe: "已有该区账户再考虑：",
+  no: "不建议为它换区：",
+  foot: "只按标价计算，没算礼品卡溢价和汇损。",
+  rule: "判断标准",
+  next: "其次：",
+};
+const en: typeof zh = {
+  maybe: "Only if you already have an account there: ",
+  no: "Not worth changing region for: ",
+  foot: "From list prices only; gift card premiums and exchange losses are not included. ",
+  rule: "How this is judged",
+  next: "Next cheapest: ",
+};
+const TEXT: Dict<typeof zh> = { zh, en };
+
+export function WorthBadge({ worth }: { worth: Worth }) {
+  return (
+    <span className="worth-badge" data-worth={worth}>
+      {WORTH_LABELS[LANG][worth]}
+    </span>
+  );
+}
+
+/** Home page answer: which monthly plans are worth buying in another region, against the US. */
+export function HomeVerdict({ data, currency }: { data: AppsResponse; currency: Currency }) {
+  const t = useText(TEXT);
+  const rows = homeVerdicts(data);
+  if (!rows.length) return null;
+  const { title, intro } = homeVerdictText(rows, LANG);
+  const worth = rows.filter((r) => r.verdict.worth === "worth");
+  const names = (levels: Worth[]) =>
+    rows
+      .filter((r) => levels.includes(r.verdict.worth))
+      .map((r, i) => (
+        <span key={`${r.app.id}/${r.plan.id}`}>
+          {i > 0 && LIST_SEP}
+          <Link href={`/apps/${r.app.id}/${r.plan.id}`}>{verdictPlanName(r.plan, LANG)}</Link>
+        </span>
+      ));
+  const maybe = names(["maybe"]);
+  const no = names(["no", "none"]);
+  return (
+    <section className="store-panel home-verdict" aria-labelledby="home-verdict-title">
+      <h2 id="home-verdict-title">{title}</h2>
+      <p>{intro}</p>
+      {worth.length > 0 && (
+        <ul>
+          {worth.map(({ app, plan, lowest, verdict: v }) => (
+            <li key={`${app.id}/${plan.id}`}>
+              <Link href={`/apps/${app.id}/${plan.id}`}>
+                <BrandIcon category={APP_BRAND[app.id]} size={20} />
+                <span>
+                  <b>{verdictPlanName(plan, LANG)}</b>
+                  <small>{lowest.name}</small>
+                </span>
+                <strong>
+                  {savedText(v, plan.period, currency, LANG)}
+                  <small>-{v.pct}%</small>
+                </strong>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {maybe.length > 0 && (
+        <p className="home-verdict-rest">
+          <b>{t.maybe}</b>
+          {maybe}
+        </p>
+      )}
+      {no.length > 0 && (
+        <p className="home-verdict-rest">
+          <b>{t.no}</b>
+          {no}
+        </p>
+      )}
+      <p className="store-caption">
+        {t.foot}
+        <Link href="/about">{t.rule}</Link>
+      </p>
+    </section>
+  );
+}
+
+/** Plan page answer: buy in the cheapest region instead of the comparison region, or not. */
+export function PlanVerdict({ board, base, currency }: { board: PlanBoard; base?: RankedPrice; currency: Currency }) {
+  const t = useText(TEXT);
+  const { plan, lowest } = board;
+  const v = verdict(base, lowest, plan.period);
+  if (!v || !base || !lowest) return null;
+  const names = { base: base.name, lowest: lowest.name };
+  const next = board.prices.filter((p) => p.code !== lowest.code && p.cny < base.cny).slice(0, 2);
+  const steps = REGION_CHANGE_STEPS[LANG];
+  const act = v.worth === "worth" || v.worth === "maybe";
+  return (
+    <section className="store-panel plan-verdict" data-worth={v.worth}>
+      <WorthBadge worth={v.worth} />
+      <p className="plan-verdict-text">{verdictText(v, names, plan.period, currency, LANG)}</p>
+      {v.worth !== "none" && <p>{verdictCaveat(v, names, LANG)}</p>}
+      {act && next.length > 0 && (
+        <p>
+          {t.next}
+          {next.map((p, i) => (
+            <span key={p.code}>
+              {i > 0 && LIST_SEP}
+              <Link href={`/regions/${p.code}`}>{p.name}</Link> {converted(p, currency)}
+            </span>
+          ))}
+        </p>
+      )}
+      {act && (
+        <p>
+          <b>{steps.title}</b> {steps.steps.join(LANG === "en" ? " " : "")}{" "}
+          <StoreLink href={REGION_CHANGE_URL[LANG]}>{steps.source}</StoreLink>
+        </p>
+      )}
+    </section>
+  );
+}

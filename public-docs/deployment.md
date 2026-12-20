@@ -55,4 +55,8 @@ npm 包装脚本依次选择 `BIJIA_WRANGLER_CONFIG`、`wrangler.local.jsonc`、
 - **代码或站点配置变更**：重新构建并部署前端和 Worker。
 - **新增地区或套餐**：修改 `config/app-store.json`，采集并推送即可；页面和 sitemap 按快照内容生成。
 
+- **补录早期调价（可选）**：`cloudflare/backfill/2026-11-09-price-history.sql` 是开始记录调价之前采集到的 7 条
+  Gemini 旧价，保留原观察时间。只有库里已有更晚且不同的价格时才会写入，重复执行不会多写：
+  `npm run wrangler -- d1 execute DB --remote --file backfill/2026-11-09-price-history.sql`。
+
 常见问题见[常见问题与反馈](troubleshooting.md)。

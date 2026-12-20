@@ -12,6 +12,7 @@ import {
   appsResponse,
   regionDetail,
   regionsResponse,
+  type AppsResponse,
   type Area,
   type PlanBoard,
   type Snapshot,
@@ -29,6 +30,7 @@ import {
   dollars,
   exclTax,
   homeMeta,
+  mainCurrency,
   notFoundMeta,
   planName,
   regionMeta,
@@ -59,6 +61,7 @@ import {
   type Lang,
 } from "../../shared/i18n";
 import { localize } from "../../shared/names-en";
+import { WORTH_LABELS, homeVerdictText, homeVerdicts, verdict, verdictCaveat, verdictText } from "../../shared/verdict";
 import { loadSnapshot, snapshotNow } from "../official-data";
 import { readChanges, readHistory } from "../price-history";
 import type { ChangesResponse, PriceHistoryResponse } from "../../shared/price-history";
@@ -284,6 +287,30 @@ function changesPage(origin: string, lang: Lang): Page {
   };
 }
 
+/** The home page's answer: monthly plans worth buying in another region, against the US. */
+function verdictHtml(list: AppsResponse, lang: Lang) {
+  const rows = homeVerdicts(list);
+  if (!rows.length) return "";
+  const { title, intro } = homeVerdictText(rows, lang);
+  const items = rows
+    .filter((r) => r.verdict.worth === "worth")
+    .map(
+      (r) =>
+        `<li><a href="/apps/${r.app.id}/${r.plan.id}">${escapeHtml(planName(r.plan, lang))}</a>${lang === "en" ? ": " : "："}${escapeHtml(verdictText(r.verdict, { base: usName(lang), lowest: r.lowest.name }, r.plan.period, mainCurrency(lang), lang))}</li>`,
+    )
+    .join("");
+  return `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(intro)}</p>${items ? `<ul>${items}</ul>` : ""}`;
+}
+const usName = (lang: Lang) => (lang === "en" ? "United States" : "美国");
+
+/** One plan's verdict against the US price. */
+function planVerdictHtml(board: PlanBoard, lang: Lang) {
+  const v = verdict(board.us, board.lowest, board.plan.period);
+  if (!v || !board.lowest) return "";
+  const names = { base: usName(lang), lowest: board.lowest.name };
+  return `<p><strong>${escapeHtml(WORTH_LABELS[lang][v.worth])}</strong>${lang === "en" ? ": " : "："}${escapeHtml(`${verdictText(v, names, board.plan.period, mainCurrency(lang), lang)}${lang === "en" ? " " : ""}${verdictCaveat(v, names, lang)}`)}</p>`;
+}
+
 function homePage(data: Snapshot, now: number, origin: string, lang: Lang): Page {
   const t = TEXT[lang];
   const list = appsResponse(data, now);
@@ -301,7 +328,7 @@ function homePage(data: Snapshot, now: number, origin: string, lang: Lang): Page
   const meta = homeMeta(list, lang);
   return {
     ...meta,
-    content: `<h1>${escapeHtml(meta.title.split(" · ")[0])}</h1><p>${escapeHtml(meta.description)}</p>${cards}<h2>${t.tiersHeading}</h2><ul>${TIERS.map((tier) => `<li><a href="/tiers/${tier.id}">${escapeHtml(tierLabel(tier, lang))}</a>${lang === "en" ? ": " : "："}${escapeHtml(tierSummary(tier, lang))}</li>`).join("")}</ul>${t.notes(list)}${t.byRegion}`,
+    content: `<h1>${escapeHtml(meta.title.split(" · ")[0])}</h1><p>${escapeHtml(meta.description)}</p>${verdictHtml(list, lang)}${cards}<h2>${t.tiersHeading}</h2><ul>${TIERS.map((tier) => `<li><a href="/tiers/${tier.id}">${escapeHtml(tierLabel(tier, lang))}</a>${lang === "en" ? ": " : "："}${escapeHtml(tierSummary(tier, lang))}</li>`).join("")}</ul>${t.notes(list)}${t.byRegion}`,
     // The region picker and region links need the region list on first paint.
     initial: { "/api/apps": list, "/api/regions": regionsResponse(data, now) },
     missing: false,
@@ -356,7 +383,7 @@ function appPage(
   const heading = planId ? t.planHeading(planName(board.plan, lang)) : t.appHeading(detail.app.name);
   return {
     ...meta,
-    content: `<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(meta.description)}</p>${boardTable(board, lang)}${HISTORY_SLOT}${others ? `<h2>${escapeHtml(t.otherPlans(detail.app.name))}</h2><ul>${others}</ul>` : ""}${unavailable ? t.unavailable(unavailable) : ""}${t.notes(detail)}${t.byRegion}`,
+    content: `<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(meta.description)}</p>${planVerdictHtml(board, lang)}${boardTable(board, lang)}${HISTORY_SLOT}${others ? `<h2>${escapeHtml(t.otherPlans(detail.app.name))}</h2><ul>${others}</ul>` : ""}${unavailable ? t.unavailable(unavailable) : ""}${t.notes(detail)}${t.byRegion}`,
     initial,
     missing: false,
     history: { app: appId, plan: board.plan.id },
