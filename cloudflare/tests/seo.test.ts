@@ -48,6 +48,16 @@ test("production aliases redirect pages while preserving paths and leave API req
   }
 });
 
+test("plain HTTP moves to the canonical HTTPS address; other hosts, such as a local preview, stay", async () => {
+  for (const path of ["/", "/en/regions/tr?view=a", "/sku/plus-ios", "/sitemap.xml"]) {
+    const response = await mf.dispatchFetch(`http://canonical.test${path}`, { redirect: "manual" });
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get("location"), `https://canonical.test${path}`);
+  }
+  assert.equal((await mf.dispatchFetch("https://canonical.test/", { redirect: "manual" })).status, 200);
+  assert.equal((await mf.dispatchFetch("http://127.0.0.1:8787/", { redirect: "manual" })).status, 200);
+});
+
 test("every page renders readable HTML, unique metadata, canonical, OG and public cache", async () => {
   const titles = new Set<string>();
   for (const path of PAGES) {
