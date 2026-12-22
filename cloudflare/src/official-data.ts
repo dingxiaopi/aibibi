@@ -11,6 +11,8 @@ import { json, body } from "./auth";
 import { hash, now } from "./domain";
 import { officialBody, officialVersion, saveOfficial } from "./repo/official_snapshot";
 import { historyStatements } from "./price-history";
+import type { HistoryRow } from "../shared/price-history";
+import { announce } from "./indexnow";
 import { noTable, noteReadFailure } from "./read-failures";
 import { DEMO_MODE } from "../shared/site";
 
@@ -72,7 +74,7 @@ export async function loadSnapshot(env: Env): Promise<Snapshot> {
 export const snapshotNow = (data: Snapshot) => (DEMO_MODE ? Date.parse(data.collected_at) : Date.now());
 
 /** Collector push. Older snapshots are refused so a delayed run cannot roll prices back. */
-export async function ingestSnapshot(request: Request, env: Env) {
+export async function ingestSnapshot(request: Request, env: Env, ctx: ExecutionContext) {
   const data = await body(request, MAX_BYTES);
   if (!validSnapshot(data)) return json({ error: "价格快照格式无效" }, 400);
   const text = JSON.stringify(data);
@@ -82,7 +84,7 @@ export async function ingestSnapshot(request: Request, env: Env) {
     return json({ ok: true, changed: false, collected_at: data.collected_at, sha256 });
   if (stored && Date.parse(data.collected_at) < Date.parse(stored.collected_at))
     return json({ error: "快照早于线上版本", collected_at: stored.collected_at }, 409);
-  let history = { statements: [] as D1PreparedStatement[], recorded: 0 };
+  let history = { statements: [] as D1PreparedStatement[], recorded: 0, changed: [] as HistoryRow[] };
   try {
     history = await historyStatements(env, data);
   } catch (error) {
@@ -92,5 +94,6 @@ export async function ingestSnapshot(request: Request, env: Env) {
   // One batch: the snapshot and its recorded changes are stored together or not at all.
   await env.DB.batch([saveOfficial(env).bind(data.collected_at, sha256, text, now()), ...history.statements]);
   nextCheck = 0;
+  ctx.waitUntil(announce(env, history.changed));
   return json({ ok: true, changed: true, collected_at: data.collected_at, sha256, history: history.recorded });
 }

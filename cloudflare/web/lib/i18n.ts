@@ -5,10 +5,14 @@
  */
 import { formatTime, listJoin, localizeHref, splitLang, type Dict, type Lang } from "../../shared/i18n";
 import { planName } from "../../shared/app-store-meta";
+import { siteName } from "../../shared/site";
 import type { PlanRef } from "../../shared/app-prices";
 
 export const LANG: Lang = typeof location === "undefined" ? "zh" : splitLang(location.pathname).lang;
 export const EN = LANG === "en";
+
+/** The site's name in the page's language. */
+export const SITE_NAME = siteName(LANG);
 
 /** The text of the current language from a component's dictionary. */
 export const useText = <T,>(dict: Dict<T>): T => dict[LANG];

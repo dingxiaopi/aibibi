@@ -4,7 +4,7 @@ import { Check, ExternalLink, Link2, MapPin, X } from "lucide-react";
 import { AREAS, type RankedPrice, type RegionRef } from "../../shared/app-prices";
 import { PERIOD_LABELS, money, tierLabel, tierSummary } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
-import { LANG, LIST_SEP, pageHref, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { SITE_NAME, LANG, LIST_SEP, pageHref, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import { AREA_LABELS } from "@/components/region-picker";
 import { hasPeriod, type Period, type TierResponse } from "../../shared/plan-tiers";
 import {
@@ -19,7 +19,6 @@ import {
   type PlannerResult,
   type PlannerState,
 } from "../../shared/planner";
-import { SITE_NAME } from "../../shared/site";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";

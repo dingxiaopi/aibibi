@@ -1,5 +1,12 @@
 import config from "../.local/site.json" with { type: "json" };
 export const SITE_NAME = config.name;
+/** The name on English pages; the same as SITE_NAME unless configured. */
+export const SITE_NAME_EN = config.nameEn;
+export const siteName = (lang: "zh" | "en") => (lang === "en" ? SITE_NAME_EN : SITE_NAME);
+/** The publisher's own public profiles or repository, for structured data. */
+export const SITE_SAME_AS: string[] = config.sameAs;
+/** Public IndexNow key; empty turns submissions off. */
+export const INDEXNOW_KEY = config.indexNowKey;
 export const SITE_URL = config.url;
 export const SITE_TAGLINE = config.tagline;
 export const SITE_DESCRIPTION = config.description;

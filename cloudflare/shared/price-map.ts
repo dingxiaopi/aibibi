@@ -7,7 +7,7 @@
  */
 import type { AppDetailResponse, AppsResponse, Excluded, PlanBoard, RankedPrice } from "./app-prices";
 import { planName, selectedBoard, signedPercent, type PageMeta } from "./app-store-meta";
-import { SITE_NAME } from "./site";
+import { SITE_NAME, SITE_NAME_EN } from "./site";
 import type { Dict, Lang } from "./i18n";
 
 export const MAP_PATH = "/map";
@@ -104,7 +104,7 @@ export function mapMeta(detail: AppDetailResponse, planId?: string, lang: Lang =
     else if (!board.us) parts.push("there is no comparable US price, so the map is not coloured");
     parts.push("hover or tap a region for its local list price, conversions and collection time");
     return {
-      title: `${name} price map by region · cheaper or pricier than the US · ${SITE_NAME}`,
+      title: `${name} price map by region · cheaper or pricier than the US · ${SITE_NAME_EN}`,
       description: parts.join("; ") + ".",
     };
   }
@@ -124,7 +124,7 @@ export function mapMeta(detail: AppDetailResponse, planId?: string, lang: Lang =
 export const mapIndexMeta = (lang: Lang = "zh"): PageMeta =>
   lang === "en"
     ? {
-        title: `AI subscription price map · App Store prices against the US by region · ${SITE_NAME}`,
+        title: `AI subscription price map · App Store prices against the US by region · ${SITE_NAME_EN}`,
         description:
           "A tile map of AI subscription prices in each App Store region against the US: pick an app and a plan, see regions coloured by how much cheaper or pricier they are, and hover or tap for the local list price, conversions and collection time.",
       }

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Activity } from "lucide-react";
 import type { Dict } from "../../shared/i18n";
-import { LANG, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { SITE_NAME, LANG, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import {
   HEALTH_API,
   ISSUE_KINDS,
@@ -12,7 +12,6 @@ import {
   type HealthCounts,
   type IssueKind,
 } from "../../shared/data-health";
-import { SITE_NAME } from "../../shared/site";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";

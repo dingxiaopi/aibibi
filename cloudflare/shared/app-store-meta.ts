@@ -2,7 +2,7 @@
  * Page titles, descriptions and number formats for the App Store price pages.
  * Shared by the server-rendered HTML and the browser so both say the same thing.
  */
-import { SITE_NAME } from "./site";
+import { SITE_NAME, SITE_NAME_EN } from "./site";
 import { withTax, type RegionTax } from "./region-tax";
 import type {
   AppDetailResponse,
@@ -147,7 +147,7 @@ export function homeMeta(list: AppsResponse | null, lang: Lang = "zh"): PageMeta
   const count = list?.apps.length || APP_COUNT;
   if (lang === "en")
     return {
-      title: `Where are ${leadingAppsEn(2)} and ${count - 2} more AI subscriptions cheapest on the App Store · ${SITE_NAME}`,
+      title: `Where are ${leadingAppsEn(2)} and ${count - 2} more AI subscriptions cheapest on the App Store · ${SITE_NAME_EN}`,
       description: `Compare App Store subscription prices of ${count} AI apps, including ${leadingAppsEn(5)}, across ${list ? `${list.regions} regions` : "regions"}: local list prices converted to USD and CNY, with the cheapest region, the difference from the US and the real collection time.`,
     };
   const regions = list ? `${list.regions} 个地区` : "各地区";
@@ -167,11 +167,11 @@ export function appMeta(detail: AppDetailResponse, planId?: string, lang: Lang =
   const board = selectedBoard(detail, planId);
   if (lang === "en") {
     if (!board)
-      return { title: `${detail.app.name} App Store prices · ${SITE_NAME}`, description: `${detail.app.name} has no registered plan yet.` };
+      return { title: `${detail.app.name} App Store prices · ${SITE_NAME_EN}`, description: `${detail.app.name} has no registered plan yet.` };
     return {
       title: planId
-        ? `Where is ${planName(board.plan, lang)} cheapest · App Store prices by region · ${SITE_NAME}`
-        : `${detail.app.name} App Store subscription prices by region · ${SITE_NAME}`,
+        ? `Where is ${planName(board.plan, lang)} cheapest · App Store prices by region · ${SITE_NAME_EN}`
+        : `${detail.app.name} App Store subscription prices by region · ${SITE_NAME_EN}`,
       description: boardSummary(board, lang),
     };
   }
@@ -188,7 +188,7 @@ export function appMeta(detail: AppDetailResponse, planId?: string, lang: Lang =
 export function regionsMeta(list: RegionsResponse, lang: Lang = "zh"): PageMeta {
   if (lang === "en")
     return {
-      title: `AI subscription prices by App Store region · ${SITE_NAME}`,
+      title: `AI subscription prices by App Store region · ${SITE_NAME_EN}`,
       description: `Subscription prices of ${appNames(lang)} in ${list.regions.length} App Store regions: local list prices with USD and CNY conversions, region by region.`,
     };
   return {
@@ -197,29 +197,59 @@ export function regionsMeta(list: RegionsResponse, lang: Lang = "zh"): PageMeta 
   };
 }
 
+/** How a region's comparable prices stand against the US: the numbers first, for search results and answers. */
+export function regionSummary(detail: RegionDetailResponse, lang: Lang = "zh") {
+  const { region } = detail;
+  const priced = detail.apps.flatMap((a) => a.plans.flatMap(({ plan, price }) => (price ? [{ plan, price }] : [])));
+  if (!priced.length) return null;
+  const count = priced.length;
+  const en = lang === "en";
+  const intro = en
+    ? `The ${region.name} App Store has comparable prices for ${count} AI subscription plan${count === 1 ? "" : "s"}`
+    : `${region.name} App Store 有 ${count} 个 AI 订阅套餐的可比价格`;
+  if (region.code === "us") {
+    const lowest = priced.filter((p) => p.price.rank === 1).length;
+    return en
+      ? `${intro}; ${lowest || "none"} of them ${lowest > 1 ? "are" : "is"} the lowest list price of any region.`
+      : `${intro}，${lowest ? `其中 ${lowest} 个是各地区最低标价` : "没有一个是各地区最低标价"}。`;
+  }
+  const compared = priced.filter((p) => p.price.vs_us !== null);
+  if (!compared.length) return `${intro}${en ? "." : "。"}`;
+  const cheaper = compared.filter((p) => p.price.vs_us! < 0);
+  if (!cheaper.length) return en ? `${intro}; none is cheaper than in the US.` : `${intro}，没有一个比美区便宜。`;
+  const { plan, price } = cheaper.reduce((a, b) => (b.price.vs_us! < a.price.vs_us! ? b : a));
+  const tax = price.tax ? exclTax(lang) : "";
+  // A list price already in the reader's currency needs no conversion.
+  const about = price.currency === mainCurrency(lang) ? "" : `${en ? ", about" : "，约"} ${approx(price, lang)}`;
+  return en
+    ? `${intro}; ${cheaper.length} ${cheaper.length === 1 ? "is" : "are"} cheaper than in the US. The biggest gap is ${planName(plan, lang)} at ${price.display_price}${tax}${about}, ${-price.vs_us!}% less than the US.`
+    : `${intro}，${cheaper.length} 个比美区便宜；差得最多的是 ${planName(plan)}，${price.display_price}${tax}${about}，比美区低 ${-price.vs_us!}%。`;
+}
+
 export function regionMeta(detail: RegionDetailResponse, lang: Lang = "zh"): PageMeta {
   const region = detail.region;
   const listed = detail.apps.filter((a) => a.status !== "unavailable").map((a) => a.app.name);
+  const summary = regionSummary(detail, lang);
   if (lang === "en")
     return {
-      title: `AI subscription prices in the ${region.name} App Store · ${SITE_NAME}`,
-      description: listed.length
+      title: `AI subscription prices in the ${region.name} App Store · ${SITE_NAME_EN}`,
+      description: summary ?? (listed.length
         ? `${listJoin(listed, lang)} subscription prices in the ${region.name} App Store (${region.currency}), with USD and CNY conversions, the difference from the US and each plan's global rank.`
-        : `The ${region.name} App Store currently offers none of ${appNames(lang)}.`,
+        : `The ${region.name} App Store currently offers none of ${appNames(lang)}.`),
     };
   return {
     title: `${region.name} App Store AI 订阅价格 · ${SITE_NAME}`,
-    description: listed.length
+    description: summary ?? (listed.length
       ? `${region.name} App Store 的 ${listed.join("、")} 订阅价格（${region.currency}），附人民币折算、相对美区价格与各套餐全球排名。`
-      : `${region.name} App Store 目前未上架 ${APP_NAMES}。`,
+      : `${region.name} App Store 目前未上架 ${APP_NAMES}。`),
   };
 }
 
 export const aboutMeta = (lang: Lang = "zh"): PageMeta =>
   lang === "en"
     ? {
-        title: `About the data · ${SITE_NAME}`,
-        description: `Where ${SITE_NAME}'s App Store prices come from, how they are collected, and how exchange rates and taxes are handled.`,
+        title: `About the data · ${SITE_NAME_EN}`,
+        description: `Where ${SITE_NAME_EN}'s App Store prices come from, how they are collected, and how exchange rates and taxes are handled.`,
       }
     : {
         title: `数据说明 · ${SITE_NAME}`,
@@ -229,7 +259,7 @@ export const aboutMeta = (lang: Lang = "zh"): PageMeta =>
 export const changesMeta = (lang: Lang = "zh"): PageMeta =>
   lang === "en"
     ? {
-        title: `App Store price changes · AI subscription price history · ${SITE_NAME}`,
+        title: `App Store price changes · AI subscription price history · ${SITE_NAME_EN}`,
         description: `Recorded App Store subscription price changes of ${appNames(lang)} in every region, measured on local list prices, with the original observation times.`,
       }
     : {
@@ -250,7 +280,7 @@ export function tierMeta(res: TierResponse, lang: Lang = "zh"): PageMeta {
   const names = tierPlanNames(res, lang);
   if (lang === "en")
     return {
-      title: `${tierLabel(res.tier, lang)} AI subscriptions side by side · App Store prices in one region · ${SITE_NAME}`,
+      title: `${tierLabel(res.tier, lang)} AI subscriptions side by side · App Store prices in one region · ${SITE_NAME_EN}`,
       description: `${tierSummary(res.tier, lang)}. Compare ${names.length ? listJoin(names, lang) : "the plans"} side by side in one App Store region and see each plan's cheapest region; monthly and yearly plans are compared separately, with real collection times.`,
     };
   return {
@@ -261,7 +291,7 @@ export function tierMeta(res: TierResponse, lang: Lang = "zh"): PageMeta {
 
 export const notFoundMeta = (lang: Lang = "zh"): PageMeta =>
   lang === "en"
-    ? { title: `Page not found · ${SITE_NAME}`, description: "No such app, plan or region." }
+    ? { title: `Page not found · ${SITE_NAME_EN}`, description: "No such app, plan or region." }
     : { title: `页面不存在 · ${SITE_NAME}`, description: "没有找到这个应用、套餐或地区。" };
 
 /** Paragraphs of the data notes, shown on the about page and below price tables. */

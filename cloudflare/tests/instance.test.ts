@@ -16,6 +16,7 @@ test("public site defaults disable analytics; local overrides contain only publi
     writeFileSync(path, JSON.stringify({ name: "My comparison", url: "https://compare.example", secret: "do-not-bundle" }));
     const site = loadSiteConfig({ BIJIA_SITE_CONFIG: path });
     assert.equal(site.name, "My comparison");
+    assert.equal(site.nameEn, "My comparison"); // never this project's own English name
     assert.equal(site.analyticsScript, "");
     assert.equal(site.analyticsId, "");
     assert.equal(site.secret, undefined);
@@ -42,6 +43,11 @@ test("operator links are off by default and validated when set", () => {
     assert.throws(() => loadSiteConfig({ BIJIA_SITE_CONFIG: path }), /HTTPS/);
     writeFileSync(path, JSON.stringify({ telegramQr: "https://example.com/qr.png" }));
     assert.throws(() => loadSiteConfig({ BIJIA_SITE_CONFIG: path }), /local asset/);
+    assert.deepEqual([site.sameAs, site.indexNowKey], [[], ""]);
+    writeFileSync(path, JSON.stringify({ sameAs: ["http://example.com/me"] }));
+    assert.throws(() => loadSiteConfig({ BIJIA_SITE_CONFIG: path }), /sameAs/);
+    writeFileSync(path, JSON.stringify({ indexNowKey: "../../secret" }));
+    assert.throws(() => loadSiteConfig({ BIJIA_SITE_CONFIG: path }), /indexNowKey/);
   } finally {
     rmSync(directory, { recursive: true });
   }

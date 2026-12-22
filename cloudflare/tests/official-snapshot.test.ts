@@ -92,7 +92,10 @@ test("the bundled snapshot is served until a push, then the pushed one on API, S
   const xml = await (
     await mf.dispatchFetch("https://example.test/sitemap.xml")
   ).text();
-  assert.match(xml, /\/apps\/chatgpt<\/loc><lastmod>2099-01-02T03:04:05\.000Z/);
+  // Collecting unchanged prices again does not mark their pages as changed; data health does change.
+  assert.doesNotMatch(xml, /\/apps\/chatgpt<\/loc><lastmod>2099/);
+  assert.match(xml, /\/apps\/chatgpt<\/loc><lastmod>2026-/);
+  assert.match(xml, /\/data-health<\/loc><lastmod>2099-01-02T03:04:05\.000Z/);
   assert.doesNotMatch(xml, /\/official/);
   const again = await push(next);
   assert.equal(((await again.json()) as { changed: boolean }).changed, false);

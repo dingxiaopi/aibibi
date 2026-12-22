@@ -1,5 +1,7 @@
 import { siteOrigin, DEMO_MODE } from "../../shared/site";
 import { loadSnapshot } from "../official-data";
+import { readAllHistory } from "../price-history";
+import { lastChanged } from "./price-pages";
 import { TIERS } from "../../shared/plan-tiers";
 import { MAP_PATH, mapPath } from "../../shared/price-map";
 import { escapeHtml } from "./content";
@@ -37,9 +39,13 @@ export async function discovery(request: Request, env: Env) {
     ]),
     ...data.regions.map((r) => `/regions/${r.code}`),
   ];
-  const lastmod = Number.isFinite(Date.parse(data.collected_at))
-    ? `<lastmod>${new Date(data.collected_at).toISOString()}</lastmod>`
-    : "";
+  const changed = lastChanged(data, await readAllHistory(env));
+  // Data health reports the collection itself, so every collection changes it.
+  if (Number.isFinite(Date.parse(data.collected_at))) changed.set("/data-health", Date.parse(data.collected_at));
+  const lastmod = (path: string) => {
+    const at = changed.get(path);
+    return at === undefined ? "" : `<lastmod>${new Date(at).toISOString()}</lastmod>`;
+  };
   // Every page in both languages, each listing its alternates (x-default is the Chinese page).
   const alternates = (path: string) =>
     LANGS.map(
@@ -48,7 +54,7 @@ export async function discovery(request: Request, env: Env) {
   const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${LANGS.flatMap((lang) =>
     paths.map(
       (path) =>
-        `<url><loc>${escapeHtml(origin + localePath(lang, path))}</loc>${path === "/about" ? "" : lastmod}${alternates(path)}</url>`,
+        `<url><loc>${escapeHtml(origin + localePath(lang, path))}</loc>${lastmod(path)}${alternates(path)}</url>`,
     ),
   ).join("")}</urlset>`;
   return new Response(request.method === "HEAD" ? null : xml, {

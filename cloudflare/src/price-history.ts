@@ -31,7 +31,10 @@ export async function historyStatements(env: Env, data: Snapshot) {
       ),
     );
   }
-  return { statements, recorded: rows.length };
+  // The first record of a price is a baseline, not a change.
+  const known = new Set(latest.map((r) => `${r.app}/${r.plan}/${r.region}`));
+  const changed = rows.filter((r) => known.has(`${r.app}/${r.plan}/${r.region}`));
+  return { statements, recorded: rows.length, changed };
 }
 
 /** Recorded rows; none before migration 0013 runs, and none (uncached) when D1 cannot be read. */

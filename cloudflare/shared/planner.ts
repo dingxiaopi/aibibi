@@ -16,7 +16,7 @@ import { DEFAULT_TIER, findTier, type Period, type TierResponse } from "./plan-t
 import type { AppRef, Excluded, ExcludedReason, PlanRef, RankedPrice } from "./app-prices";
 import { dollars, yuan } from "./app-store-meta";
 import type { Dict, Lang } from "./i18n";
-import { SITE_NAME } from "./site";
+import { SITE_NAME, SITE_NAME_EN } from "./site";
 
 export const PLANNER_PATH = "/planner";
 /** Apps selected when the link names none. */
@@ -224,7 +224,7 @@ export function plannerMeta(result: PlannerResult | null, tierName?: string, lan
           }.`
         : "";
     return {
-      title: `AI subscription savings planner · find the cheapest regions for your apps · ${SITE_NAME}`,
+      title: `AI subscription savings planner · find the cheapest regions for your apps · ${SITE_NAME_EN}`,
       description: `Pick a tier, the AI apps you use and the App Store regions you can buy in: see each app's cheapest region and price, the total, and how much a year you save against the US. Only recent, successfully collected public list prices are used, with their observation times.${summary}`,
     };
   }
