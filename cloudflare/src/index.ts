@@ -9,7 +9,7 @@ import { ogPage } from "../shared/og-card";
 import { openData, openDataPath } from "./open-data";
 import { indexNowKeyFile } from "./indexnow";
 import { cacheable, cached, invalidate } from "./cache";
-import { SITE_URL, SITE_REDIRECT_HOSTS } from "../shared/site";
+import { SITE_URL, SITE_REDIRECT_HOSTS, siteName } from "../shared/site";
 
 async function handle(request: Request, env: Env, url: URL, ctx: ExecutionContext) {
   if (url.pathname.startsWith("/api/")) return routeApi(request, env, ctx, url);
@@ -34,7 +34,10 @@ async function notFound(request: Request, env: Env, url: URL) {
   let asset = await env.ASSETS.fetch(new Request(new URL("/index.html", url)));
   const { lang } = splitLang(url.pathname);
   if (lang !== "zh")
-    asset = new HTMLRewriter().on("html", { element: (el) => void el.setAttribute("lang", HTML_LANG[lang]) }).transform(asset);
+    asset = new HTMLRewriter()
+      .on("html", { element: (el) => void el.setAttribute("lang", HTML_LANG[lang]) })
+      .on(".boot-shell .brand-wordmark", { element: (el) => void el.setInnerContent(siteName(lang)) })
+      .transform(asset);
   const headers = new Headers(asset.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "private, no-store");
