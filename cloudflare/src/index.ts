@@ -11,6 +11,11 @@ import { indexNowKeyFile } from "./indexnow";
 import { cacheable, cached, invalidate } from "./cache";
 import { SITE_URL, SITE_REDIRECT_HOSTS, siteName } from "../shared/site";
 
+/** Former hosts, and the site's own host over plain HTTP, move to the canonical HTTPS address. */
+const movedHost = (url: URL) =>
+  url.origin !== SITE_URL &&
+  (SITE_REDIRECT_HOSTS.includes(url.host) || (SITE_URL.startsWith("https://") && url.host === new URL(SITE_URL).host));
+
 async function handle(request: Request, env: Env, url: URL, ctx: ExecutionContext) {
   if (url.pathname.startsWith("/api/")) return routeApi(request, env, ctx, url);
   if (openDataPath(url.pathname)) return openData(request, env, url);
@@ -54,8 +59,7 @@ export default {
       const url = new URL(request.url);
       if (
         ["GET", "HEAD"].includes(request.method) &&
-        SITE_REDIRECT_HOSTS.includes(url.host) &&
-        url.origin !== SITE_URL &&
+        movedHost(url) &&
         !url.pathname.startsWith("/api/")
       )
         return Response.redirect(`${SITE_URL}${url.pathname}${url.search}`, 301);
