@@ -2,7 +2,8 @@
  * App Store prices change when the collector pushes a snapshot, not on deploy.
  * Each isolate checks the stored version at most once a minute and keeps the
  * parsed snapshot; the bundled file is used until the first push (or before
- * the table exists).
+ * the table exists). When D1 cannot be read, the last good snapshot stays in
+ * use; an isolate that has none yet shows the bundled one, uncached.
  */
 import bundled from "../shared/official-prices.json";
 import { validSnapshot, type Snapshot } from "../shared/app-prices";
@@ -10,13 +11,17 @@ import { json, body } from "./auth";
 import { hash, now } from "./domain";
 import { officialBody, officialVersion, saveOfficial } from "./repo/official_snapshot";
 import { historyStatements } from "./price-history";
+import { noTable, noteReadFailure } from "./read-failures";
 import { DEMO_MODE } from "../shared/site";
 
 const CHECK_MS = 60_000;
+/** Wait after a failed read, so an outage is not met with a query per request. */
+const RETRY_MS = 5_000;
 const MAX_BYTES = 2_000_000;
 let snapshot = bundled as unknown as Snapshot;
+/** Version in use: a stored sha256, "bundled", or "" while nothing has been read successfully. */
 let current = "";
-let checkedAt = 0;
+let nextCheck = 0;
 let pending: Promise<void> | null = null;
 
 const useBundled = () => {
@@ -34,20 +39,27 @@ async function refresh(env: Env) {
       if (row && validSnapshot(data)) {
         snapshot = data;
         current = row.sha256;
-      } else useBundled();
+      } else if (!current) useBundled();
     }
-  } catch {
-    useBundled();
+    nextCheck = Date.now() + CHECK_MS;
+  } catch (error) {
+    if (noTable(error)) {
+      useBundled();
+      nextCheck = Date.now() + CHECK_MS;
+      return;
+    }
+    console.log(JSON.stringify({ event: "snapshot_read_error", error: String(error), kept: current || "none" }));
+    nextCheck = Date.now() + RETRY_MS;
   }
-  checkedAt = Date.now();
 }
 
-/** The snapshot in use: the latest valid push, otherwise the bundled one. */
+/** The snapshot in use: the latest valid push read so far, otherwise the bundled one. */
 export async function loadSnapshot(env: Env): Promise<Snapshot> {
-  if (!current || Date.now() - checkedAt >= CHECK_MS)
+  if (Date.now() >= nextCheck)
     await (pending ??= refresh(env).finally(() => {
       pending = null;
     }));
+  if (!current) noteReadFailure();
   return snapshot;
 }
 
@@ -75,10 +87,10 @@ export async function ingestSnapshot(request: Request, env: Env) {
     history = await historyStatements(env, data);
   } catch (error) {
     // Prices still update if migration 0013 has not run yet; nothing else is skipped.
-    if (!String(error).includes("no such table")) throw error;
+    if (!noTable(error)) throw error;
   }
   // One batch: the snapshot and its recorded changes are stored together or not at all.
   await env.DB.batch([saveOfficial(env).bind(data.collected_at, sha256, text, now()), ...history.statements]);
-  checkedAt = 0;
+  nextCheck = 0;
   return json({ ok: true, changed: true, collected_at: data.collected_at, sha256, history: history.recorded });
 }

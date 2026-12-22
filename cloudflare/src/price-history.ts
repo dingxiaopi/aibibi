@@ -3,6 +3,7 @@ import { validSnapshot, type Snapshot } from "../shared/app-prices";
 import { changeFeed, historyChanges, historyResponse, type HistoryRow } from "../shared/price-history";
 import { allHistory, insertHistory, latestHistory, planHistory, ROWS_PER_INSERT } from "./repo/price_history";
 import { officialBody } from "./repo/official_snapshot";
+import { noTable, noteReadFailure } from "./read-failures";
 
 export const CHANGES_API = "/api/changes";
 export const PRICE_HISTORY_API = /^\/api\/apps\/([a-z0-9-]{1,40})\/([a-z0-9-]{1,40})\/history$/;
@@ -33,24 +34,25 @@ export async function historyStatements(env: Env, data: Snapshot) {
   return { statements, recorded: rows.length };
 }
 
-export async function readHistory(env: Env, data: Snapshot, app: string, plan: string) {
-  let rows: HistoryRow[] = [];
+/** Recorded rows; none before migration 0013 runs, and none (uncached) when D1 cannot be read. */
+async function historyRows(statement: D1PreparedStatement) {
   try {
-    rows = (await planHistory(env).bind(app, plan).all<HistoryRow>()).results;
-  } catch {
-    // Before migration 0013 runs there is simply no history yet.
-  }
-  return historyResponse(data, app, plan, rows);
-}
-
-/** Every recorded row; empty before migration 0013 runs. */
-export async function readAllHistory(env: Env) {
-  try {
-    return (await allHistory(env).all<HistoryRow>()).results;
-  } catch {
+    return (await statement.all<HistoryRow>()).results;
+  } catch (error) {
+    if (!noTable(error)) {
+      noteReadFailure();
+      console.log(JSON.stringify({ event: "history_read_error", error: String(error) }));
+    }
     return [];
   }
 }
+
+export async function readHistory(env: Env, data: Snapshot, app: string, plan: string) {
+  return historyResponse(data, app, plan, await historyRows(planHistory(env).bind(app, plan)));
+}
+
+/** Every recorded row. */
+export const readAllHistory = (env: Env) => historyRows(allHistory(env));
 
 export async function readChanges(env: Env, data: Snapshot) {
   return changeFeed(data, await readAllHistory(env));

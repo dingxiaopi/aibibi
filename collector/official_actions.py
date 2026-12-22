@@ -109,6 +109,23 @@ def run(previous, regions, **kwargs):
     return refresh(previous, regions=regions, **kwargs)
 
 
+def keep_previous(previous, result, rejected, fx):
+    """The result with every rejected app put back as the previous snapshot had it.
+
+    Old rows keep their original observation times, so they leave the rankings by
+    themselves once too old; only the converted amounts follow the new exchange rates.
+    """
+    # Refreshing no page carries the previous snapshot over without fetching anything.
+    old = refresh(previous, apps=[], regions=[], fx=fx)
+    merged = dict(result)
+    for name in ('prices', 'failures', 'unavailable'):
+        merged[name] = [r for r in result.get(name, []) if r['app'] not in rejected] \
+            + [r for r in old[name] if r['app'] in rejected]
+    merged['unmatched'] = {**{a: v for a, v in result.get('unmatched', {}).items() if a not in rejected},
+                           **{a: v for a, v in old['unmatched'].items() if a in rejected}}
+    return merged
+
+
 def publish(snapshot, target, token):
     """Push one accepted snapshot; the Worker refuses one older than it already has."""
     url = urlsplit(target)
@@ -215,13 +232,19 @@ def main():
     try:
         if unreadable:
             raise ValueError(unreadable)
-        result = run(previous, regions, fx=fx_rates(),
+        fx = fx_rates()
+        result = run(previous, regions, fx=fx,
                      progress=lambda app, region, status: print(f'{app}/{region}: {status}', flush=True))
         # A probe is a quick health check: a page that fails exactly as the last accepted
         # snapshot already recorded (e.g. Poe has no in-app purchase list in ph) is not new
         # breakage. Collection keeps the full gate, where such pages count as failed.
         known = repeated_gaps(result, scope, known_gaps(previous), started) if args.mode == 'probe' else set()
         report.update(assess(result, scope, started, known))
+        # One broken app must not hold back the others. A probe stays strict: any app fails it.
+        rejected = {g['app'] for g in report['groups'] if not g['passed']}
+        if args.mode == 'collect' and 0 < len(rejected) < len(report['groups']):
+            result = keep_previous(previous, result, rejected, fx)
+            report.update(accepted=True, kept_apps=sorted(rejected))
         write_json(args.output_dir / 'snapshot.json', result)
         differences = diff_report.diff(previous, result, args.change_threshold)
         diff_report.write(differences, args.output_dir)
@@ -236,10 +259,15 @@ def main():
     summary += f"Accepted: {report['accepted']}; checked pages: {report.get('successful_sources', 0)}/{report.get('requested_sources', len(scope))}.\n\n"
     for group in report.get('groups', []):
         summary += f"- {group['app']}: {group['successful_regions']}/{group['requested_regions']} regions\n"
+    if report.get('kept_apps'):
+        kept = ', '.join(report['kept_apps'])
+        summary += f'\nBelow the 80% gate, previous observations kept: {kept}. The other apps were updated.\n'
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            print(f'::warning::App Store collection kept previous prices for: {kept}')
     if report.get('known_failures'):
         summary += ('\nAlready recorded in the last accepted snapshot with the same reason, not counted: '
                     + ', '.join(f"{k['app']}/{k['region']}" for k in report['known_failures']) + '\n')
-    summary += '\nProbe never saves the durable snapshot. Collection requires at least 80% freshly checked regions for every app. Publish mode pushes the saved snapshot to the site.\n'
+    summary += '\nProbe never saves the durable snapshot. Collection updates each app with at least 80% freshly checked regions and keeps the previous observations of the others; it fails when no app passes. Publish mode pushes the saved snapshot to the site.\n'
     if report['held']:
         summary += ('\nHeld: the difference report lists anomalies, so this collection is not published. '
                     'Review diff.md, then run the workflow in confirm mode to publish it.\n')
