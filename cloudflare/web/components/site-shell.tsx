@@ -26,6 +26,7 @@ const zh = {
   nav: "网站导航",
   tiers: "同档对比",
   regions: "按地区",
+  guide: "购买教程",
   changes: "价格动态",
   map: "价格地图",
   health: "数据健康",
@@ -44,6 +45,7 @@ const en: typeof zh = {
   nav: "Site navigation",
   tiers: "Same-tier comparison",
   regions: "By region",
+  guide: "How to buy",
   changes: "Price changes",
   map: "Price map",
   health: "Data health",
@@ -148,6 +150,7 @@ export function SiteShell({
                 ))}
                 <Link href={`/tiers/${DEFAULT_TIER}`}>{t.tiers}</Link>
                 <Link href="/regions">{t.regions}</Link>
+                <Link href="/guide">{t.guide}</Link>
                 <Link href="/map">{t.map}</Link>
                 <Link href="/changes">{t.changes}</Link>
                 <Link href="/data-health">{t.health}</Link>

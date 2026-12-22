@@ -104,6 +104,7 @@ const PAGES_I18N: Dict<{ href: string; title: string; detail: string; keywords: 
     },
     { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
     { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
+    { href: "/guide", title: "购买教程", detail: "跨区订阅需要的账户、付款方式与礼品卡", keywords: ["教程", "怎么买", "购买", "礼品卡", "付款", "支付", "账户", "Apple ID", "换区", "guide"] },
     {
       href: "/map",
       title: "价格地图",
@@ -133,6 +134,7 @@ const PAGES_I18N: Dict<{ href: string; title: string; detail: string; keywords: 
     },
     { href: "/changes", title: "Price changes", detail: "Recorded subscription price changes", keywords: ["price change", "increase", "cut", "changes"] },
     { href: "/regions", title: "By region", detail: "App Store prices in each region", keywords: ["region", "country", "regions"] },
+    { href: "/guide", title: "How to buy", detail: "Account, payment methods and gift cards for another region", keywords: ["guide", "how to", "buy", "gift card", "payment", "account", "Apple ID", "change region"] },
     {
       href: "/map",
       title: "Price map",

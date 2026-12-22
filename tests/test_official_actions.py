@@ -234,10 +234,10 @@ class ProbeMainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             (tmp / 'previous.json').write_text(json.dumps(self.previous))
-            started = datetime.now(timezone.utc).replace(microsecond=0)
 
             def fake(prev, regions, **kw):
-                stamp = started.isoformat()
+                # Taken during the run: a time from before main() started counts as not refreshed.
+                stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
                 broken = {(f['app'], f['region']) for f in failures}
                 prices = [{**p, 'observed_at': stamp, 'stale': False} for p in prev['prices']
                           if (p['app'], p['region']) not in broken]

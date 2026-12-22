@@ -14,6 +14,7 @@ import {
   verdictText,
   type Worth,
 } from "../../shared/verdict";
+import { giftCardText } from "../../shared/payment-methods";
 import { LANG, LIST_SEP, useText } from "../lib/i18n";
 import { APP_BRAND, type Currency } from "../lib/app-store";
 import { BrandIcon } from "@/components/brand-icon";
@@ -27,6 +28,8 @@ const zh = {
   foot: "只按标价计算，没算礼品卡溢价和汇损。",
   rule: "判断标准",
   next: "其次：",
+  pay: "怎么付款：",
+  guide: "购买教程",
 };
 const en: typeof zh = {
   maybe: "Only if you already have an account there: ",
@@ -34,6 +37,8 @@ const en: typeof zh = {
   foot: "From list prices only; gift card premiums and exchange losses are not included. ",
   rule: "How this is judged",
   next: "Next cheapest: ",
+  pay: "Paying: ",
+  guide: "How to buy",
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
@@ -131,6 +136,12 @@ export function PlanVerdict({ board, base, currency }: { board: PlanBoard; base?
               <Link href={`/regions/${p.code}`}>{p.name}</Link> {converted(p, currency)}
             </span>
           ))}
+        </p>
+      )}
+      {act && (
+        <p>
+          <b>{t.pay}</b>
+          {giftCardText(board, LANG)} <Link href="/guide">{t.guide}</Link>
         </p>
       )}
       {act && (

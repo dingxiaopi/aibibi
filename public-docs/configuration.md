@@ -37,6 +37,18 @@
 新增地区时先用 `--dry-run` 确认 storefront 与币种，再正式采集。
 新名称用到分享图字体里没有的汉字时，运行 `cd cloudflare && npm run og:fonts` 重新生成字体子集（`npm test` 会提示缺字）。
 
+## 付款方式：`config/payment-methods.json`
+
+各地区 Apple 账户可用的付款方式，供购买教程（`/guide`）、地区页和「支持礼品卡」筛选使用。内容按 Apple 的
+[付款方式页面](https://support.apple.com/zh-cn/111741)人工登记，不由采集器更新，也不包含任何价格。
+
+- `source`：中英文来源网址；`published`：Apple 页面的发布日期；`checked`：最近一次逐区核对的日期。
+- `regions`：每个地区的 `gift_card`（Apple 列出的卡名，没有列出就不写）、`top_up`（可向余额充值）、
+  `cards`（`credit_debit` 或 `credit`）、`methods`、`top_up_methods`（只能用于充值）和 `carriers`（手机账单）。
+
+新增地区时必须同时登记，否则构建和测试会报错。Apple 会调整列表，请定期核对并更新 `checked`。
+教程正文在 `cloudflare/shared/purchase-guide.ts`，每一步都附 Apple 官方来源。
+
 ## 档位：`config/plan-tiers.json`
 
 同档横向对比（`/tiers/...`）用的档位，和应用登记分开放，新增应用时另在这里给它的套餐归档。

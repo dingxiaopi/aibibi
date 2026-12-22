@@ -4,6 +4,8 @@ import { readAllHistory } from "../price-history";
 import { lastChanged } from "./price-pages";
 import { TIERS } from "../../shared/plan-tiers";
 import { MAP_PATH, mapPath } from "../../shared/price-map";
+import { GUIDE_PATH } from "../../shared/purchase-guide";
+import { PAYMENT_DATES } from "../../shared/payment-methods";
 import { escapeHtml } from "./content";
 import { HTML_LANG, LANGS, localePath } from "../../shared/i18n";
 
@@ -28,6 +30,7 @@ export async function discovery(request: Request, env: Env) {
     "/changes",
     "/data-health",
     "/planner",
+    GUIDE_PATH,
     MAP_PATH,
     ...data.apps.map((app) => mapPath(app.id)),
     ...TIERS.map((t) => `/tiers/${t.id}`),
@@ -42,6 +45,7 @@ export async function discovery(request: Request, env: Env) {
   const changed = lastChanged(data, await readAllHistory(env));
   // Data health reports the collection itself, so every collection changes it.
   if (Number.isFinite(Date.parse(data.collected_at))) changed.set("/data-health", Date.parse(data.collected_at));
+  changed.set(GUIDE_PATH, Date.parse(PAYMENT_DATES.checked));
   const lastmod = (path: string) => {
     const at = changed.get(path);
     return at === undefined ? "" : `<lastmod>${new Date(at).toISOString()}</lastmod>`;

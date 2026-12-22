@@ -79,6 +79,17 @@ margin at which the saving disappears instead of assuming a cost, and says when 
 list price excludes tax. The home summary and server-rendered text compare monthly
 plans with the US; cards and plan pages follow the reader's comparison region.
 
+## Paying in another region
+
+`config/payment-methods.json` records what Apple lists as payment methods for each
+region, by hand and with the date it was checked; `shared/payment-methods.ts` turns
+it into text. Plan pages say whether the cheapest region takes gift cards and which
+region with gift cards is the cheapest, and the ranking can be limited to those
+regions (ranks stay global). Whether cards issued elsewhere work is not stated by
+Apple, so the site does not claim it. `/guide` (`shared/purchase-guide.ts`) explains
+accounts, payment and cancelling from Apple's pages, including the residence rule in
+its terms; it does not describe ways around region or payment checks.
+
 ## Yearly against monthly
 
 A yearly plan `x-year` is paired with the monthly plan `x-month` of the same app.

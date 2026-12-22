@@ -70,7 +70,9 @@ import { developersPage } from "./developers";
 import { aboutLd, appLd, breadcrumbLd, FEED_PATH, homeLd, type Crumb } from "./structured-data";
 import { healthPage } from "./data-health";
 import { ogCard, ogImagePath, OG_HEIGHT, OG_WIDTH } from "../../shared/og-card";
+import { guidePage } from "./guide";
 import { mapPage } from "./price-map";
+import { giftCardText, paymentText, PAYMENT_SOURCE } from "../../shared/payment-methods";
 import { plannerPage } from "./planner";
 
 /** A server-rendered page in either language. */
@@ -154,6 +156,9 @@ const zh = {
   regionTax: (region: string, note: string, range: string | null, source: string) =>
     `<p>${region} App Store 的标价不含税：${note}。${range ? `按 ${range} 估算含税价区间，仅供参考。` : "各地税率不同，本站不估算含税价。"}<a href="${source}" rel="noreferrer">税率来源</a></p>`,
   regionTitle: (region: string) => `${region} App Store AI 订阅价格`,
+  payment: (text: string, source: string) =>
+    `<p>${text}<a href="${source}" rel="noreferrer">Apple 官方列表</a> · <a href="/guide">购买教程</a></p>`,
+  buying: (text: string) => `<p>${text}<a href="/guide">购买教程</a></p>`,
   allRegions: '<p><a href="/regions">全部地区</a></p>',
   notFound: `<h1>页面不存在</h1><p>没有找到这个应用、套餐、档位或地区。<a href="/">返回首页</a></p>`,
   feedTitle: `${SITE_NAME} · App Store 调价记录`,
@@ -211,6 +216,9 @@ const en: typeof zh = {
   regionTax: (region: string, note: string, range: string | null, source: string) =>
     `<p>App Store list prices in ${region} exclude tax: ${note}. ${range ? `An estimated range with tax is shown from ${range}, for reference only.` : "Rates vary, so this site does not estimate the price with tax."} <a href="${source}" rel="noreferrer">Tax rate source</a></p>`,
   regionTitle: (region: string) => `AI subscription prices in the ${region} App Store`,
+  payment: (text: string, source: string) =>
+    `<p>${text} <a href="${source}" rel="noreferrer">Apple's list</a> · <a href="/guide">How to buy</a></p>`,
+  buying: (text: string) => `<p>${text} <a href="/guide">How to buy</a></p>`,
   allRegions: '<p><a href="/regions">All regions</a></p>',
   notFound: `<h1>Page not found</h1><p>No such app, plan, tier or region. <a href="/">Back to the home page</a></p>`,
   feedTitle: `${SITE_NAME_EN} · App Store price changes`,
@@ -308,7 +316,7 @@ function planVerdictHtml(board: PlanBoard, lang: Lang) {
   const v = verdict(board.us, board.lowest, board.plan.period);
   if (!v || !board.lowest) return "";
   const names = { base: usName(lang), lowest: board.lowest.name };
-  return `<p><strong>${escapeHtml(WORTH_LABELS[lang][v.worth])}</strong>${lang === "en" ? ": " : "："}${escapeHtml(`${verdictText(v, names, board.plan.period, mainCurrency(lang), lang)}${lang === "en" ? " " : ""}${verdictCaveat(v, names, lang)}`)}</p>`;
+  return `<p><strong>${escapeHtml(WORTH_LABELS[lang][v.worth])}</strong>${lang === "en" ? ": " : "："}${escapeHtml(`${verdictText(v, names, board.plan.period, mainCurrency(lang), lang)}${lang === "en" ? " " : ""}${verdictCaveat(v, names, lang)}`)}</p>${v.worth === "worth" || v.worth === "maybe" ? TEXT[lang].buying(escapeHtml(giftCardText(board, lang))) : ""}`;
 }
 
 function homePage(data: Snapshot, now: number, origin: string, lang: Lang): Page {
@@ -491,7 +499,7 @@ function regionPage(data: Snapshot, code: string, now: number, origin: string, l
     : "";
   return {
     ...meta,
-    content: `<h1>${escapeHtml(t.regionTitle(region.name))}</h1><p>${escapeHtml(meta.description)}</p>${tax}${sections}${t.notes(detail)}${t.allRegions}`,
+    content: `<h1>${escapeHtml(t.regionTitle(region.name))}</h1><p>${escapeHtml(meta.description)}</p>${tax}${t.payment(escapeHtml(paymentText(code, region.name, lang)), PAYMENT_SOURCE[lang])}${sections}${t.notes(detail)}${t.allRegions}`,
     initial: { [`/api/regions/${code}`]: detail },
     missing: false,
     jsonLd: [
@@ -523,6 +531,8 @@ export function buildPage(
       ? homePage(data, now, origin, lang)
       : parts[0] === "about"
         ? aboutPage(data, origin, lang)
+        : parts[0] === "guide"
+          ? guidePage(origin, lang)
         : parts[0] === "changes"
           ? changesPage(origin, lang)
           : parts[0] === "data-health"
