@@ -31,7 +31,7 @@ export const localePath = (lang: Lang, path: string) =>
 const SEGMENT = "[a-z0-9-]{1,40}";
 /** Every server-rendered page path (without a language prefix). */
 export const PAGE_PATH = new RegExp(
-  `^/(?:|about|changes|data-health|developers|planner|map(?:/${SEGMENT}(?:/${SEGMENT})?)?|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`,
+  `^/(?:|about|changes|data-health|developers|guide|planner|map(?:/${SEGMENT}(?:/${SEGMENT})?)?|tiers/${SEGMENT}|apps/${SEGMENT}(?:/${SEGMENT})?|regions(?:/${SEGMENT})?)$`,
 );
 /** Paths that exist in both languages: the pages, the tier redirect and the feed. */
 const LOCALIZED = new RegExp(`${PAGE_PATH.source}|^/tiers$|^/feed\\.xml$`);

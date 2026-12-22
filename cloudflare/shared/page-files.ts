@@ -14,6 +14,7 @@ export const PAGE_FILES = {
   map: "store-map",
   "data-health": "store-data-health",
   about: "store-about",
+  guide: "store-guide",
   developers: "store-developers",
 } as const;
 export type PageSection = keyof typeof PAGE_FILES;

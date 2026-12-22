@@ -26,6 +26,10 @@ function Page({ path }: { path: string }) {
     const { StoreAbout } = React.use(loadPage("about"));
     return <StoreAbout />;
   }
+  if (path === "/guide") {
+    const { StoreGuide } = React.use(loadPage("guide"));
+    return <StoreGuide />;
+  }
   if (path === "/changes") {
     const { StoreChanges } = React.use(loadPage("changes"));
     return <StoreChanges />;

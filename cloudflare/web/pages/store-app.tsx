@@ -15,7 +15,9 @@ import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { takesGiftCard } from "../../shared/payment-methods";
 import {
   CurrencyToggle,
   ExcludedRegions,
@@ -65,6 +67,8 @@ const zh = {
   byArea: "按洲筛选",
   all: "全部",
   search: "搜地区或币种",
+  giftCard: "支持礼品卡",
+  giftCardTitle: "只看 Apple 列出可用礼品卡付款的地区",
   sorted: "按折算价从低到高排列；",
   against: (region: string) => `百分比相对${region}同一套餐。`,
   noBase: "所选地区暂无可比价格。",
@@ -96,6 +100,8 @@ const en: typeof zh = {
   byArea: "Filter by continent",
   all: "All",
   search: "Search regions or currencies",
+  giftCard: "Gift cards",
+  giftCardTitle: "Only regions where Apple lists gift cards as a way to pay",
   sorted: "Cheapest first by converted price; ",
   against: (region: string) => `percentages compare with the same plan in ${region}. `,
   noBase: "the selected region has no comparable price. ",
@@ -221,13 +227,14 @@ function RegionView({
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
   const [area, setArea] = React.useState<Area | "all">("all");
   const [query, setQuery] = React.useState("");
+  const [giftCard, setGiftCard] = React.useState(false);
   const [code, setCode] = usePreference("bijia-region", "us");
   const regions = [...board.prices, ...board.excluded];
   const region = regions.find((r) => r.code === code) ?? regions.find((r) => r.code === "us") ?? regions[0];
   const base = board.prices.find((r) => r.code === region?.code);
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
   const prices = board.prices.filter(
-    (p) => (area === "all" || p.area === area) && matchRegion(query, p),
+    (p) => (area === "all" || p.area === area) && (!giftCard || takesGiftCard(p.code)) && matchRegion(query, p),
   );
   return (
     <>
@@ -302,6 +309,9 @@ function RegionView({
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
+                <Toggle variant="outline" size="sm" pressed={giftCard} onPressedChange={setGiftCard} title={t.giftCardTitle}>
+                  {t.giftCard}
+                </Toggle>
                 <label className="store-search">
                   <Search size={14} aria-hidden="true" />
                   <Input

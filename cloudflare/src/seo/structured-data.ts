@@ -96,6 +96,21 @@ export function appLd(origin: string, detail: AppDetailResponse, board: PlanBoar
   };
 }
 
+/** The buying guide; dated by when its facts were last checked against Apple's pages. */
+export function guideLd(origin: string, meta: { title: string; description: string }, checked: string, lang: Lang = "zh") {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: meta.title,
+    description: meta.description,
+    url: origin + localePath(lang, "/guide"),
+    inLanguage: HTML_LANG[lang],
+    dateModified: checked,
+    author: publisherLd(origin, lang),
+    publisher: publisherLd(origin, lang),
+  };
+}
+
 export function aboutLd(origin: string, lang: Lang = "zh") {
   return {
     "@context": "https://schema.org",

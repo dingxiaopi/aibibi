@@ -1,4 +1,4 @@
-import { Calculator, Globe2, Layers, LayoutGrid } from "lucide-react";
+import { BookOpen, Calculator, Globe2, Layers, LayoutGrid } from "lucide-react";
 import type { AppsResponse } from "../../shared/app-prices";
 import { DEFAULT_TIER } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
@@ -14,6 +14,7 @@ const BROWSE: { href: string; section?: string; label: Dict<string>; Icon: typeo
   { href: `/tiers/${DEFAULT_TIER}`, section: "/tiers", label: { zh: "同档对比", en: "Same-tier comparison" }, Icon: Layers },
   { href: "/planner", label: { zh: "省钱计算器", en: "Savings planner" }, Icon: Calculator },
   { href: "/regions", label: { zh: "按地区", en: "By region" }, Icon: Globe2 },
+  { href: "/guide", label: { zh: "购买教程", en: "How to buy" }, Icon: BookOpen },
 ];
 const TEXT: Dict<{ nav: string; apps: string; plans: (n: number) => string; language: string }> = {
   zh: { nav: "主导航", apps: "AI 应用", plans: (n) => `${n} 个套餐`, language: "语言" },

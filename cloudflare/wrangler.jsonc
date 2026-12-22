@@ -39,6 +39,7 @@
       "/robots.txt",
       "/feed.xml",
       "/developers",
+      "/guide",
       "/data/*",
       "/embed/*",
       "/en",

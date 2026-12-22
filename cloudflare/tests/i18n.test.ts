@@ -179,7 +179,7 @@ before(async () => {
 });
 after(async () => mf?.dispose());
 
-const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/regions", "/regions/ca", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/data-health", "/planner", "/map", "/map/claude", "/map/chatgpt/plus-year", "/about", "/developers"];
+const PAGES = ["/", "/apps/chatgpt", "/apps/chatgpt/plus-year", "/regions", "/regions/ca", "/changes", "/tiers/entry", "/tiers/main", "/tiers/top", "/data-health", "/planner", "/map", "/map/claude", "/map/chatgpt/plus-year", "/about", "/guide", "/developers"];
 const head = (html: string) => html.slice(0, html.indexOf("</head>"));
 const alternates = (html: string) =>
   [...head(html).matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map((m) => [m[1], m[2]]);

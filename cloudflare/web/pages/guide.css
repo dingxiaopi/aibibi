@@ -1,0 +1,19 @@
+.guide { max-width: 46rem; padding-bottom: 32px; }
+.guide h1 { margin: 0 0 12px; font-size: 28px; font-weight: 600; line-height: 1.3; }
+.guide h2 { margin: 32px 0 8px; font-size: 18px; font-weight: 600; color: var(--ink); }
+.guide ol { display: grid; gap: 6px; margin: 8px 0; padding-left: 1.5em; list-style: decimal; color: var(--muted); line-height: 1.8; }
+.guide-sources { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 13px; }
+.guide-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.6; }
+.guide-table th,
+.guide-table td { padding: 9px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.guide-table thead th { border-top: 0; font-weight: 500; color: var(--muted); }
+.guide-table tbody th { font-weight: 600; }
+.guide-table tbody th a:hover { color: var(--accent); }
+.guide-table td[data-none] { color: var(--muted); }
+@media (max-width: 640px) {
+  .guide h1 { font-size: 23px; }
+  .guide-table th,
+  .guide-table td { padding: 8px 6px; }
+}
+.guide section p + p { margin-top: 8px; }
+.guide-table th { word-break: keep-all; }

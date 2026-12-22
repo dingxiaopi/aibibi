@@ -22,6 +22,7 @@ import { useNarrow } from "../lib/use-media";
 import { PriceCard } from "@/components/price-card";
 import { regionFlag } from "../../shared/region-flag";
 import type { RegionsResponse } from "../../shared/app-prices";
+import { PAYMENT_SOURCE, paymentMethods, paymentText } from "../../shared/payment-methods";
 import "./app-store.css";
 
 const zh = {
@@ -40,6 +41,8 @@ const zh = {
   tax: (region: string, note: string, range: string | null) =>
     `${region} App Store 的标价不含税：${note}。${range ? `下方按 ${range} 估算含税价区间，仅供参考。` : "各地税率不同，本站不估算含税价。"}`,
   taxSource: "税率来源",
+  paySource: "Apple 官方列表",
+  guide: "购买教程",
   storePage: (region: string) => `${region} App Store 页面`,
   notOffered: (region: string, app: string) => `${region}的 App Store 未上架 ${app}。`,
   failed: "最近一次采集失败，暂无可比较价格。",
@@ -64,6 +67,8 @@ const en: typeof zh = {
   tax: (region: string, note: string, range: string | null) =>
     `App Store list prices in ${region} exclude tax: ${note}. ${range ? `An estimated range with tax from ${range} is shown below, for reference only. ` : "Rates vary, so this site does not estimate the price with tax. "}`,
   taxSource: "Tax rate source",
+  paySource: "Apple's list",
+  guide: "How to buy",
   storePage: (region: string) => `${region} App Store page`,
   notOffered: (region: string, app: string) => `The ${region} App Store does not offer ${app}.`,
   failed: "The last collection failed; no comparable price yet.",
@@ -160,6 +165,14 @@ export function StoreRegion({ code }: { code: string }) {
           <p className="store-tax-notice">
             {t.tax(region.name, region.tax.note, taxRange(region.tax))}
             <StoreLink href={region.tax.source}>{t.taxSource}</StoreLink>
+          </p>
+        )}
+        {paymentMethods(region.code) && (
+          <p className="store-tax-notice">
+            {paymentText(region.code, region.name, LANG)} <StoreLink href={PAYMENT_SOURCE[LANG]}>{t.paySource}</StoreLink>{" "}
+            <Link href="/guide" className="store-link">
+              {t.guide}
+            </Link>
           </p>
         )}
         <div className="store-toolbar">

@@ -11,6 +11,7 @@ const LOADERS = {
   map: () => import("../pages/store-map"),
   "data-health": () => import("../pages/store-data-health"),
   about: () => import("../pages/store-about"),
+  guide: () => import("../pages/store-guide"),
   developers: () => import("../pages/store-developers"),
 } satisfies Record<PageSection, () => Promise<unknown>>;
 type Modules = { [K in PageSection]: Awaited<ReturnType<(typeof LOADERS)[K]>> };
