@@ -155,7 +155,7 @@ test("price cards and share images speak English when asked", () => {
 /* --------------------------------------------------------- the Worker */
 
 const asset =
-  '<!doctype html><html lang="zh-CN"><head><title>default</title><meta name="description" content="default"></head><body><div id="root"><div class="boot-shell"></div></div><script src="/app.js"></script></body></html>';
+  '<!doctype html><html lang="zh-CN"><head><title>default</title><meta name="description" content="default"></head><body><div id="root"><div class="boot-shell"><b class="brand-wordmark">AI比比</b></div></div><script src="/app.js"></script></body></html>';
 let mf: Miniflare;
 const call = (path: string, method = "GET") => mf.dispatchFetch(`https://example.test${path}`, { method, redirect: "manual" });
 const ORIGIN = "https://example.test";
@@ -359,4 +359,11 @@ test("the Worker answers English pages and the English feed before static assets
     patterns.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
   for (const path of ["/en", "/en/", "/en/feed.xml", "/en/tiers", ...PAGES.map((p) => localePath("en", p))])
     assert.ok(covered(path), path);
+});
+
+test("the boot shell carries the site name of the page's language", async () => {
+  const name = async (path: string) => /class="brand-wordmark">([^<]*)</.exec(await (await call(path)).text())![1];
+  assert.deepEqual(await Promise.all(["/en/", "/en/regions/tr", "/en/nope", "/", "/regions/tr"].map(name)), [
+    "Aibibi", "Aibibi", "Aibibi", "AI比比", "AI比比",
+  ]);
 });

@@ -626,6 +626,8 @@ export async function renderAppStore(request: Request, env: Env) {
     .join("")}`;
   const html = new HTMLRewriter()
     .on("html", { element: (el) => void el.setAttribute("lang", HTML_LANG[lang]) })
+    // The boot shell shown until the app mounts is one file for both languages.
+    .on(".boot-shell .brand-wordmark", { element: (el) => void el.setInnerContent(siteName(lang)) })
     .on("title", { element: (el) => void el.setInnerContent(page.title) })
     .on('meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"],link[rel="alternate"][type="application/rss+xml"],link[rel="alternate"][hreflang]', {
       element: (el) => void el.remove(),
