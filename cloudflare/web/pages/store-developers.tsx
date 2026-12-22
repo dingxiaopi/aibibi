@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Check, Copy, Download, ExternalLink } from "lucide-react";
 import type { Dict } from "../../shared/i18n";
-import { LANG, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { SITE_NAME, LANG, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import {
   CSV_ALL,
   CSV_COLUMNS_I18N,
@@ -19,7 +19,7 @@ import {
   embedUrl,
   type EmbedOptions,
 } from "../../shared/open-data";
-import { SITE_NAME, siteOrigin } from "../../shared/site";
+import { siteOrigin } from "../../shared/site";
 import { Link } from "@/components/link";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";

@@ -165,6 +165,18 @@ languages with the same alternates, and JSON-LD on English pages uses English na
 observation times. Share images are drawn in Chinese only: English pages point
 `og:image` at the Chinese page's image (no new image routes).
 
+## Search engines
+
+Sitemap `lastmod` is the time a price on that page last changed or was first
+recorded (`src/seo/price-pages.ts`, from `price_history`); collecting an unchanged
+price again does not move it. Data health follows the collection time, and pages
+without prices have none. English pages use the site's `nameEn`.
+
+With an `indexNowKey` configured, a push that changed prices also submits the
+affected pages in both languages to IndexNow (`src/indexnow.ts`) after the response.
+Only page addresses are sent, baselines are not submitted, and a failure is logged
+without affecting the push. It is off by default and never runs in a demo.
+
 ## Installable app
 
 `/manifest.webmanifest` and its icons (`/icons/icon-192.png`, `icon-512.png`,

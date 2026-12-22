@@ -9,10 +9,13 @@
 | 字段 | 说明 |
 | --- | --- |
 | `name` / `tagline` / `description` | 站点名称、标语和默认描述 |
+| `nameEn` | 英文页面上的站点名称；只改了 `name` 时默认与 `name` 相同 |
 | `url` | 正式访问地址，只写协议和域名（不含路径），用于 canonical 和 sitemap |
 | `logo` / `favicon` | `cloudflare/web/static/` 下的本地路径 |
 | `redirectHosts` | 需要 301 到 `url` 的旧域名列表；未列出的域名保持原样 |
 | `analyticsScript` / `analyticsId` | 可选统计，两者都填且脚本为 HTTPS 时才启用 |
+| `sameAs` | 可选，发布者自己的公开主页或代码仓库（HTTPS 链接列表），写入结构化数据 |
+| `indexNowKey` | 可选，[IndexNow](https://www.indexnow.org/) 密钥（8–128 位字母、数字或连字符）。填写后每次推送有调价时，把受影响页面的网址提交给参与的搜索引擎；留空不提交。它按协议公开在 `/{key}.txt`，不是机密，不要复用其他密钥 |
 | `demo` | 演示模式；由 `npm run demo` 自动设置，页面不被收录、不加载统计 |
 
 站点配置构建后是公开的，不要放密钥。修改后需要重新构建前端和 Worker（使用 npm 脚本）。

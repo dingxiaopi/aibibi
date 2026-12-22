@@ -47,7 +47,7 @@ import {
   type PageMeta,
 } from "../../shared/app-store-meta";
 import { DEFAULT_TIER, TIERS, tierRegion, tierResponse, type Period } from "../../shared/plan-tiers";
-import { DEMO_MODE, SITE_NAME, siteOrigin } from "../../shared/site";
+import { DEMO_MODE, SITE_NAME, SITE_NAME_EN, siteName, siteOrigin } from "../../shared/site";
 import {
   HTML_LANG,
   LANGS,
@@ -213,7 +213,7 @@ const en: typeof zh = {
   regionTitle: (region: string) => `AI subscription prices in the ${region} App Store`,
   allRegions: '<p><a href="/regions">All regions</a></p>',
   notFound: `<h1>Page not found</h1><p>No such app, plan, tier or region. <a href="/">Back to the home page</a></p>`,
-  feedTitle: `${SITE_NAME} · App Store price changes`,
+  feedTitle: `${SITE_NAME_EN} · App Store price changes`,
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 export const feedTitle = (lang: Lang) => TEXT[lang].feedTitle;
@@ -339,7 +339,7 @@ function homePage(data: Snapshot, now: number, origin: string, lang: Lang): Page
 function aboutPage(data: Snapshot, origin: string, lang: Lang): Page {
   const t = TEXT[lang];
   return {
-    jsonLd: [aboutLd(lang), breadcrumbLd(origin, [{ name: t.aboutTitle, path: "/about" }], lang)],
+    jsonLd: [aboutLd(origin, lang), breadcrumbLd(origin, [{ name: t.aboutTitle, path: "/about" }], lang)],
     ...aboutMeta(lang),
     content: `<h1>${t.aboutTitle}</h1>${DATA_NOTES_I18N[lang].map(([h, p]) => `<h2>${escapeHtml(h)}</h2><p>${escapeHtml(p)}</p>`).join("")}${t.aboutLast(escapeHtml(formatTime(data.collected_at, lang)))}`,
     initial: {},
@@ -621,7 +621,7 @@ export async function renderAppStore(request: Request, env: Env) {
   // A demo instance shows fictitious shops and must never be indexed.
   const robots = !publicSite || DEMO_MODE || page.missing ? "noindex, nofollow" : "index, follow";
   const feed = origin + localePath(lang, FEED_PATH);
-  const tags = `<meta name="description" content="${escapeHtml(page.description)}"><link rel="canonical" href="${escapeHtml(canonical)}">${page.missing ? "" : hreflangTags(origin, path)}<meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:locale" content="${lang === "en" ? "en_US" : "zh_CN"}"><meta property="og:site_name" content="${escapeHtml(SITE_NAME)}">${og ? ogTags(origin + ogImagePath(path, og), og.alt, page) : ""}<meta name="robots" content="${robots}"><link rel="alternate" type="application/rss+xml" title="${escapeHtml(feedTitle(lang))}" href="${escapeHtml(feed)}">${page.jsonLd
+  const tags = `<meta name="description" content="${escapeHtml(page.description)}"><link rel="canonical" href="${escapeHtml(canonical)}">${page.missing ? "" : hreflangTags(origin, path)}<meta property="og:title" content="${escapeHtml(page.title)}"><meta property="og:description" content="${escapeHtml(page.description)}"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:type" content="website"><meta property="og:locale" content="${lang === "en" ? "en_US" : "zh_CN"}"><meta property="og:site_name" content="${escapeHtml(siteName(lang))}">${og ? ogTags(origin + ogImagePath(path, og), og.alt, page) : ""}<meta name="robots" content="${robots}"><link rel="alternate" type="application/rss+xml" title="${escapeHtml(feedTitle(lang))}" href="${escapeHtml(feed)}">${page.jsonLd
     .map((item) => `<script type="application/ld+json">${safeJson(item)}</script>`)
     .join("")}`;
   const html = new HTMLRewriter()

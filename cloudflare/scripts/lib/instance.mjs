@@ -20,7 +20,9 @@ export function loadSiteConfig(env = process.env) {
   if (!local || typeof local !== "object" || Array.isArray(local)) throw Error("Site configuration must be a JSON object");
   // Only public, known fields are bundled into the browser and Worker.
   const config = Object.fromEntries(Object.keys(defaults).map((key) => [key, local[key] ?? defaults[key]]));
-  for (const key of ["name", "tagline", "description", "logo", "favicon"])
+  // An installation with its own name does not inherit this project's English one.
+  if (local.name && !local.nameEn) config.nameEn = config.name;
+  for (const key of ["name", "nameEn", "tagline", "description", "logo", "favicon"])
     if (typeof config[key] !== "string" || !config[key].trim()) throw Error(`Invalid site ${key}`);
   const origin = new URL(config.url);
   if (!["http:", "https:"].includes(origin.protocol) || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash)
@@ -43,5 +45,9 @@ export function loadSiteConfig(env = process.env) {
   }
   if (typeof config.telegramQr !== "string" || (config.telegramQr && (!config.telegramQr.startsWith("/") || config.telegramQr.startsWith("//"))))
     throw Error("telegramQr must be a local asset path");
+  if (!Array.isArray(config.sameAs) || config.sameAs.some((link) => typeof link !== "string" || !URL.canParse(link) || new URL(link).protocol !== "https:"))
+    throw Error("sameAs must be a list of HTTPS links");
+  if (typeof config.indexNowKey !== "string" || (config.indexNowKey && !/^[A-Za-z0-9-]{8,128}$/.test(config.indexNowKey)))
+    throw Error("indexNowKey must be 8 to 128 letters, digits or dashes");
   return config;
 }

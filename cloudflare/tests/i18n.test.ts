@@ -219,16 +219,16 @@ test("English pages are written in English with the same data, English links and
     const html = await (await call(localePath("en", path))).text();
     const title = /<title>(.*?)<\/title>/.exec(html)![1];
     const description = /<meta name="description" content="([^"]*)">/.exec(html)![1];
-    // Only the configured site name may be Chinese.
-    assert.doesNotMatch(title.replace(/ · [^·]*$/, ""), CJK, path);
-    assert.doesNotMatch(description.replace(/AI比比/g, ""), CJK, path);
+    assert.doesNotMatch(title, CJK, path);
+    assert.match(title, / · Aibibi$/, path);
+    assert.doesNotMatch(description, CJK, path);
     const text = fallback(html);
     // Page links stay in English; data downloads, App Store pages and the embed keep their address.
     for (const [, href] of text.matchAll(/href="(\/[^"]*)"/g))
       assert.ok(/^\/(en\/|data\/|embed\/)/.test(href), `${path}: ${href}`);
     assert.doesNotMatch(text, /\(UTC\+8\)/, path);
-    // No Chinese words except the configured site name and the embed snippet (the embedded table is Chinese).
-    const words = text.replace(/AI比比/g, "").replace(/<pre><code>.*?<\/code><\/pre>/s, "");
+    // No Chinese words except the embed snippet (the embedded table is Chinese).
+    const words = text.replace(/<pre><code>.*?<\/code><\/pre>/s, "");
     assert.doesNotMatch(words, CJK, `${path}: ${CJK.exec(words) && words.slice(Math.max(0, words.search(CJK) - 60), words.search(CJK) + 40)}`);
   }
   const plan = await (await call("/en/apps/chatgpt/plus-month")).text();
@@ -263,7 +263,7 @@ test("English pages embed English data for the browser and describe themselves i
   assert.deepEqual(
     ld[0].itemListElement.map((c: { item: string; name: string }) => [c.item, c.name]),
     [
-      [`${ORIGIN}/en/`, "AI比比"],
+      [`${ORIGIN}/en/`, "Aibibi"],
       [`${ORIGIN}/en/apps/chatgpt`, "ChatGPT"],
       [`${ORIGIN}/en/apps/chatgpt/plus-year`, "ChatGPT Plus yearly"],
     ],
@@ -294,7 +294,7 @@ test("English pages reuse the Chinese share image and point at the English feed"
   assert.ok(image(en).startsWith(`${ORIGIN}/apps/chatgpt/plus-month/og.png?v=`));
   assert.match(en, /<meta property="og:locale" content="en_US">/);
   assert.match(zh, /<meta property="og:locale" content="zh_CN">/);
-  assert.ok(en.includes(`type="application/rss+xml" title="AI比比 · App Store price changes" href="${ORIGIN}/en/feed.xml"`));
+  assert.ok(en.includes(`type="application/rss+xml" title="Aibibi · App Store price changes" href="${ORIGIN}/en/feed.xml"`));
   assert.ok(zh.includes(`href="${ORIGIN}/feed.xml"`));
 });
 
@@ -345,7 +345,7 @@ test("the sitemap lists both languages with alternates; the English feed is in E
   assert.match(feed.headers.get("Content-Type")!, /application\/rss\+xml/);
   const rss = await feed.text();
   assert.match(rss, /<language>en<\/language>/);
-  assert.match(rss, /<title>AI比比 · App Store price changes<\/title>/);
+  assert.match(rss, /<title>Aibibi · App Store price changes<\/title>/);
   assert.ok(rss.includes(`<atom:link href="${ORIGIN}/en/feed.xml" rel="self"`));
   assert.ok(rss.includes(`<link>${ORIGIN}/en/</link>`));
   assert.match(await (await call("/feed.xml")).text(), /<language>zh-CN<\/language>/);

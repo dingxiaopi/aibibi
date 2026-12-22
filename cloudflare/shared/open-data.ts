@@ -24,7 +24,7 @@ import {
 } from "./app-prices";
 import { planName, type PageMeta } from "./app-store-meta";
 import { regionTax } from "./region-tax";
-import { SITE_NAME } from "./site";
+import { SITE_NAME, SITE_NAME_EN } from "./site";
 import type { Dict, Lang } from "./i18n";
 
 const SEGMENT = "[a-z0-9-]{1,40}";
@@ -239,8 +239,8 @@ export const DEVELOPERS_PATH = "/developers";
 export const developersMeta = (lang: Lang = "zh"): PageMeta =>
   lang === "en"
     ? {
-        title: `Open data · API, CSV downloads and embeddable price tables · ${SITE_NAME}`,
-        description: `${SITE_NAME}'s App Store subscription prices as open data: read-only JSON endpoints, CSV downloads and an embeddable price table, with field descriptions, caching and terms of use.`,
+        title: `Open data · API, CSV downloads and embeddable price tables · ${SITE_NAME_EN}`,
+        description: `${SITE_NAME_EN}'s App Store subscription prices as open data: read-only JSON endpoints, CSV downloads and an embeddable price table, with field descriptions, caching and terms of use.`,
       }
     : {
         title: `开放数据 · API、CSV 下载与嵌入价格表 · ${SITE_NAME}`,
@@ -372,7 +372,7 @@ export const CSV_COLUMNS_I18N: Dict<[string, string][]> = {
 export const USAGE_TERMS_I18N: Dict<string[]> = {
   zh: USAGE_TERMS,
   en: [
-    `Prices are observations of public App Store product pages at collection time, not live quotes. When you republish or display them, credit the source (the App Store, optionally with source_url) and the collection time (observed_at or collected_at), say the data comes from ${SITE_NAME} and link back to this site.`,
+    `Prices are observations of public App Store product pages at collection time, not live quotes. When you republish or display them, credit the source (the App Store, optionally with source_url) and the collection time (observed_at or collected_at), say the data comes from ${SITE_NAME_EN} and link back to this site.`,
     "CNY and USD conversions use the public exchange rate at collection time and are for comparison only; US and Canadian list prices exclude tax. The App Store checkout shows the actual charge.",
     "Use the data as it is: do not fill in missing prices, do not derive yearly prices from monthly ones, and do not treat regions that are not offered, missing, need review, are stale or failed as having a price.",
     "Data changes only after a collection is pushed. Cache the results, poll the same address at most once an hour (compare collected_at first) and do not crawl pages in parallel. Excessive traffic may be rate limited or refused.",

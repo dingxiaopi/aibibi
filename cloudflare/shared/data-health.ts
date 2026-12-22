@@ -12,7 +12,7 @@ import {
   type SnapshotMeta,
   type SnapshotPrice,
 } from "./app-prices";
-import { SITE_NAME } from "./site";
+import { SITE_NAME, SITE_NAME_EN } from "./site";
 import type { Dict, Lang } from "./i18n";
 
 export const HEALTH_API = "/api/data-health";
@@ -285,7 +285,7 @@ export function healthMeta(res: DataHealthResponse, lang: Lang = "zh") {
   const open = issueCount(res.counts);
   if (lang === "en")
     return {
-      title: `Data health · missing, unverified and failed prices · ${SITE_NAME}`,
+      title: `Data health · missing, unverified and failed prices · ${SITE_NAME_EN}`,
       description: `Collection status of App Store prices for every app and region: ${res.counts.ok} comparable prices and ${open} missing, needing review, stale or failed, with the reason and the latest check. No price is guessed and original observation times are kept.`,
     };
   return {

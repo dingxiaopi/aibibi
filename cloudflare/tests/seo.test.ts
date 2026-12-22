@@ -72,6 +72,11 @@ test("pages describe themselves with JSON-LD: breadcrumbs, local-price offers an
   const home = jsonLd(await (await call("/")).text());
   assert.deepEqual(home.map((x) => x["@type"]), ["WebSite", "ItemList"]);
   assert.equal(home[1].itemListElement[0].url, "https://example.test/apps/chatgpt");
+  assert.equal(home[0].alternateName, "Aibibi");
+  assert.deepEqual(home[0].publisher, {
+    "@type": "Organization", "@id": "https://example.test/#publisher", name: "AI比比", alternateName: "Aibibi",
+    url: "https://example.test/", logo: "https://example.test/icons/icon-512.png",
+  });
 
   const plan = jsonLd(await (await call("/apps/chatgpt/plus-year")).text());
   assert.deepEqual(plan.map((x) => x["@type"]), ["BreadcrumbList", "SoftwareApplication"]);
@@ -185,13 +190,16 @@ test("former shop and official-price URLs redirect permanently", async () => {
   assert.equal((await call("/shopping")).status, 404);
 });
 
-test("the sitemap lists every app, plan and region page with the collection time; robots excludes the API", async () => {
+test("the sitemap lists every app, plan and region page with the time its prices changed; robots excludes the API", async () => {
   const response = await call("/sitemap.xml");
   const xml = await response.text();
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=3600");
   for (const path of ["/", "/regions", "/changes", "/data-health", "/planner", "/map", "/map/claude", "/tiers/entry", "/tiers/main", "/tiers/top", "/about", "/apps/claude", "/apps/claude/ultra-month", "/regions/cn"])
     assert.ok(xml.includes(`<loc>https://example.test${path}</loc>`), path);
   assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}T/);
+  // A region without any price has no change to date, and neither do the explanatory pages.
+  for (const path of ["/about", "/developers"])
+    assert.ok(!xml.includes(`<loc>https://example.test${path}</loc><lastmod>`), path);
   assert.doesNotMatch(xml, /official|\/shops|\/sku/);
   const robots = await (await call("/robots.txt")).text();
   assert.match(robots, /Disallow: \/api\//);

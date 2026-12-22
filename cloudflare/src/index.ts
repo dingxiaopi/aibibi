@@ -7,16 +7,19 @@ import { routeApi } from "./router";
 import { ogImage } from "./og/route";
 import { ogPage } from "../shared/og-card";
 import { openData, openDataPath } from "./open-data";
+import { indexNowKeyFile } from "./indexnow";
 import { cacheable, cached, invalidate } from "./cache";
 import { SITE_URL, SITE_REDIRECT_HOSTS } from "../shared/site";
 
 async function handle(request: Request, env: Env, url: URL, ctx: ExecutionContext) {
-  if (url.pathname.startsWith("/api/")) return routeApi(request, env, url);
+  if (url.pathname.startsWith("/api/")) return routeApi(request, env, ctx, url);
   if (openDataPath(url.pathname)) return openData(request, env, url);
   if (["GET", "HEAD"].includes(request.method)) {
     if (url.pathname === "/sitemap.xml" || url.pathname === "/robots.txt") return discovery(request, env);
     if (feedPath(url.pathname)) return feed(request, env);
     if (ogPage(url.pathname)) return ogImage(request, env, ctx);
+    const key = indexNowKeyFile(env, url.pathname);
+    if (key) return key;
     const moved = legacyRedirect(url);
     if (moved) return Response.redirect(moved.href, 301);
     if (appStorePage(url.pathname)) return renderAppStore(request, env);

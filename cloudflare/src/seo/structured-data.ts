@@ -5,7 +5,7 @@
  */
 import type { AppDetailResponse, AppsResponse, PlanBoard } from "../../shared/app-prices";
 import { DATA_NOTES_I18N, planName } from "../../shared/app-store-meta";
-import { SITE_NAME } from "../../shared/site";
+import { SITE_NAME, SITE_NAME_EN, SITE_SAME_AS, siteName } from "../../shared/site";
 import { HTML_LANG, localePath, type Lang } from "../../shared/i18n";
 
 export const FEED_PATH = "/feed.xml";
@@ -17,7 +17,7 @@ export function breadcrumbLd(origin: string, crumbs: Crumb[], lang: Lang = "zh")
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    itemListElement: [{ name: SITE_NAME, path: "/" }, ...crumbs].map((crumb, index) => ({
+    itemListElement: [{ name: siteName(lang), path: "/" }, ...crumbs].map((crumb, index) => ({
       "@type": "ListItem",
       position: index + 1,
       name: crumb.name,
@@ -26,14 +26,29 @@ export function breadcrumbLd(origin: string, crumbs: Crumb[], lang: Lang = "zh")
   };
 }
 
+/** Who publishes the site: its names, address, icon and configured public profiles. */
+const publisherLd = (origin: string, lang: Lang) => ({
+  "@type": "Organization",
+  "@id": `${origin}/#publisher`,
+  name: siteName(lang),
+  ...alternateName(lang),
+  url: `${origin}/`,
+  logo: `${origin}/icons/icon-512.png`,
+  ...(SITE_SAME_AS.length ? { sameAs: SITE_SAME_AS } : {}),
+});
+const alternateName = (lang: Lang) =>
+  SITE_NAME === SITE_NAME_EN ? {} : { alternateName: siteName(lang === "en" ? "zh" : "en") };
+
 export function homeLd(origin: string, list: AppsResponse, lang: Lang = "zh") {
   return [
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: SITE_NAME,
+      name: siteName(lang),
+      ...alternateName(lang),
       url: origin + localePath(lang, "/"),
       inLanguage: HTML_LANG[lang],
+      publisher: publisherLd(origin, lang),
     },
     {
       "@context": "https://schema.org",
@@ -81,11 +96,12 @@ export function appLd(origin: string, detail: AppDetailResponse, board: PlanBoar
   };
 }
 
-export function aboutLd(lang: Lang = "zh") {
+export function aboutLd(origin: string, lang: Lang = "zh") {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     inLanguage: HTML_LANG[lang],
+    publisher: publisherLd(origin, lang),
     mainEntity: DATA_NOTES_I18N[lang].map(([question, answer]) => ({
       "@type": "Question",
       name: question,
