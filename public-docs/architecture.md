@@ -5,7 +5,8 @@ apps.apple.com/{region}/app/{slug}/id{id}   (x-apple-store-front per region)
   -> collector/official_prices.py: read the in-app purchase list ("addOns"),
      match registered plans, convert with public FX, mark unavailable/failed/missing
   -> price snapshot JSON (schema_version 2, original observation times)
-  -> collector/official_actions.py: coverage gate, optional publish
+  -> collector/official_actions.py: coverage gate per app (an app below it
+     keeps its previous rows), optional publish
   -> PUT /api/collector/official (Bearer COLLECTOR_INGEST_TOKEN)
   -> Worker validates, stores the snapshot in D1 (official_snapshot)
      and records changed local prices (price_history) in the same batch
@@ -16,6 +17,9 @@ apps.apple.com/{region}/app/{slug}/id{id}   (x-apple-store-front per region)
 The Worker never visits the App Store. Updating prices writes one snapshot row;
 it does not deploy site code. Until a snapshot has been pushed, the Worker serves
 the snapshot bundled at build time (`cloudflare/shared/official-prices.json`).
+When D1 cannot be read, an isolate keeps the last snapshot it read; one that has
+read none yet shows the bundled snapshot. Answers built from such a stand-in, or
+without price history because of the outage, are not cached (`src/read-failures.ts`).
 
 ## Boundaries
 

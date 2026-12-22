@@ -249,8 +249,10 @@ class ProbeMainTests(unittest.TestCase):
             stdout = io.StringIO()
             with patch.object(sys, 'argv', argv), patch.dict(os.environ, {'GITHUB_OUTPUT': '', 'GITHUB_STEP_SUMMARY': ''}), \
                     patch('collector.official_actions.run', side_effect=fake), \
-                    patch('collector.official_actions.fx_rates', return_value={}), patch('sys.stdout', new=stdout):
+                    patch('collector.official_actions.fx_rates', return_value={'rates': {'USD': 1, 'CNY': 7}}), \
+                    patch('sys.stdout', new=stdout):
                 code = main()
+            self.snapshot = json.loads((tmp / 'out/snapshot.json').read_text())
             return code, json.loads((tmp / 'out/report.json').read_text()), stdout.getvalue()
 
     def test_probe_passes_when_poe_ph_fails_as_already_recorded(self):
@@ -267,10 +269,26 @@ class ProbeMainTests(unittest.TestCase):
                                  {'app': 'chatgpt', 'region': 'ph', 'error': NO_LIST}])
         self.assertEqual(code, 1)
 
-    def test_collect_keeps_the_full_gate(self):
-        code, report, _ = self.probe([{'app': 'poe', 'region': 'ph', 'error': NO_LIST}], mode='collect')
-        self.assertEqual(code, 1)
-        self.assertNotIn('known_failures', report)
+    def test_collect_updates_passing_apps_and_keeps_the_failed_one(self):
+        # Exchange rates moved since the previous snapshot; the old price and time must not.
+        code, report, summary = self.probe([{'app': 'poe', 'region': 'us', 'error': 'timed out'}], mode='collect')
+        self.assertEqual((code, report['accepted'], report['kept_apps']), (0, True, ['poe']))
+        self.assertNotIn('known_failures', report)  # only a probe excuses recorded gaps
+        self.assertIn('previous observations kept: poe', summary)
+        old = self.previous['prices'][0]['observed_at']
+        poe = [p for p in self.snapshot['prices'] if p['app'] == 'poe']
+        self.assertEqual([(p['region'], p['observed_at'], p['price'], p['cny']) for p in poe], [('us', old, 20.0, 140.0)])
+        self.assertFalse(poe[0].get('stale'))
+        others = [p for p in self.snapshot['prices'] if p['app'] != 'poe']
+        self.assertEqual(len(others), 2 * (len(APPS) - 1))
+        self.assertTrue(all(p['observed_at'] > old for p in others))
+        self.assertEqual([(f['app'], f['region'], f['error']) for f in self.snapshot['failures']], [('poe', 'ph', NO_LIST)])
+
+    def test_collect_fails_when_no_app_passes(self):
+        broken = [{'app': a['id'], 'region': 'us', 'error': 'timed out'} for a in APPS]
+        code, report, _ = self.probe(broken, mode='collect')
+        self.assertEqual((code, report['accepted']), (1, False))
+        self.assertNotIn('kept_apps', report)
 
 
 if __name__ == '__main__':

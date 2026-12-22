@@ -5,6 +5,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { workerScript } from "./helpers/worker";
 import bundled from "../shared/official-prices.json";
 import type { AppsResponse, Snapshot } from "../shared/app-prices";
+import { body as readBody, RequestError } from "../src/auth";
 
 const TOKEN = "t".repeat(32);
 const asset =
@@ -136,10 +137,11 @@ test("public APIs are read-only, unknown APIs are 404, and malformed or oversize
     body: "{not json",
   });
   assert.equal(malformed.status, 400);
-  const huge = await mf.dispatchFetch("https://example.test/api/collector/official", {
-    method: "PUT",
-    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ padding: "x".repeat(2_000_001) }),
-  });
-  assert.equal(huge.status, 413);
+  // Refused before the body is read, which can cut off a local HTTP client still sending it,
+  // so the size limit is checked on the reader itself: by header, and by the bytes received.
+  const upload = (headers: Record<string, string>) =>
+    new Request("https://example.test/", { method: "PUT", headers, body: JSON.stringify({ padding: "x".repeat(100) }) });
+  const tooLarge = (error: unknown) => error instanceof RequestError && error.status === 413;
+  await assert.rejects(readBody(upload({ "Content-Length": "101" }), 100), tooLarge);
+  await assert.rejects(readBody(upload({}), 100), tooLarge);
 });

@@ -9,6 +9,7 @@ import { appStorePage } from "./seo/app-store";
 import { publicApi } from "./app-store";
 import { feedPath } from "./seo/feed";
 import { openDataPath } from "./open-data";
+import { readFailures } from "./read-failures";
 
 const MEMORY_SECONDS = 60;
 const MEMORY_ENTRIES = 300;
@@ -85,7 +86,14 @@ export async function cached(
     await remember(key, stored, Number(stored.headers.get(EXPIRES_HEADER)));
     return tagged(stored, "edge");
   }
+  const failures = readFailures();
   const response = await produce();
+  // Built while D1 could not be read: neither this cache nor the browser keeps it.
+  if (readFailures() !== failures) {
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "no-store");
+    return new Response(response.body, { status: response.status, headers });
+  }
   if (
     response.status !== 200 ||
     response.headers.has("Set-Cookie") ||

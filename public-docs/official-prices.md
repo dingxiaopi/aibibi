@@ -54,9 +54,13 @@ python3 -m collector.official_prices --apps chatgpt --regions us,ph --dry-run
 | `mode` | `confirm`：把等待确认的采集（见下文「差异报告」）保存为私有快照，并在开启发布时推送 |
 | `regions` | 可填 `us,ph` 等已登记地区；填 `failed` 只补采上次快照里失败的地区；留空时 probe 读取美国/菲律宾，collect 读取配置中的全部地区 |
 
-**每个应用必须有至少 80% 地区在本轮检查成功**：取得新鲜有效价格，或得到明确的"未上架"答复。
+**每个应用单独判断，至少 80% 地区在本轮检查成功才更新**：取得新鲜有效价格，或得到明确的"未上架"答复。
 旧记录、失败记录和仅有缺价的响应不能凑成功数。
-失败则任务标红，持久快照不被替换；候选快照和报告保留为 30 天的诊断附件。
+`collect` 中未达标的应用整体保留上次快照的记录和原观察时间（折算金额按新汇率重算），其他应用照常更新和发布；
+摘要、`report.json` 的 `kept_apps` 和 Actions 警告会列出这些应用。它们本轮的失败地区不写入快照，
+`regions=failed` 不会补采，需要重新采集全部地区或手动指定地区。
+没有任何应用达标时任务标红，持久快照不被替换；`probe` 只要有一个应用未达标就标红。
+候选快照和报告保留为 30 天的诊断附件。
 即使通过门槛，个别失败地区仍保留旧时间并标记失效，不视作成功。
 
 `probe` 是快速健康检查：如果某个应用/地区页面这次失败的原因，与上一次保存的快照里记录的完全相同
@@ -98,7 +102,8 @@ python3 -m collector.diff_report old.json new.json --output-dir out/ --threshold
 
 Worker 在运行时读取 D1 中最新推送的快照（迁移 `0012_official_snapshot.sql`），
 页面、`/api/apps`、`/api/regions` 和 sitemap 都使用它；没有推送过时回退到构建时内置的
-`cloudflare/shared/official-prices.json`。更新官方价写入数据，不部署网站代码。
+`cloudflare/shared/official-prices.json`。D1 暂时读不到时继续使用上一次读到的快照；刚启动、还没有读到过的
+实例临时显示内置快照，且不缓存。更新官方价写入数据，不部署网站代码。
 
 推送接口 `PUT /api/collector/official` 使用 Worker 的 `COLLECTOR_INGEST_TOKEN`，
 校验快照结构及应用、套餐、地区引用，拒绝早于线上版本的快照；同一份快照重复推送不产生写入。
