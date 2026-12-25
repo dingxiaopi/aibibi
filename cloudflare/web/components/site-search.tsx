@@ -3,7 +3,8 @@ import { FileText, Globe2, Layers, Search } from "lucide-react";
 import { tierLabel } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { LANG, showPlan as planName, useText } from "../lib/i18n";
-import { matchRegion, matchText, searchWords } from "../../shared/text-match";
+import { APP_ALIASES, misspelt } from "../../shared/search-words";
+import { matchRegion, matchText, nameMatches, searchWords } from "../../shared/text-match";
 import { TIERS, tierOf } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
@@ -100,9 +101,9 @@ const PAGES_I18N: Dict<{ href: string; title: string; detail: string; keywords: 
       href: "/planner",
       title: "省钱计算器",
       detail: "选几款 App 和能用的地区，算最便宜的组合",
-      keywords: ["省钱", "计算", "组合", "决策", "最便宜", "planner"],
+      keywords: ["省钱", "计算", "组合", "决策", "最便宜", "一个账户", "溢价", "汇损", "planner"],
     },
-    { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "changes"] },
+    { href: "/changes", title: "价格动态", detail: "各地区订阅调价记录", keywords: ["调价", "涨价", "降价", "提醒", "订阅", "RSS", "changes"] },
     { href: "/regions", title: "按地区", detail: "各地区 App Store 价格", keywords: ["地区", "国家", "regions"] },
     { href: "/guide", title: "购买教程", detail: "跨区订阅需要的账户、付款方式与礼品卡", keywords: ["教程", "怎么买", "购买", "礼品卡", "付款", "支付", "账户", "Apple ID", "换区", "guide"] },
     {
@@ -130,9 +131,9 @@ const PAGES_I18N: Dict<{ href: string; title: string; detail: string; keywords: 
       href: "/planner",
       title: "Savings planner",
       detail: "Pick apps and the regions you can use; find the cheapest set",
-      keywords: ["save", "calculator", "cheapest", "combination", "planner"],
+      keywords: ["save", "calculator", "cheapest", "combination", "one account", "premium", "planner"],
     },
-    { href: "/changes", title: "Price changes", detail: "Recorded subscription price changes", keywords: ["price change", "increase", "cut", "changes"] },
+    { href: "/changes", title: "Price changes", detail: "Recorded subscription price changes", keywords: ["price change", "increase", "cut", "alert", "RSS", "feed", "changes"] },
     { href: "/regions", title: "By region", detail: "App Store prices in each region", keywords: ["region", "country", "regions"] },
     { href: "/guide", title: "How to buy", detail: "Account, payment methods and gift cards for another region", keywords: ["guide", "how to", "buy", "gift card", "payment", "account", "Apple ID", "change region"] },
     {
@@ -174,8 +175,17 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
   const results = React.useMemo(() => {
     const match = (...fields: string[]) => matchText(text, ...fields);
     const out: Result[] = [];
-    for (const app of apps.data?.apps ?? [])
-      if (match(app.name, app.provider, app.id))
+    // "chatgtp" finds ChatGPT, but only when nothing is spelled that way.
+    const words = searchWords(text);
+    const list = apps.data?.apps ?? [];
+    const aliases = (id: string) => APP_ALIASES[id] ?? [];
+    const exact = (app: (typeof list)[number]) => match(app.name, app.provider, app.id, ...aliases(app.id));
+    const guess =
+      words.length === 1 && !list.some((app) => exact(app) || app.plans.some((p) => match(p.label)))
+        ? new Set(list.filter((app) => [app.id, ...app.name.split(" ")].some((n) => misspelt(words[0], n))).map((a) => a.id))
+        : new Set<string>();
+    for (const app of list)
+      if (exact(app) || guess.has(app.id))
         out.push({
           href: `/apps/${app.id}`,
           title: app.name,
@@ -184,7 +194,8 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           icon: APP_BRAND[app.id],
         });
     for (const tier of TIERS)
-      if (match(tierLabel(tier, LANG), tier.id, ...t.tierWords))
+      // Whole words, so the currency "TRY" does not find the "entry" tier.
+      if (words.every((w) => [tierLabel(tier, LANG), tier.id, ...t.tierWords].some((n) => nameMatches(n.toLowerCase(), w))))
         out.push({
           href: `/tiers/${tier.id}`,
           title: t.tierTitle(tierLabel(tier, LANG)),
@@ -195,7 +206,7 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
       const plans: Result[] = [];
       for (const app of apps.data?.apps ?? [])
         for (const plan of app.plans)
-          if (match(planName(plan), plan.label, app.name, app.provider, tierName(app.id, plan.id)))
+          if (match(planName(plan), plan.label, app.name, app.provider, tierName(app.id, plan.id), ...aliases(app.id)))
             plans.push({
               href: `/apps/${app.id}/${plan.id}`,
               title: planName(plan),
@@ -216,13 +227,12 @@ function SearchPanel({ onDone }: { onDone: () => void }) {
           })),
       );
       // An app and a region together ("ChatGPT 土耳其"): that region's page, with the app's featured price.
-      const words = searchWords(text);
       const pairs: Result[] = [];
       for (const region of words.length > 1 ? (regions.data?.regions ?? []) : []) {
         const rest = words.filter((word) => !matchRegion(word, region));
         if (!rest.length || rest.length === words.length) continue;
         for (const app of apps.data?.apps ?? []) {
-          if (!matchText(rest.join(" "), app.name, app.provider, app.id)) continue;
+          if (!matchText(rest.join(" "), app.name, app.provider, app.id, ...aliases(app.id))) continue;
           const board = app.featured;
           const price = board?.prices.find((p) => p.code === region.code);
           const reason = board?.excluded.find((e) => e.code === region.code)?.reason;

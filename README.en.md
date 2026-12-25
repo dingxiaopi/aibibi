@@ -46,6 +46,8 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
 - **Region price map**: `/map` is a tile map (one equal square per region, grouped roughly by continent, with no borders or coastlines) coloured by each region's price against the US for one plan; switch apps and plans, hover or tap for the local price, conversions and observation time. Regions where the app is not offered or the price is missing are styled apart.
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
 - **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
+- **Savings planner**: `/planner` finds each app's cheapest region; since an Apple Account belongs to one region, it also lists the three cheapest regions for buying everything with one account, and can add your own premium and exchange loss.
+- **Search**: press `/`; product aliases, nicknames of regions, currency names and common misspellings all work.
 - **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change; `?app=claude` narrows it to one app and `?dir=down` to cuts.
 - **Share cards (OG images)**: plan, app and tier pages preview in social apps with a card drawn by the Worker: cheapest region, price, comparison with the US, observation time and site name; it follows the price snapshot and is edge-cached.
 - **Open data**: `/developers` documents the read-only JSON endpoints and terms of use, with CSV downloads (all prices, per plan, per region) and an embeddable price table.

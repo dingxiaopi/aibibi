@@ -137,9 +137,22 @@ const APP_COUNT = APP_NAMES.split("、").length;
 export const appNames = (lang: Lang) => listJoin(APP_NAMES.split("、"), lang);
 const leadingAppsEn = (count: number) => APP_NAMES.split("、").slice(0, count).join(", ");
 
+/** The newest day a price of this plan was read, when none is recent enough to compare. */
+export function lastSeenDay(board: PlanBoard, lang: Lang) {
+  if (board.lowest) return null;
+  const times = board.excluded.flatMap((e) => (e.last_price && e.observed_at ? [e.observed_at] : []));
+  if (!times.length) return null;
+  return formatTime(times.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)), lang).slice(0, 10);
+}
+
 export function boardSummary(board: PlanBoard, lang: Lang = "zh") {
   const { lowest, highest, us } = board;
   const name = planName(board.plan, lang);
+  const seen = lastSeenDay(board, lang);
+  if (seen)
+    return lang === "en"
+      ? `${name} App Store prices were last observed on ${seen} and are too old to rank. The local list prices seen then are listed by region.`
+      : `${name} 各地区 App Store 价格最后看到于 ${seen}，已经过期，暂停排行；按地区列出当时的当地标价。`;
   if (lang === "en") {
     if (!lowest) return `${name} has no comparable App Store price yet.`;
     const parts = [

@@ -34,6 +34,18 @@ python3 -m collector.official_prices --apps chatgpt --regions us,ph --dry-run
 底层 CLI 允许保留失败页面，因此退出码不能单独证明本轮采集覆盖率。
 需要覆盖率检查时使用下面的 Actions 入口。
 
+## 什么时候该采集
+
+```sh
+# 列出每款应用的价格什么时候退出排行；有过期或两天内到期的应用时退出码为 1
+python3 -m collector.freshness
+# 检查线上网站（只读公开接口），提前三天提醒
+python3 -m collector.freshness --url https://example.com --days 3
+```
+
+它不访问 App Store，也不修改任何文件，最后一行给出需要采集的应用对应的命令。
+线上版本需要包含 `/api/apps` 的 `observed_at` 字段。数据健康页的「排行有效至」是每款应用最早一条价格的到期时间。
+
 ## GitHub 采集
 
 将 [`ops/github-actions/official-prices.yml`](../ops/github-actions/official-prices.yml)

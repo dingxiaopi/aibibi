@@ -413,7 +413,11 @@ function appPage(
     initial,
     missing: false,
     history: { app: appId, plan: board.plan.id },
-    jsonLd: [breadcrumbLd(origin, crumbs, lang), appLd(origin, detail, board, crumbs[crumbs.length - 1].path, lang)],
+    jsonLd: [
+      breadcrumbLd(origin, crumbs, lang),
+      // An app without a single offer is not valid structured data.
+      ...(board.prices.length ? [appLd(origin, detail, board, crumbs[crumbs.length - 1].path, lang)] : []),
+    ],
   };
 }
 

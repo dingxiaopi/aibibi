@@ -1371,3 +1371,16 @@ button.mobile-plan { display: none; }
 .plan-matrix-card dd time { color: var(--muted); font-size: 11px; }
 
 .price-cards-more { width: 100%; margin-top: 10px; }
+.store-toolbar [role="group"] { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* Beside the sidebar the content is narrower than the window. */
+@media (min-width: 721px) and (max-width: 1180px) {
+  .tier-cheapest li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.6fr) 92px minmax(0, 1fr) minmax(0, 0.8fr) 98px; }
+}
+.store-excluded dd { min-width: 0; }
+/* The chart is measured after its first paint; until then it must not widen the page. */
+.store-trend-plot svg { display: block; max-width: 100%; }
+@media (max-width: 640px) {
+  .store-excluded dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .store-excluded dd { margin-bottom: 8px; }
+  .store-last-prices { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
+}

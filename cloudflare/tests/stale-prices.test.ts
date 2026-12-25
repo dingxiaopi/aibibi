@@ -53,3 +53,14 @@ test("the server-rendered plan page lists the last observed prices when nothing 
   assert.doesNotMatch(html(stale), /<th>排名<\/th>/);
   assert.doesNotMatch(html(fresh), /最后一次采集到的当地标价/);
 });
+
+test("a page without comparable prices describes itself truthfully and offers nothing to search engines", () => {
+  const page = (now: number, lang: "zh" | "en" = "zh") =>
+    buildPage(data, "/apps/chatgpt/plus-month", now, "https://example.test", undefined, lang);
+  assert.match(page(stale).description, /最后看到于 \d{4}-\d\d-\d\d，已经过期/);
+  assert.match(page(stale, "en").description, /last observed on .* too old to rank/);
+  assert.match(page(fresh).description, /最低是/);
+  const types = (now: number) => page(now).jsonLd.map((x) => x["@type"]);
+  assert.deepEqual(types(stale), ["BreadcrumbList"]);
+  assert.deepEqual(types(fresh), ["BreadcrumbList", "SoftwareApplication"]);
+});

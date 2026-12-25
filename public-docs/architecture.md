@@ -83,8 +83,9 @@ cheapest region: at least 10% and CNY 600 a year is "worth considering", at leas
 switching" (monthly plans count twelve months). Only comparable list prices are
 used. Gift card premiums and exchange losses are unknown, so the page shows the
 margin at which the saving disappears instead of assuming a cost, and says when a
-list price excludes tax. The home summary and server-rendered text compare monthly
-plans with the US; cards and plan pages follow the reader's comparison region.
+list price excludes tax. Server-rendered text compares
+with the US; in the browser the home summary, cards, plan and region pages follow the
+reader's comparison region.
 
 `shared/real-cost.ts` applies a premium the reader types on the plan page (kept in
 this browser only, 0 by default, never suggested) to one region's list price and
@@ -133,6 +134,11 @@ yearly prices only. Apps without a plan in the tier and period, or without a
 comparable price in the chosen regions, are listed with the reason and left out of
 the totals; savings against the US cover only apps that also have a US price.
 Every price keeps its observation time and App Store source link.
+
+An Apple Account belongs to one region, so `singleRegions` also totals every counted
+app in each region that has a comparable price for all of them. `plannerExtra` adds
+the reader's own premium (shared with the plan pages, kept in the browser, not in the
+link) to everything bought outside the US.
 
 The whole state lives in the query string
 (`/planner?tier=top&period=year&apps=chatgpt:pro200-month,claude&regions=tr,ng`),
@@ -232,8 +238,10 @@ An open tab asks for new data at most every five minutes, matching the edge cach
 
 `shared/text-match.ts` is used by the site search and every region filter: each word
 must match, in any order, and regions are found by Chinese or English name, code or
-currency in both languages. An app and a region together (`ChatGPT 土耳其`) lead to
-that region's page. The app page keeps its view in `?view=history|plans` and
+currency in both languages. `shared/search-words.ts` adds aliases, nicknames and currency
+names, and one-slip misspellings of app names when nothing else matches. An app and a region together (`ChatGPT 土耳其`) lead to
+that region's page. The app page keeps its view in `?view=history|plans`,
+the ranking filters in `?area=` and `?gift=1`, the tier page its billing in `?period=`, and
 `/changes` keeps its filters in `?dir=` and `?app=`; canonical URLs leave them out.
 
 ## Pages and URLs
