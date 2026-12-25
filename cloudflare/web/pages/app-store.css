@@ -1369,3 +1369,5 @@ button.mobile-plan { display: none; }
 .plan-matrix-card dd b { font-size: 15px; }
 .plan-matrix-card [data-mark="lowest"] dd b { color: var(--official-good); }
 .plan-matrix-card dd time { color: var(--muted); font-size: 11px; }
+
+.price-cards-more { width: 100%; margin-top: 10px; }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appsResponse, type Snapshot } from "../shared/app-prices";
+import { appsResponse, regionDetail, type Snapshot } from "../shared/app-prices";
 import bundled from "../shared/official-prices.json";
 import { homeVerdictText, homeVerdicts, verdict, verdictCaveat, verdictPlanName, verdictText } from "../shared/verdict";
 
@@ -53,4 +53,22 @@ test("the home summary judges every monthly plan with a US price once, biggest s
   assert.match(homeVerdictText([], "en").intro, /none of 0/);
   assert.doesNotMatch(verdictPlanName(rows[0].plan, "zh"), /月付/);
   assert.doesNotMatch(verdictPlanName(rows[0].plan, "en"), /monthly/i);
+});
+
+test("the home summary can be judged against another region, naming it", () => {
+  const data = bundled as unknown as Snapshot;
+  const now = Date.parse(data.collected_at);
+  const list = appsResponse(data, now);
+  const jp = new Map(
+    regionDetail(data, "jp", now)!.apps.flatMap((a) => a.plans.map((p) => [`${a.app.id}/${p.plan.id}`, p.price] as const)),
+  );
+  const rows = homeVerdicts(list, (app, plan) => jp.get(`${app}/${plan.id}`));
+  assert.ok(rows.length > 10);
+  for (const r of rows) {
+    const base = jp.get(`${r.app.id}/${r.plan.id}`)!;
+    assert.equal(r.verdict.saved.cny, Math.round((base.cny - r.lowest.cny) * 100) / 100);
+  }
+  assert.match(homeVerdictText(rows, "zh", "日本").intro, /和日本标价相比/);
+  assert.match(homeVerdictText(rows, "en", "Japan").intro, /^Against Japan list prices/);
+  assert.match(homeVerdictText(rows, "zh").intro, /和美区标价相比/);
 });

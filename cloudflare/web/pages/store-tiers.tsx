@@ -10,6 +10,7 @@ import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { RegionPicker } from "@/components/region-picker";
+import { useQueryParam } from "../lib/use-query-param";
 import { usePreference } from "../lib/use-preference";
 import { CurrencyToggle, TaxNote, YearlySaving, converted } from "@/components/app-prices";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -104,7 +105,14 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
   const { data, error, retry } = useApi<TierResponse>(`/api/tiers/${tier}`);
   const [currency, setCurrency] = useCurrency();
   const [code, setCode] = usePreference("bijia-region", "us");
-  const [chosen, setPeriod] = usePreference("bijia-tier-period", "month");
+  const [remembered, remember] = usePreference("bijia-tier-period", "month");
+  // The address wins, so a shared link shows what was shared; otherwise the last choice.
+  const [shared, share] = useQueryParam<"auto" | Period>("period", "auto", ["month", "year"]);
+  const chosen = shared === "auto" ? remembered : shared;
+  const setPeriod = (next: string) => {
+    remember(next);
+    share(next as Period);
+  };
   const narrow = useNarrow();
   usePageMeta(data ? tierMeta(data, LANG) : null);
   if (!data)
@@ -143,7 +151,7 @@ export function StoreTiers({ tier: requested }: { tier?: string }) {
       </div>
       <nav className="tier-tabs" aria-label={t.tiers}>
         {data.tiers.map((x) => (
-          <Link key={x.id} href={`/tiers/${x.id}`} aria-current={x.id === data.tier.id ? "page" : undefined}>
+          <Link key={x.id} href={`/tiers/${x.id}${shared === "auto" ? "" : `?period=${shared}`}`} aria-current={x.id === data.tier.id ? "page" : undefined}>
             <Layers size={15} aria-hidden="true" />
             {tierLabel(x, LANG)}
           </Link>

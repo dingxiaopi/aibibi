@@ -172,3 +172,6 @@
       "time time";
   }
 }
+
+/* Two time columns: let them wrap rather than push the table off the page. */
+.health-table td:has(time) { min-width: 104px; white-space: normal; }

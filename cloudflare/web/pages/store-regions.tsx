@@ -1,10 +1,10 @@
 import { AREAS } from "../../shared/app-prices";
 import { appNames, regionMeta, regionsMeta } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
-import { SITE_NAME, LANG, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { SITE_NAME, LANG, LIST_SEP, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import { AREA_LABELS, RegionPicker } from "@/components/region-picker";
 import { usePreference } from "../lib/use-preference";
-import type { RankedPrice, RegionDetailResponse } from "../../shared/app-prices";
+import { priceKey, pricesOf } from "../lib/region-prices";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
@@ -53,6 +53,8 @@ const zh = {
   rank: (rank: number, total: number) => `第 ${rank} / ${total}`,
   last: (price: string, at: string) => `最后看到 ${price}（${at}）`,
   against: (region: string) => `相对${region}`,
+  between: (from: string, to: string) => `${from} 至 ${to}（各应用采集时间不同）`,
+  deals: "差得最多的：",
   compared: (region: string, cheaper: number, total: number) =>
     total ? `${total} 个套餐两地都有价格，这里有 ${cheaper} 个比${region}便宜。` : `和${region}没有可以对比的套餐。`,
 };
@@ -83,6 +85,8 @@ const en: typeof zh = {
   rank: (rank: number, total: number) => `${rank} of ${total}`,
   last: (price: string, at: string) => ` · last seen ${price} (${at})`,
   against: (region: string) => `vs ${region}`,
+  between: (from: string, to: string) => `${from} to ${to} (apps are collected separately)`,
+  deals: " Biggest gaps: ",
   compared: (region: string, cheaper: number, total: number) =>
     total ? `${total} plans have a price in both regions; ${cheaper} of them ${cheaper === 1 ? "is" : "are"} cheaper here (compared with ${region}).` : `No plan can be compared with ${region}.`,
 };
@@ -137,15 +141,6 @@ export function StoreRegions() {
   );
 }
 
-const priceKey = (app: string, plan: string) => `${app}/${plan}`;
-/** One region's comparable prices by app and plan. */
-const pricesOf = (detail: RegionDetailResponse | null) =>
-  new Map<string, RankedPrice>(
-    (detail?.apps ?? []).flatMap(({ app, plans }) =>
-      plans.flatMap(({ plan, price }) => (price ? [[priceKey(app.id, plan.id), price] as const] : [])),
-    ),
-  );
-
 export function StoreRegion({ code }: { code: string }) {
   const t = useText(TEXT);
   const { data, error, retry } = useRegionDetail(code);
@@ -171,6 +166,23 @@ export function StoreRegion({ code }: { code: string }) {
   const basePrices = pricesOf(baseCode !== code ? reference.data : null);
   const here = [...pricesOf(data)].filter(([key]) => basePrices.has(key));
   const cheaper = here.filter(([key, price]) => price.cny < basePrices.get(key)!.cny).length;
+  // The plans with the biggest percentage gap, when it is large enough to mention.
+  const deals = data.apps
+    .flatMap(({ app, plans }) =>
+      plans.flatMap(({ plan, price }) => {
+        const base = basePrices.get(priceKey(app.id, plan.id));
+        const pct = price && base ? Math.round((1 - price.cny / base.cny) * 100) : 0;
+        return pct >= 5 ? [{ app, plan, pct }] : [];
+      }),
+    )
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 3);
+  // Apps can be collected on different days; the page says so instead of using the snapshot's time.
+  const seen = data.apps
+    .flatMap(({ plans }) => plans.flatMap(({ price, last }) => price?.observed_at ?? last?.observed_at ?? []))
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  const [first, latest] = [seen[0] ?? data.collected_at, seen[seen.length - 1] ?? data.collected_at].map(beijingTime);
+  const observed = first.slice(0, 10) === latest.slice(0, 10) ? latest : t.between(first.slice(0, 10), latest.slice(0, 10));
   const lastSeen = (last: { display_price: string; observed_at: string } | null) =>
     last && <> {t.last(last.display_price, beijingTime(last.observed_at))}</>;
   return (
@@ -191,7 +203,7 @@ export function StoreRegion({ code }: { code: string }) {
           )}
           {t.regionTitle(region.name)}
         </h1>
-        <p>{t.meta(region.currency, region.area ? AREA_LABELS[region.area] : "", beijingTime(data.collected_at))}</p>
+        <p>{t.meta(region.currency, region.area ? AREA_LABELS[region.area] : "", observed)}</p>
         {region.tax && (
           <p className="store-tax-notice">
             {t.tax(region.name, region.tax.note, taxRange(region.tax))}
@@ -212,7 +224,21 @@ export function StoreRegion({ code }: { code: string }) {
           )}
           <CurrencyToggle value={currency} onChange={setCurrency} />
         </div>
-        {reference.data && baseCode !== code && <p>{t.compared(reference.data.region.name, cheaper, here.length)}</p>}
+        {reference.data && baseCode !== code && (
+          <p>
+            {t.compared(reference.data.region.name, cheaper, here.length)}
+            {deals.length > 0 && t.deals}
+            {deals.map(({ app, plan, pct }, i) => (
+              <span key={`${app.id}/${plan.id}`}>
+                {i > 0 && LIST_SEP}
+                <Link href={`/apps/${app.id}/${plan.id}`} className="store-link">
+                  {planName(plan)}
+                </Link>{" "}
+                -{pct}%
+              </span>
+            ))}
+          </p>
+        )}
       </div>
       {data.apps.map(({ app, status, store_url, plans }) => (
         <section className="store-panel" key={app.id}>

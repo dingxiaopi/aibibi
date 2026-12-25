@@ -30,6 +30,7 @@ const zh = {
   against: (region: string) => `相对${region}标价`,
   base: "基准",
   noRegions: "没有符合条件的地区。",
+  showAll: (n: number) => `显示全部 ${n} 个地区`,
   shown: (total: number, shown: number) => `共 ${total} 个地区，显示 ${shown} 个`,
   details: (region: string, price: string) => `${region} ${price} 价格详情`,
   changeTitle: (at: string, from: string, to: string) => `${at} 调价：${from} → ${to}`,
@@ -67,6 +68,7 @@ const en: typeof zh = {
   against: (region: string) => `against the ${region} list price`,
   base: "baseline",
   noRegions: "No region matches.",
+  showAll: (n: number) => `Show all ${n} regions`,
   shown: (total: number, shown: number) => `${shown} of ${total} regions`,
   details: (region: string, price: string) => `${region} ${price} price details`,
   changeTitle: (at: string, from: string, to: string) => `Price changed ${at}: ${from} → ${to}`,
@@ -246,6 +248,9 @@ export function Difference({ price, base }: { price: RankedPrice; base?: RankedP
   );
 }
 
+/** Cards shown on a phone before "show all". */
+const CARDS = 10;
+
 /** Cheapest first. Bars are relative to the most expensive region; colour marks the lowest and highest tier. */
 export function PriceRanking({
   prices,
@@ -272,7 +277,11 @@ export function PriceRanking({
   const changeDetail = selected ? changes?.get(selected) : undefined;
   const narrow = useNarrow();
   const max = Math.max(...prices.map((p) => (currency === "USD" ? p.usd : p.cny)), 1);
+  const [all, setAll] = React.useState(false);
   if (!prices.length) return <p className="store-empty">{t.noRegions}</p>;
+  // Dozens of cards bury the rest of the page on a phone; the comparison region always stays in view.
+  const folded = narrow && !all && prices.length > CARDS + 3;
+  const cards = folded ? prices.filter((p, i) => i < CARDS || p.code === base?.code) : prices;
   const open = (code: string) => {
     setSelected(code);
     dialog.current?.showModal();
@@ -280,8 +289,9 @@ export function PriceRanking({
   return (
     <>
       {narrow ? (
-        <ol className="price-cards" aria-label={t.shown(total, prices.length)}>
-          {prices.map((price) => {
+        <>
+        <ol className="price-cards" aria-label={t.shown(total, cards.length)}>
+          {cards.map((price) => {
             const change = changes?.get(price.code);
             return (
               <li key={price.code}>
@@ -330,6 +340,12 @@ export function PriceRanking({
             );
           })}
         </ol>
+        {folded && (
+          <Button variant="outline" className="price-cards-more" onClick={() => setAll(true)}>
+            {t.showAll(prices.length)}
+          </Button>
+        )}
+        </>
       ) : (
       <ol className="store-ranking" aria-label={t.shown(total, prices.length)}>
         {prices.map((price) => {

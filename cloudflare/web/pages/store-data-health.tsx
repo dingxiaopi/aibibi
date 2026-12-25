@@ -44,6 +44,8 @@ const zh = {
   apps: "各 App 采集状态",
   appsCaption: "按「套餐 × 地区」计数；最近检查是该 App 任一地区页面最近一次被读取的时间。",
   lastCheck: "最近检查",
+  expires: "排行有效至",
+  nonePriced: "没有可比价格",
   issues: "缺价、待核对与采集失败明细",
   items: (n: number) => `${n} 项`,
   kind: "情况",
@@ -79,6 +81,8 @@ const en: typeof zh = {
   apps: "Collection status by app",
   appsCaption: "Counted per plan × region; the last check is when any region page of the app was last read.",
   lastCheck: "Last check",
+  expires: "Ranked until",
+  nonePriced: "No comparable price",
   issues: "Missing, unverified and failed prices in detail",
   items: (n: number) => `${n} ${n === 1 ? "item" : "items"}`,
   kind: "Status",
@@ -188,6 +192,7 @@ export function StoreDataHealth() {
                   <th key={k}>{KIND_NAMES[k]}</th>
                 ))}
                 <th>{t.lastCheck}</th>
+                <th>{t.expires}</th>
               </tr>
             </thead>
             <tbody>
@@ -203,6 +208,7 @@ export function StoreDataHealth() {
                   <td>
                     <Time at={a.checked_at} />
                   </td>
+                  <td>{a.expires_at ? <Time at={a.expires_at} /> : <span className="store-none">{t.nonePriced}</span>}</td>
                 </tr>
               ))}
             </tbody>

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { workerScript } from "./helpers/worker";
 import type { Snapshot } from "../shared/app-prices";
+import bundled from "../shared/official-prices.json";
 import {
   failureReason,
   healthMeta,
@@ -193,4 +194,16 @@ test("the data health API and server-rendered page describe the stored snapshot"
   assert.equal(initial["/api/data-health"].total, res.total);
   assert.match(await (await mf.dispatchFetch(`${ORIGIN}/about`)).text(), /<a href="\/data-health">数据健康<\/a>/);
   assert.equal((await mf.dispatchFetch(`${ORIGIN}/data-health/x`)).status, 404);
+});
+
+test("each app says when its first price leaves the rankings", () => {
+  const data = structuredClone(bundled) as unknown as Snapshot;
+  const at = Date.parse(data.collected_at);
+  for (const p of data.prices) p.observed_at = data.collected_at;
+  const early = data.prices.find((p) => p.app === "claude" && p.status === "ok")!;
+  early.observed_at = new Date(at - 2 * 86_400_000).toISOString();
+  const find = (now: number, id: string) => healthResponse(data, now).apps.find((a) => a.app.id === id)!.expires_at;
+  assert.equal(find(at, "claude"), new Date(at + 5 * 86_400_000).toISOString());
+  assert.equal(find(at, "gemini"), new Date(at + 7 * 86_400_000).toISOString());
+  assert.equal(find(at + 8 * 86_400_000, "gemini"), null);
 });

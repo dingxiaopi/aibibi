@@ -1,5 +1,7 @@
+import * as React from "react";
 import { ArrowRight } from "lucide-react";
-import type { AppsResponse, PlanBoard, RankedPrice } from "../../shared/app-prices";
+import { priceKey, pricesOf } from "../lib/region-prices";
+import type { AppsResponse, PlanBoard, RankedPrice, RegionDetailResponse } from "../../shared/app-prices";
 import type { Dict } from "../../shared/i18n";
 import {
   REGION_CHANGE_STEPS,
@@ -19,10 +21,15 @@ import { LANG, LIST_SEP, useText } from "../lib/i18n";
 import { APP_BRAND, type Currency } from "../lib/app-store";
 import { BrandIcon } from "@/components/brand-icon";
 import { Link } from "@/components/link";
+import { Button } from "@/components/ui/button";
 import { StoreLink, converted } from "@/components/app-prices";
 import "./verdict.css";
 
+/** Plans listed before "show more", biggest saving first. */
+const WORTH_SHOWN = 6;
+
 const zh = {
+  more: (n: number) => `显示其余 ${n} 个`,
   maybe: "已有该区账户再考虑：",
   no: "不建议为它换区：",
   foot: "只按标价计算，没算礼品卡溢价和汇损。",
@@ -32,6 +39,7 @@ const zh = {
   guide: "购买教程",
 };
 const en: typeof zh = {
+  more: (n: number) => `Show ${n} more`,
   maybe: "Only if you already have an account there: ",
   no: "Not worth changing region for: ",
   foot: "From list prices only; gift card premiums and exchange losses are not included. ",
@@ -50,12 +58,25 @@ export function WorthBadge({ worth }: { worth: Worth }) {
   );
 }
 
-/** Home page answer: which monthly plans are worth buying in another region, against the US. */
-export function HomeVerdict({ data, currency }: { data: AppsResponse; currency: Currency }) {
+/**
+ * Home page answer: which monthly plans are worth buying in another region. Against
+ * the US unless another region's prices are given.
+ */
+export function HomeVerdict({
+  data,
+  currency,
+  base,
+}: {
+  data: AppsResponse;
+  currency: Currency;
+  base?: RegionDetailResponse | null;
+}) {
   const t = useText(TEXT);
-  const rows = homeVerdicts(data);
+  const prices = base && pricesOf(base);
+  const [all, setAll] = React.useState(false);
+  const rows = homeVerdicts(data, prices ? (app, plan) => prices.get(priceKey(app, plan.id)) : undefined);
   if (!rows.length) return null;
-  const { title, intro } = homeVerdictText(rows, LANG);
+  const { title, intro } = homeVerdictText(rows, LANG, base?.region.name);
   const worth = rows.filter((r) => r.verdict.worth === "worth");
   const names = (levels: Worth[]) =>
     rows
@@ -74,7 +95,7 @@ export function HomeVerdict({ data, currency }: { data: AppsResponse; currency: 
       <p>{intro}</p>
       {worth.length > 0 && (
         <ul>
-          {worth.map(({ app, plan, lowest, verdict: v }) => (
+          {(all ? worth : worth.slice(0, WORTH_SHOWN)).map(({ app, plan, lowest, verdict: v }) => (
             <li key={`${app.id}/${plan.id}`}>
               <Link href={`/apps/${app.id}/${plan.id}`}>
                 <BrandIcon category={APP_BRAND[app.id]} size={20} />
@@ -91,6 +112,11 @@ export function HomeVerdict({ data, currency }: { data: AppsResponse; currency: 
             </li>
           ))}
         </ul>
+      )}
+      {!all && worth.length > WORTH_SHOWN && (
+        <Button variant="outline" size="sm" onClick={() => setAll(true)}>
+          {t.more(worth.length - WORTH_SHOWN)}
+        </Button>
       )}
       {maybe.length > 0 && (
         <p className="home-verdict-rest">

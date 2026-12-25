@@ -7,7 +7,9 @@ import {
   parsePlannerQuery,
   plannerMeta,
   plannerQuery,
+  plannerExtra,
   plannerResult,
+  singleRegions,
   statusText,
 } from "../shared/planner";
 import bundled from "../shared/official-prices.json";
@@ -191,4 +193,26 @@ test("the bundled snapshot gives every default app a price and the description n
   assert.match(meta.title, /省钱计算器/);
   assert.match(meta.description, /一年约 ¥/);
   assert.doesNotMatch(plannerMeta(null).description, /undefined/);
+});
+
+test("one account: only regions with a price for every counted app, cheapest total first", () => {
+  const run = (query: string) => singleRegions(main(), plannerResult(main(), parsePlannerQuery(query)));
+  // Nigeria is ChatGPT's cheapest region but does not offer Claude.
+  assert.deepEqual(run("apps=chatgpt,claude").map((r) => [r.region.code, r.year.cny]), [
+    ["tr", (90 + 80) * 12],
+    ["us", (140 + 145) * 12],
+  ]);
+  assert.deepEqual(run("apps=chatgpt,claude&regions=us,ng").map((r) => r.region.code), ["us"], "only among the chosen regions");
+  assert.deepEqual(run("apps=gemini,perplexity"), [], "no region has both");
+  assert.deepEqual(run("apps=chatgpt"), [], "one app needs one region anyway");
+});
+
+test("the reader's premium applies outside the US only and names apps that stop paying off", () => {
+  const result = plannerResult(main(), parsePlannerQuery("apps=chatgpt,claude,perplexity,gemini"));
+  assert.deepEqual(plannerExtra(result, 0).year, result.totals.year);
+  assert.deepEqual(plannerExtra(result, 0).saving, result.totals.saving_year);
+  const cost = plannerExtra(result, 100);
+  assert.equal(cost.year.cny, (60 * 2 + 80 * 2 + 70 * 2 + 150) * 12, "Perplexity is bought in the US");
+  assert.equal(cost.saving.cny, (140 - 120 + 145 - 160) * 12, "Gemini has no US price to compare with");
+  assert.deepEqual(cost.notWorth.map((a) => a.id), ["claude"]);
 });

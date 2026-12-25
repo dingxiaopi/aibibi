@@ -3,11 +3,10 @@ import { ChevronDown } from "lucide-react";
 import type { AppDetailResponse, PlanBoard, RankedPrice } from "../../shared/app-prices";
 import { money, signedPercent } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
-import { MAX_EXTRA, parseExtra, realCost, yearlyPayback } from "../../shared/real-cost";
+import { realCost, yearlyPayback } from "../../shared/real-cost";
 import { useText } from "../lib/i18n";
 import type { Currency } from "../lib/app-store";
-import { usePreference } from "../lib/use-preference";
-import { Input } from "@/components/ui/input";
+import { ExtraCostHint, ExtraCostInput, useExtraCost } from "@/components/extra-cost";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { converted } from "@/components/app-prices";
 import "./verdict.css";
@@ -15,9 +14,6 @@ import "./verdict.css";
 const zh = {
   title: "算上溢价，还省多少？",
   region: "购买地区",
-  extra: "溢价 + 汇损",
-  hint: "填你买礼品卡、换汇实际多花的百分比；本站没有这类数据，默认按 0 计算。",
-  invalid: `请填 0 到 ${MAX_EXTRA} 之间的数字，最多两位小数。`,
   paid: { month: "实际每月约", year: "实际每年约" },
   list: (price: string, extra: number) => `标价 ${price}${extra ? `，加 ${extra}%` : ""}`,
   saves: (region: string) => `比${region}一年净省`,
@@ -37,9 +33,6 @@ const zh = {
 const en: typeof zh = {
   title: "What is left after your extra costs?",
   region: "Buy in",
-  extra: "Premium + FX loss",
-  hint: "Enter the percentage you really lose on gift cards and currency exchange. This site has no such data, so it starts at 0.",
-  invalid: `Enter a number from 0 to ${MAX_EXTRA}, with at most two decimals.`,
   paid: { month: "Real cost a month, about", year: "Real cost a year, about" },
   list: (price: string, extra: number) => `list price ${price}${extra ? `, plus ${extra}%` : ""}`,
   saves: (region: string) => `Net saving a year vs ${region}`,
@@ -66,16 +59,15 @@ const localAmount = (value: number, code: string) =>
 export function RealCost({ board, base, currency }: { board: PlanBoard; base?: RankedPrice; currency: Currency }) {
   const t = useText(TEXT);
   const id = React.useId();
-  const [saved, setSaved] = usePreference("bijia-extra-cost", "0");
-  const [text, setText] = React.useState(saved === "0" ? "" : saved);
+  const premium = useExtraCost();
   // Folded so the ranking stays in reach; open for readers who have entered a premium before.
-  const [opened, setOpened] = React.useState(saved !== "0");
+  const [opened, setOpened] = React.useState(premium.entered);
   const [chosen, setChosen] = React.useState("");
   const { period } = board.plan;
   const options = board.prices.filter((p) => p.code !== base?.code);
   const target = options.find((p) => p.code === chosen) ?? options[0];
   if (!base || !target) return null;
-  const extra = parseExtra(text);
+  const { extra } = premium;
   const result = extra === null ? null : realCost(base, target, period, extra);
   const year = result ? pick(result.year, currency) : 0;
   return (
@@ -100,28 +92,9 @@ export function RealCost({ board, base, currency }: { board: PlanBoard; base?: R
             </SelectContent>
           </Select>
         </div>
-        <label>
-          <span>{t.extra}</span>
-          <span className="real-cost-input">
-            <Input
-              inputMode="decimal"
-              value={text}
-              placeholder="0"
-              aria-invalid={extra === null}
-              aria-describedby={`${id}-hint`}
-              onChange={(e) => {
-                setText(e.target.value);
-                const value = parseExtra(e.target.value);
-                if (value !== null) setSaved(String(value));
-              }}
-            />
-            %
-          </span>
-        </label>
+        <ExtraCostInput state={premium} hintId={`${id}-hint`} />
       </div>
-      <p id={`${id}-hint`} className="store-caption" role={extra === null ? "alert" : undefined}>
-        {extra === null ? t.invalid : t.hint}
-      </p>
+      <ExtraCostHint state={premium} id={`${id}-hint`} />
       {result && (
         <dl aria-live="polite">
           <div>

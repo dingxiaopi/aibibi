@@ -224,17 +224,19 @@ function RegionView({
 }) {
   const t = useText(TEXT);
   const board = data.plans.find((b) => b.plan.id === planId)!;
-  // Switching plans keeps the trend view open.
-  const planHref = (id: string) => `/apps/${data.app.id}/${id}${trend ? "?view=history" : ""}`;
   const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
-  const [area, setArea] = React.useState<Area | "all">("all");
+  const [area, setArea] = useQueryParam<Area | "all">("area", "all", ["all", ...AREAS]);
   const [query, setQuery] = React.useState("");
-  const [giftCard, setGiftCard] = React.useState(false);
+  const [gift, setGift] = useQueryParam<"0" | "1">("gift", "0", ["0", "1"]);
+  const giftCard = gift === "1";
   const [code, setCode] = usePreference("bijia-region", "us");
   const regions = [...board.prices, ...board.excluded];
   const region = regions.find((r) => r.code === code) ?? regions.find((r) => r.code === "us") ?? regions[0];
   const base = board.prices.find((r) => r.code === region?.code);
+  // Switching plans keeps the view and the filters.
+  const kept = [trend && "view=history", area !== "all" && `area=${area}`, giftCard && "gift=1"].filter(Boolean).join("&");
+  const planHref = (id: string) => `/apps/${data.app.id}/${id}${kept ? `?${kept}` : ""}`;
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
   const prices = board.prices.filter(
     (p) => (area === "all" || p.area === area) && (!giftCard || takesGiftCard(p.code)) && matchRegion(query, p),
@@ -314,7 +316,7 @@ function RegionView({
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <Toggle variant="outline" size="sm" pressed={giftCard} onPressedChange={setGiftCard} title={t.giftCardTitle}>
+                <Toggle variant="outline" size="sm" pressed={giftCard} onPressedChange={(on) => setGift(on ? "1" : "0")} title={t.giftCardTitle}>
                   {t.giftCard}
                 </Toggle>
                 <label className="store-search">

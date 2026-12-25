@@ -13,7 +13,7 @@ import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { CurrencyToggle, converted } from "@/components/app-prices";
-import { REASON_NAMES, APP_BRAND, useApps, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
+import { REASON_NAMES, APP_BRAND, useApps, useCurrency, usePageMeta, useRegionDetail, useRegions } from "../lib/app-store";
 import { HomeVerdict, WorthBadge } from "@/components/verdict";
 import { savedText, verdict } from "../../shared/verdict";
 import "./app-store.css";
@@ -75,6 +75,7 @@ export function StoreHome() {
   const [currency, setCurrency] = useCurrency();
   const [code, setCode] = usePreference("bijia-region", "us");
   const [layout, setLayout] = usePreference("bijia-layout", "cards");
+  const base = useRegionDetail(code);
   const options = regions.data?.regions ?? [];
   const region = options.find((r) => r.code === code) ?? options.find((r) => r.code === "us") ?? options[0];
   usePageMeta(homeMeta(data, LANG));
@@ -90,7 +91,6 @@ export function StoreHome() {
         <h1>{t.title}</h1>
         <p>{t.intro(data.apps.length, data.regions, data.stale_days)}</p>
       </div>
-      <HomeVerdict data={data} currency={currency} />
       <div className="store-toolbar home-controls">
         {region && <RegionPicker regions={options} code={region.code} onChange={setCode} />}
         <CurrencyToggle value={currency} onChange={setCurrency} />
@@ -111,13 +111,14 @@ export function StoreHome() {
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
+      <HomeVerdict data={data} currency={currency} base={code === "us" ? null : base.data} />
       <div className="store-apps" data-layout={layout}>
         {data.apps.map((app) => {
           const board = app.featured;
           const lowest = board?.lowest;
-          const base = board?.prices.find((r) => r.code === (region?.code ?? code));
+          const own = board?.prices.find((r) => r.code === (region?.code ?? code));
           const missing = board?.excluded.find((r) => r.code === (region?.code ?? code));
-          const worth = board ? verdict(base, lowest, board.plan.period) : null;
+          const worth = board ? verdict(own, lowest, board.plan.period) : null;
           return (
             <article className="store-app-card" key={app.id}>
               <header>
@@ -141,11 +142,11 @@ export function StoreHome() {
                     </small>
                   </div>
                   <div>
-                    <span>{t.listPrice(base?.name ?? missing?.name ?? region?.name ?? "")}</span>
-                    <strong>{base ? converted(base, currency) : "—"}</strong>
+                    <span>{t.listPrice(own?.name ?? missing?.name ?? region?.name ?? "")}</span>
+                    <strong>{own ? converted(own, currency) : "—"}</strong>
                     <small>
-                      {base
-                        ? base.display_price + (base.tax ? t.exclTax : "")
+                      {own
+                        ? own.display_price + (own.tax ? t.exclTax : "")
                         : missing
                           ? REASON_NAMES[missing.reason]
                           : t.noPrice}
