@@ -465,6 +465,8 @@ function OneAccount({
   const us = options.find((o) => o.region.code === "us");
   const amount = (v: { cny: number; usd: number }) => money(pick(v, currency), currency);
   const top = mix.size > 1 ? options.slice(0, 3) : options.slice(1, 4);
+  // Everything is already cheapest in one region and there is no other to name.
+  if (mix.size < 2 && !top.length) return null;
   return (
     <section className="planner-panel">
       <h2>{t.oneTitle}</h2>
@@ -512,6 +514,8 @@ function WithPremium({ result, currency }: { result: PlannerResult; currency: Cu
   const premium = useExtraCost();
   if (!result.lines.some((l) => l.best && l.best.code !== "us")) return null;
   const cost = premium.extra ? plannerExtra(result, premium.extra) : null;
+  // Buying in the US is no advice for a reader who said they cannot.
+  const usAllowed = !result.regions.length || result.regions.includes("us");
   const saving = cost ? pick(cost.saving, currency) : 0;
   return (
     <section className="planner-panel">
@@ -528,7 +532,7 @@ function WithPremium({ result, currency }: { result: PlannerResult; currency: Cu
               {t.premiumSaving(saving < 0, money(Math.abs(saving), currency))}
             </b>
           )}
-          {cost.notWorth.length > 0 && t.premiumNot(cost.notWorth.map((a) => a.name).join(LIST_SEP), money(pick(cost.mixed, currency), currency))}
+          {cost.notWorth.length > 0 && usAllowed && t.premiumNot(cost.notWorth.map((a) => a.name).join(LIST_SEP), money(pick(cost.mixed, currency), currency))}
         </p>
       )}
     </section>
