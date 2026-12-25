@@ -27,6 +27,7 @@ const zh = {
     `<p>最近一次采集：${at}。共 ${total} 个「套餐 × 地区」，${ok} 个有可比价格，${unavailable} 个是 App Store 明确未上架。</p>`,
   appsHeading: "各 App 采集状态",
   lastCheck: "最近检查",
+  expires: "排行有效至",
   regionsHeading: "有问题的地区",
   region: "地区",
   issuesHeading: "缺价、待核对与采集失败明细",
@@ -42,6 +43,7 @@ const en: typeof zh = {
     `<p>Last collection: ${at}. Of ${total} plan × region slots, ${ok} have a comparable price and ${unavailable} are explicitly not offered in the App Store.</p>`,
   appsHeading: "Collection status by app",
   lastCheck: "Last check",
+  expires: "Ranked until",
   regionsHeading: "Regions with issues",
   region: "Region",
   issuesHeading: "Missing, unverified and failed prices in detail",
@@ -67,7 +69,7 @@ export function healthPage(data: Snapshot, now: number, origin: string, lang: La
   const apps = res.apps
     .map(
       (a) =>
-        `<tr><th scope="row"><a href="/apps/${a.app.id}">${escapeHtml(a.app.name)}</a></th>${cells(a.counts)}<td>${time(a.checked_at, lang)}</td></tr>`,
+        `<tr><th scope="row"><a href="/apps/${a.app.id}">${escapeHtml(a.app.name)}</a></th>${cells(a.counts)}<td>${time(a.checked_at, lang)}</td><td>${time(a.expires_at, lang)}</td></tr>`,
     )
     .join("");
   const regions = res.regions
@@ -85,7 +87,7 @@ export function healthPage(data: Snapshot, now: number, origin: string, lang: La
     .join("");
   return {
     ...meta,
-    content: `<h1>${t.title}</h1><p>${escapeHtml(meta.description)}</p>${t.summary(time(res.collected_at, lang), res.total, res.counts.ok, res.counts.unavailable)}<h2>${t.appsHeading}</h2><table><thead><tr><th>App</th>${head}<th>${t.lastCheck}</th></tr></thead><tbody>${apps}</tbody></table>${
+    content: `<h1>${t.title}</h1><p>${escapeHtml(meta.description)}</p>${t.summary(time(res.collected_at, lang), res.total, res.counts.ok, res.counts.unavailable)}<h2>${t.appsHeading}</h2><table><thead><tr><th>App</th>${head}<th>${t.lastCheck}</th><th>${t.expires}</th></tr></thead><tbody>${apps}</tbody></table>${
       regions ? `<h2>${t.regionsHeading}</h2><table><thead><tr><th>${t.region}</th>${head}</tr></thead><tbody>${regions}</tbody></table>` : ""
     }<h2>${t.issuesHeading}</h2>${
       issues ? `<table><thead><tr>${t.issuesHead}</tr></thead><tbody>${issues}</tbody></table>` : t.allGood

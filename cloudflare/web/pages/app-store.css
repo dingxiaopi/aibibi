@@ -243,7 +243,7 @@
   gap: 8px;
   margin-bottom: 16px;
 }
-.store-plans button {
+.store-plans a {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -255,16 +255,16 @@
   color: var(--ink);
   cursor: pointer;
 }
-.store-plans button small {
+.store-plans a small {
   font-size: 11px;
   color: var(--muted);
 }
-.store-plans button[aria-selected="true"] {
+.store-plans a[aria-current="page"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.store-plans button[aria-selected="true"] small {
+.store-plans a[aria-current="page"] small {
   color: inherit;
   opacity: 0.8;
 }
@@ -447,6 +447,19 @@ li[data-mark="highest"] .store-mark {
 .store-excluded small {
   color: var(--muted);
   font-size: 11px;
+}
+.store-last-prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px 20px;
+  margin-top: 6px;
+}
+.store-last-prices li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  font-variant-numeric: tabular-nums;
 }
 .store-table-wrap {
   overflow-x: auto;
@@ -971,7 +984,7 @@ button.mobile-plan { display: none; }
   .store-summary > div:nth-child(3) { display: none; }
   .store-panel { padding: 12px; }
   .store-filters { max-width: 100%; }
-  .store-filters [role="group"] { max-width: 100%; overflow-x: auto; }
+  .store-filters [data-slot="toggle-group"] { max-width: 100%; overflow-x: auto; }
   .store-ranking li { gap: 2px 6px; }
 }
 .share-card-dialog { max-width: min(420px, calc(100% - 2rem)); }
@@ -1356,3 +1369,36 @@ button.mobile-plan { display: none; }
 .plan-matrix-card dd b { font-size: 15px; }
 .plan-matrix-card [data-mark="lowest"] dd b { color: var(--official-good); }
 .plan-matrix-card dd time { color: var(--muted); font-size: 11px; }
+
+.price-cards-more { width: 100%; margin-top: 10px; }
+.store-toolbar [data-slot="toggle-group"] { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+/* Beside the sidebar the content is narrower than the window. */
+@media (min-width: 721px) and (max-width: 1180px) {
+  .tier-cheapest li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.6fr) 92px minmax(0, 1fr) minmax(0, 0.8fr) 98px; }
+}
+.store-excluded dd { min-width: 0; }
+/* The chart is measured after its first paint; until then it must not widen the page. */
+.store-trend-plot svg { display: block; max-width: 100%; }
+@media (max-width: 640px) {
+  .store-excluded dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .store-excluded dd { margin-bottom: 8px; }
+  .store-last-prices { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
+}
+.region-changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.region-changes li > a:hover { color: var(--accent); }
+.region-changes time { margin-left: auto; color: var(--muted); font-size: 11px; }
+.region-overall ol { display: grid; gap: 2px; list-style: decimal inside; }
+.region-overall li { padding: 5px 0; font-size: 14px; }
+.region-overall li > * { margin-right: 14px; }
+.region-overall li > a:hover { color: var(--accent); }
+.region-overall li small { color: var(--muted); font-size: 12px; }
+.new-changes { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
+.new-changes svg { color: var(--accent); }
+.new-changes a { color: var(--accent); }

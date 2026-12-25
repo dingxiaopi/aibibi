@@ -5,6 +5,7 @@ import {
   appsResponse,
   planBoard,
   regionDetail,
+  regionsByPrice,
   regionsResponse,
   storeUrl,
   validSnapshot,
@@ -227,4 +228,23 @@ test("the bundled snapshot covers every app with a featured plan each", () => {
   assert.deepEqual(data.apps.map((a) => a.id), ["chatgpt", "claude", "gemini", "grok", "perplexity", "copilot", "poe", "mistral", "characterai"]);
   for (const app of data.apps)
     assert.ok(data.plans.some((p) => p.app === app.id && p.id === app.featured), app.id);
+});
+
+test("regions carry their middle difference from the US, only when most plans can be compared", () => {
+  const data = structuredClone(bundled) as unknown as Snapshot;
+  const now = Date.parse(data.collected_at);
+  const list = regionsResponse(data, now);
+  const find = (code: string) => list.regions.find((r) => r.code === code)!;
+  assert.equal(find("us").vs_us, null);
+  assert.equal(find("cn").vs_us, null, "few plans are sold there");
+  const gaps = data.apps
+    .flatMap((app) => appDetail(data, app.id, now)!.plans)
+    .flatMap((b) => b.prices.find((p) => p.code === "tr")?.vs_us ?? [])
+    .sort((a, b) => a - b);
+  const mid = gaps.length >> 1;
+  assert.equal(find("tr").vs_us, Math.round(gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2));
+  assert.equal(list.regions.reduce((n, r) => n + r.lowest, 0), data.plans.length, "each plan has one lowest region");
+  const ranked = regionsByPrice(list);
+  for (let i = 1; i < ranked.length; i++) assert.ok(ranked[i - 1].vs_us! <= ranked[i].vs_us!);
+  assert.deepEqual(regionsByPrice(regionsResponse(data, now + 30 * 86_400_000)), []);
 });

@@ -122,3 +122,14 @@
   .site-language[data-compact] { padding: 0 6px; }
   .site-sidebar { top: 56px; }
 }
+
+/* Apps whose prices are all older than the comparison limit. */
+.stale-notice {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in oklch, var(--accent) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in oklch, var(--accent) 10%, transparent);
+  font-size: 14px;
+  line-height: 1.7;
+}

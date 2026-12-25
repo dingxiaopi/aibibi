@@ -46,9 +46,9 @@
   --panel: #ffffff;
   --popover: #ffffff;
   --ink: #1b2430;
-  --muted: #677281;
+  --muted: #5f6a79;
   --line: #e2e6eb;
-  --accent: #087fbc;
+  --accent: #06709f;
   --accent-two: #2763e7;
   --on-accent: #ffffff;
   --soft: #eef1f5;
@@ -444,7 +444,7 @@ html[data-background="true"] [data-slot="skeleton"], html[data-background="true"
 @media(prefers-reduced-motion: reduce) { .query-route-progress::after { animation: none; width: 100%; opacity: .5; }
 }/* Search results are independent so one slow read cannot hide the other. *//* Cheaper / pricier than the official price (official pages, product comparison). */
 :root {
-  --official-good: #12804d;
+  --official-good: #0f7044;
   --official-bad: #b4542a;
 }
 .dark {

@@ -7,7 +7,7 @@ import { Search } from "lucide-react";
 import { AREAS, type AppDetailResponse, type Area, type PlanRef } from "../../shared/app-prices";
 import { PERIOD_LABELS, appMeta, selectedBoard } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
-import { SITE_NAME, LANG, LIST_SEP, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { SITE_NAME, LANG, LIST_SEP, pageHref, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import { AREA_LABELS } from "@/components/region-picker";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
@@ -39,6 +39,7 @@ import { ShareCardButton } from "@/components/share-card";
 import { LastChange, PriceHistory } from "@/components/price-history";
 import { recentChanges } from "../../shared/price-history";
 import { PlanVerdict } from "@/components/verdict";
+import { RealCost, YearlyPayback } from "@/components/real-cost";
 import { NotFound } from "./store-not-found";
 import { useNarrow } from "../lib/use-media";
 import { RegionLabel, vsUsLabel } from "@/components/price-card";
@@ -72,12 +73,15 @@ const zh = {
   sorted: "按折算价从低到高排列；",
   against: (region: string) => `百分比相对${region}同一套餐。`,
   noBase: "所选地区暂无可比价格。",
+  noneComparable: "目前没有可比较的价格，所以没有排行。各地区的原因和最后看到的标价列在下面。",
   details: "点击折算价查看详情。 标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。",
   yearlyBefore: " 「比月付省」用同一地区的本币标价计算：年付 ÷（",
   yearlyAfter: " × 12），不受汇率影响。",
   matrixTitle: (app: string) => `${app} 各套餐 · 按地区对比`,
   matrixCaption: (plan: string) => `按 ${plan} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。`,
   collectedAt: "采集于",
+  csv: "下载这个套餐的全部地区价格（CSV）",
+  rss: (app: string) => `订阅 ${app} 的调价（RSS）`,
   region: "地区",
 };
 const en: typeof zh = {
@@ -105,12 +109,15 @@ const en: typeof zh = {
   sorted: "Cheapest first by converted price; ",
   against: (region: string) => `percentages compare with the same plan in ${region}. `,
   noBase: "the selected region has no comparable price. ",
+  noneComparable: "There is no comparable price right now, so nothing is ranked. Each region's reason and last observed list price are listed below.",
   details: "Tap a converted price for details. Regions marked “excl. tax” (US, Canada) add tax at checkout; rankings use list prices.",
   yearlyBefore: " “Less than monthly” uses local list prices in the same region: yearly ÷ (",
   yearlyAfter: " × 12), unaffected by exchange rates.",
   matrixTitle: (app: string) => `Every ${app} plan · by region`,
   matrixCaption: (plan: string) => `Sorted by ${plan}, cheapest first. Green marks a plan's lowest price worldwide; a dash means no comparable price in that region.`,
   collectedAt: "Collected",
+  csv: "Download every region's price for this plan (CSV)",
+  rss: (app: string) => `Follow ${app} price changes (RSS)`,
   region: "Region",
 };
 const TEXT: Dict<typeof zh> = { zh, en };
@@ -162,7 +169,7 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
         <div>
           <h1>{plan ? t.planTitle(planName(board.plan)) : t.appTitle(data.app.name)}</h1>
           <p>
-            {data.app.provider} · {t.collected(beijingTime(data.collected_at))} ·{" "}
+            {data.app.provider} · {t.collected(beijingTime(data.observed_at ?? data.collected_at))} ·{" "}
             <StoreLink href={data.app.store_url}>{t.usPage}</StoreLink>
           </p>
         </div>
@@ -221,17 +228,19 @@ function RegionView({
 }) {
   const t = useText(TEXT);
   const board = data.plans.find((b) => b.plan.id === planId)!;
-  // Switching plans keeps the trend view open.
-  const planHref = (id: string) => `/apps/${data.app.id}/${id}${trend ? "?view=history" : ""}`;
   const { data: history, error, retry } = usePriceHistory(data.app.id, planId);
   const changes = React.useMemo(() => (history ? recentChanges(history, Date.now()) : undefined), [history]);
-  const [area, setArea] = React.useState<Area | "all">("all");
+  const [area, setArea] = useQueryParam<Area | "all">("area", "all", ["all", ...AREAS]);
   const [query, setQuery] = React.useState("");
-  const [giftCard, setGiftCard] = React.useState(false);
+  const [gift, setGift] = useQueryParam<"0" | "1">("gift", "0", ["0", "1"]);
+  const giftCard = gift === "1";
   const [code, setCode] = usePreference("bijia-region", "us");
   const regions = [...board.prices, ...board.excluded];
   const region = regions.find((r) => r.code === code) ?? regions.find((r) => r.code === "us") ?? regions[0];
   const base = board.prices.find((r) => r.code === region?.code);
+  // Switching plans keeps the view and the filters.
+  const kept = [trend && "view=history", area !== "all" && `area=${area}`, giftCard && "gift=1"].filter(Boolean).join("&");
+  const planHref = (id: string) => `/apps/${data.app.id}/${id}${kept ? `?${kept}` : ""}`;
   const areas = AREAS.filter((a) => board.prices.some((p) => p.area === a));
   const prices = board.prices.filter(
     (p) => (area === "all" || p.area === area) && (!giftCard || takesGiftCard(p.code)) && matchRegion(query, p),
@@ -250,19 +259,13 @@ function RegionView({
           ))}
         </SelectContent>
       </Select>
-      <div className="store-plans" role="tablist" aria-label={t.choosePlan}>
+      <nav className="store-plans" aria-label={t.choosePlan}>
         {data.plans.map((b) => (
-          <button
-            key={b.plan.id}
-            type="button"
-            role="tab"
-            aria-selected={b.plan.id === planId}
-            onClick={() => navigate(planHref(b.plan.id))}
-          >
+          <Link key={b.plan.id} href={planHref(b.plan.id)} aria-current={b.plan.id === planId ? "page" : undefined}>
             <PlanLabel plan={b.plan} />
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
       {trend ? (
         history ? (
           <PriceHistory history={history} currency={currency} />
@@ -289,6 +292,8 @@ function RegionView({
           <PlanVerdict board={board} base={base} currency={currency} />
           {history && <LastChange history={history} onShow={onShowHistory} />}
           <SummaryCards board={board} currency={currency} base={base} region={region} />
+          <RealCost key={planId} board={board} base={base} currency={currency} />
+          <YearlyPayback boards={data.plans} board={board} base={base} />
           <section className="store-panel">
             <div className="store-panel-head">
               <h2>{t.ranking(planName(board.plan))}</h2>
@@ -309,7 +314,7 @@ function RegionView({
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <Toggle variant="outline" size="sm" pressed={giftCard} onPressedChange={setGiftCard} title={t.giftCardTitle}>
+                <Toggle variant="outline" size="sm" pressed={giftCard} onPressedChange={(on) => setGift(on ? "1" : "0")} title={t.giftCardTitle}>
                   {t.giftCard}
                 </Toggle>
                 <label className="store-search">
@@ -335,17 +340,30 @@ function RegionView({
                 </>
               )}
             </p>
-            <PriceRanking
-              key={planId}
-              plan={planName(board.plan)}
-              base={base}
-              onSelect={setCode}
-              prices={prices}
-              currency={currency}
-              total={board.prices.length}
-              changes={changes}
-            />
-            <ExcludedRegions excluded={board.excluded} />
+            {board.prices.length ? (
+              <PriceRanking
+                key={planId}
+                plan={planName(board.plan)}
+                base={base}
+                onSelect={setCode}
+                prices={prices}
+                currency={currency}
+                total={board.prices.length}
+                changes={changes}
+              />
+            ) : (
+              <p className="store-empty">{t.noneComparable}</p>
+            )}
+            <ExcludedRegions excluded={board.excluded} open={!board.prices.length} />
+            <p className="store-caption">
+              <a href={`/data/apps/${data.app.id}/${planId}.csv`} download>
+                {t.csv}
+              </a>{" "}
+              ·{" "}
+              <a href={pageHref(`/feed.xml?app=${data.app.id}`)} target="_blank" rel="noopener">
+                {t.rss(data.app.name)}
+              </a>
+            </p>
           </section>
         </>
       )}

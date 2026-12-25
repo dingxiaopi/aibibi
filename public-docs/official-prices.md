@@ -34,6 +34,18 @@ python3 -m collector.official_prices --apps chatgpt --regions us,ph --dry-run
 底层 CLI 允许保留失败页面，因此退出码不能单独证明本轮采集覆盖率。
 需要覆盖率检查时使用下面的 Actions 入口。
 
+## 什么时候该采集
+
+```sh
+# 列出每款应用的价格什么时候退出排行；有过期或两天内到期的应用时退出码为 1
+python3 -m collector.freshness
+# 检查线上网站（只读公开接口），提前三天提醒
+python3 -m collector.freshness --url https://example.com --days 3
+```
+
+它不访问 App Store，也不修改任何文件，最后一行给出需要采集的应用对应的命令。
+线上版本需要包含 `/api/apps` 的 `observed_at` 字段。数据健康页的「排行有效至」是每款应用最早一条价格的到期时间。
+
 ## GitHub 采集
 
 将 [`ops/github-actions/official-prices.yml`](../ops/github-actions/official-prices.yml)
@@ -81,7 +93,8 @@ python3 -m collector.official_prices --apps chatgpt --regions us,ph --dry-run
 - 新取得价格的、价格消失的套餐和地区；
 - 新增缺价、待核对的套餐，新增采集失败的地区和恢复采集的地区；
 - 本币标价涨跌达到阈值的价格（默认 20%，按本币计算，不受汇率影响），附新旧观察时间；
-- 标价币种变化。
+- 标价币种变化；
+- 汇率变动：任一币种对美元的汇率和上次快照相比变动 10% 以上（会影响全部折算价和排名，算需要确认的异常）。
 
 其中取消登记、价格消失、新增缺价 / 待核对、新增失败、超过阈值的涨跌和币种变化算作「异常」。
 阈值可用仓库变量 `OFFICIAL_DIFF_THRESHOLD`（如 `0.1`）或命令行 `--change-threshold` 调整。

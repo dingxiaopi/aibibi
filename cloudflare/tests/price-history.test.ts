@@ -42,12 +42,12 @@ test("only successful current App Store reads are recorded, and only when the lo
   assert.ok(rows.every((r) => Number.isFinite(r.price) && r.currency && r.display_price));
   assert.deepEqual(historyChanges(rows, data), [], "an unchanged snapshot adds nothing");
 
-  const at = "2026-12-20T00:00:00+00:00";
+  const at = new Date(Date.parse(data.collected_at) + 2 * DAY).toISOString();
   const next = later(data, at, { app: "chatgpt", plan: "plus-month", region: "tr", price: 999 });
   const changed = historyChanges(rows, next);
   assert.deepEqual(changed.map((r) => [r.app, r.plan, r.region, r.price, r.observed_at]), [["chatgpt", "plus-month", "tr", 999, at]]);
 
-  const older = later(data, "2026-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1 });
+  const older = later(data, "2020-01-01T00:00:00+00:00", { app: "chatgpt", plan: "plus-month", region: "tr", price: 1 });
   assert.deepEqual(historyChanges(rows, older), [], "an observation older than the record is ignored");
 
   const failed = structuredClone(next);
@@ -233,6 +233,23 @@ test("the RSS feed lists recorded price changes newest first, never the baseline
   assert.equal(items[0][1], "https://example.test/apps/claude/pro-month");
   assert.match(items[1][0], /^ChatGPT Plus 月付 · 土耳其降价 -/);
   assert.match(xml, /<pubDate>Fri, 02 Jan 2099 00:00:00 GMT<\/pubDate>/);
+
+  const get = (query: string) => mf.dispatchFetch(`https://example.test/feed.xml${query}`, { redirect: "manual" });
+  const titles = async (query: string) => [...(await (await get(query)).text()).matchAll(/<item><title>(.*?)<\/title>/g)].map((m) => m[1].split(" ")[0]);
+  assert.deepEqual(await titles("?app=claude"), ["Claude"]);
+  assert.deepEqual(await titles("?dir=down"), ["ChatGPT"]);
+  assert.deepEqual(await titles("?app=claude&dir=down"), []);
+  assert.deepEqual(await titles("?region=tr"), ["ChatGPT"]);
+  assert.deepEqual(await titles("?app=claude&region=tr"), []);
+  const filtered = await (await get("?app=claude&dir=up")).text();
+  assert.match(filtered, /<channel><title>[^<]+ · Claude · 只看涨价<\/title>/);
+  assert.ok(filtered.includes('href="https://example.test/feed.xml?app=claude&amp;dir=up" rel="self"'));
+  // Unknown values and stray parameters lead to one canonical address.
+  for (const [query, to] of [["?app=nobody", ""], ["?dir=down&region=jp&app=claude&x=1", "?app=claude&region=jp&dir=down"], ["?region=zz", ""]]) {
+    const moved = await get(query);
+    assert.equal(moved.status, 301);
+    assert.equal(moved.headers.get("Location"), `https://example.test/feed.xml${to}`);
+  }
 
   const page = await (await mf.dispatchFetch("https://example.test/")).text();
   assert.match(page, /<link rel="alternate" type="application\/rss\+xml" title="[^"]+" href="https:\/\/example.test\/feed.xml">/);

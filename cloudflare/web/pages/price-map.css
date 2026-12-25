@@ -6,7 +6,7 @@
   --map-b2: #94d1c2;
   --map-b3: #b3bfce;
   --map-b4: #f1b07f;
-  --map-b5: #d1593a;
+  --map-b5: #c34d2f;
   --map-priced: #7aa7d4;
   --map-land: #eceff3;
   --map-none: #8d96a3;
@@ -318,7 +318,7 @@
 
 .map-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
   gap: 6px;
 }
 .map-list button {
@@ -353,6 +353,8 @@
   color: var(--muted);
   white-space: nowrap;
 }
+.map-list li { min-width: 0; }
+.map-list[data-muted] .map-list-vs { white-space: normal; text-align: right; }
 .map-list-price {
   min-width: 70px;
   font-weight: 600;

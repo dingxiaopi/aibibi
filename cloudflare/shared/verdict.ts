@@ -118,37 +118,44 @@ export function verdictCaveat(v: Verdict, names: { base: string; lowest: string 
 
 export type PlanVerdict = { app: AppSummary; plan: AppSummary["plans"][number]; lowest: RankedPrice; verdict: Verdict };
 
-/** Monthly plans of every app judged against the US price, biggest yearly saving first. */
-export function homeVerdicts(list: AppsResponse): PlanVerdict[] {
+/**
+ * Monthly plans of every app judged against the comparison region's price, biggest
+ * yearly saving first. Without `base` that is the US, whose prices the list carries.
+ */
+export function homeVerdicts(
+  list: AppsResponse,
+  base: (app: string, plan: AppSummary["plans"][number]) => RankedPrice | null | undefined = (_, plan) => plan.us,
+): PlanVerdict[] {
   return list.apps
     .flatMap((app) =>
       app.plans.flatMap((plan) => {
-        const v = plan.period === "month" ? verdict(plan.us, plan.lowest, plan.period) : null;
+        const v = plan.period === "month" ? verdict(base(app.id, plan), plan.lowest, plan.period) : null;
         return v && plan.lowest ? [{ app, plan, lowest: plan.lowest, verdict: v }] : [];
       }),
     )
     .sort((a, b) => b.verdict.year.cny - a.verdict.year.cny);
 }
 
-const summary: Dict<{ title: string; intro: (worth: number, total: number) => string }> = {
+const summary: Dict<{ title: string; intro: (worth: number, total: number, base: string | null) => string }> = {
   zh: {
     title: "值不值得跨区买？",
-    intro: (worth, total) =>
+    intro: (worth, total, base) =>
       worth
-        ? `${total} 个月付套餐和美区标价相比，只有 ${worth} 个值得考虑跨区。`
-        : `${total} 个月付套餐和美区标价相比，目前没有一个值得专门跨区。`,
+        ? `${total} 个月付套餐和${base ?? "美区"}标价相比，只有 ${worth} 个值得考虑跨区。`
+        : `${total} 个月付套餐和${base ?? "美区"}标价相比，目前没有一个值得专门跨区。`,
   },
   en: {
     title: "Is buying in another region worth it?",
-    intro: (worth, total) =>
+    intro: (worth, total, base) =>
       worth
-        ? `Against US list prices, ${worth} of ${total} monthly plans are worth considering in another region.`
-        : `Against US list prices, none of ${total} monthly plans is worth changing region for.`,
+        ? `Against ${base ?? "US"} list prices, ${worth} of ${total} monthly plans are worth considering in another region.`
+        : `Against ${base ?? "US"} list prices, none of ${total} monthly plans is worth changing region for.`,
   },
 };
-export const homeVerdictText = (rows: PlanVerdict[], lang: Lang) => ({
+/** `base` names the comparison region when it is not the US. */
+export const homeVerdictText = (rows: PlanVerdict[], lang: Lang, base: string | null = null) => ({
   title: summary[lang].title,
-  intro: summary[lang].intro(rows.filter((r) => r.verdict.worth === "worth").length, rows.length),
+  intro: summary[lang].intro(rows.filter((r) => r.verdict.worth === "worth").length, rows.length, base),
 });
 
 /** Plan names without the period: the home summary lists monthly plans only. */

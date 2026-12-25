@@ -259,7 +259,7 @@ export const ENDPOINTS: Endpoint[] = [
   { path: "/api/tiers/{tier}", summary: "同档对比（entry、main、top）：该档每个套餐的各地区排行" },
   { path: "/api/changes", summary: "全部应用最近的调价记录（最多 200 条，新的在前）" },
   { path: "/api/data-health", summary: "数据健康：各应用、套餐和地区的缺价、待核对、过期和采集失败，以及原因和原观察时间" },
-  { path: "/feed.xml", summary: "调价 RSS，每次 App Store 调价一条" },
+  { path: "/feed.xml", summary: "调价 RSS，每次 App Store 调价一条；可加 ?app=claude 只看一款应用，?region=tr 只看一个地区，?dir=down 只看降价（up 为涨价）" },
 ];
 
 /** Fields of one ranked price (`prices[]`, `lowest`, `price`). */
@@ -283,6 +283,8 @@ export const META_FIELDS: [string, string][] = [
   ["fx.source / fx.updated_at", "汇率来源和汇率更新时间"],
   ["stale_days", "超过这个天数的价格不参与排行"],
   ["excluded[].reason", "不比较的原因：unavailable 未上架、missing 页面没有这个套餐、review 多个价格待核对、stale 过期、failed 采集失败、unchecked 尚未采集"],
+  ["observed_at", "应用级：这款应用的价格最近一次成功读到的时间；各应用可能分批采集，可早于 collected_at"],
+  ["excluded[].last_price", "最后一次读到的当地标价，时间见 observed_at；不参与比较，没有则为 null"],
 ];
 
 export const USAGE_TERMS = [
@@ -307,7 +309,7 @@ const ENDPOINT_SUMMARIES_EN: Record<string, string> = {
   "/api/tiers/{tier}": "Same-tier comparison (entry, main, top): the regional rankings of every plan in the tier",
   "/api/changes": "Recent price changes of every app (at most 200, newest first)",
   "/api/data-health": "Data health: missing, needs-review, stale and failed prices by app, plan and region, with reasons and original observation times",
-  "/feed.xml": "RSS of price changes, one item per App Store price change",
+  "/feed.xml": "RSS of price changes, one item per App Store price change; add ?app=claude for one app, ?region=tr for one region and ?dir=down for cuts only (up for rises)",
 };
 export const ENDPOINTS_I18N: Dict<Endpoint[]> = {
   zh: ENDPOINTS,
@@ -338,6 +340,8 @@ export const META_FIELDS_I18N: Dict<[string, string][]> = {
     ["fx.source / fx.updated_at", "Exchange rate source and update time"],
     ["stale_days", "Prices older than this many days are not ranked"],
     ["excluded[].reason", "Why a region is not compared: unavailable (not offered), missing (plan not on the page), review (several prices to verify), stale, failed (collection failed), unchecked (not collected yet)"],
+    ["observed_at", "On an app: when one of its prices was last read successfully; apps may be collected separately, so it can be earlier than collected_at"],
+    ["excluded[].last_price", "The local list price last read, at observed_at; never compared, null when there is none"],
   ],
 };
 

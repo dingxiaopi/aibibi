@@ -11,8 +11,10 @@ import { RequestError } from "@/components/request-error";
 import { CurrencyToggle } from "@/components/app-prices";
 import { WeeklyCardButton } from "@/components/share-card";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { APP_BRAND, useCurrency, usePageMeta } from "../lib/app-store";
+import { APP_BRAND, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
+import { markSeen } from "../lib/seen-changes";
 import { useApi } from "../lib/use-api";
 import { useQueryParam } from "../lib/use-query-param";
 import "./app-store.css";
@@ -51,7 +53,10 @@ const zh = {
   all: "全部",
   app: "应用",
   allApps: "全部应用",
+  region: "地区",
+  allRegions: "全部地区",
   rss: "RSS 订阅",
+  rssFiltered: "订阅当前筛选的 RSS",
   noMatch: "没有符合条件的调价记录。",
   converted: (amount: string) => `折合 ${amount}`,
   more: (n: number) => `显示更多（还有 ${n} 条）`,
@@ -74,7 +79,10 @@ const en: typeof zh = {
   all: "All",
   app: "App",
   allApps: "All apps",
+  region: "Region",
+  allRegions: "All regions",
   rss: "RSS feed",
+  rssFiltered: "RSS feed of the current filter",
   noMatch: "No price change matches.",
   converted: (amount: string) => `about ${amount}`,
   more: (n: number) => `Show more (${n} left)`,
@@ -87,13 +95,18 @@ const TEXT: Dict<typeof zh> = { zh, en };
 export function StoreChanges() {
   const t = useText(TEXT);
   const { data, error, retry } = useApi<ChangesResponse>("/api/changes");
+  const places = useRegions();
   const [currency, setCurrency] = useCurrency();
   const [direction, setDirection] = useQueryParam<Direction>("dir", "all", ["all", "down", "up"]);
   const [chosen, setApp] = useQueryParam<string>("app", "all");
+  const [place, setPlace] = useQueryParam<string>("region", "all");
   const [shown, setShown] = React.useState(PAGE_SIZE);
   // Fixed per visit so counts and the weekly card agree while the page is open.
   const [now] = React.useState(() => Date.now());
   usePageMeta(changesMeta(LANG));
+  React.useEffect(() => {
+    if (data) markSeen(data.changes, data.since);
+  }, [data]);
   if (!data)
     return error ? (
       <RequestError message={error} retry={retry} />
@@ -101,16 +114,26 @@ export function StoreChanges() {
       <PageSkeleton variant="table" label={t.loading} />
     );
 
-  const recent = data.changes.filter((c) => now - Date.parse(c.at) <= RECENT_DAYS * DAY);
-  // The feed is capped; when every listed change is recent, the true count may be higher.
-  const capped = data.changes.length >= CHANGE_FEED_ITEMS && recent.length === data.changes.length;
-  const count = (n: number) => `${n}${capped ? "+" : ""}`;
   const apps = [...new Map(data.changes.map((c) => [c.app.id, c.app])).values()];
   const app = apps.some((a) => a.id === chosen) ? chosen : "all";
-  const list = data.changes.filter(
-    (c) =>
-      (direction === "all" || (direction === "down" ? c.pct < 0 : c.pct > 0)) && (app === "all" || c.app.id === app),
-  );
+  const regions = [...new Map(data.changes.map((c) => [c.code, c.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], LANG));
+  // A link from a region without changes keeps its filter, so the page can say there are none.
+  const region = /^[a-z]{2}$/.test(place) ? place : "all";
+  if (region !== "all" && !regions.some(([code]) => code === region)) regions.push([region, places.data?.regions.find((r) => r.code === region)?.name ?? region.toUpperCase()]);
+  const scoped = data.changes.filter((c) => (region === "all" || c.code === region) && (app === "all" || c.app.id === app));
+  const list = scoped.filter((c) => direction === "all" || (direction === "down" ? c.pct < 0 : c.pct > 0));
+  // The counts follow the chosen app and region; cuts and rises are always both shown.
+  const isRecent = (c: FeedChange) => now - Date.parse(c.at) <= RECENT_DAYS * DAY;
+  const recent = scoped.filter(isRecent);
+  // The feed is capped; when every listed change is recent, the true count may be higher.
+  const capped = data.changes.length >= CHANGE_FEED_ITEMS && data.changes.every(isRecent);
+  const count = (n: number) => `${n}${capped ? "+" : ""}`;
+  const feedParams = new URLSearchParams();
+  if (app !== "all") feedParams.set("app", app);
+  if (region !== "all") feedParams.set("region", region);
+  if (direction !== "all") feedParams.set("dir", direction);
+  const feedHref = pageHref("/feed.xml") + (feedParams.size ? `?${feedParams}` : "");
+  const feedLabel = feedParams.size ? t.rssFiltered : t.rss;
   const days: { key: string; label: string; items: FeedChange[] }[] = [];
   for (const change of list.slice(0, shown)) {
     const { key, label } = dayLabel(change.at);
@@ -186,12 +209,25 @@ export function StoreChanges() {
                   ))}
                 </ToggleGroup>
               )}
+              <Select value={region} onValueChange={setPlace}>
+                <SelectTrigger size="sm" aria-label={t.region}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  <SelectItem value="all">{t.allRegions}</SelectItem>
+                  {regions.map(([code, name]) => (
+                    <SelectItem key={code} value={code}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="changes-actions">
               <CurrencyToggle value={currency} onChange={setCurrency} />
               <WeeklyCardButton changes={data.changes} now={now} />
               <Button asChild variant="outline">
-                <a href={pageHref("/feed.xml")} target="_blank" rel="noopener" aria-label={t.rss} title={t.rss}>
+                <a href={feedHref} target="_blank" rel="noopener" aria-label={feedLabel} title={feedLabel}>
                   <Rss aria-hidden="true" />
                   <span className="changes-rss-label">RSS</span>
                 </a>

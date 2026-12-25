@@ -13,7 +13,9 @@ import {
   parsePlannerQuery,
   plannerMeta,
   plannerQuery,
+  plannerExtra,
   plannerResult,
+  singleRegions,
   statusText,
   type PlannerLine,
   type PlannerResult,
@@ -24,6 +26,7 @@ import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { CurrencyToggle, TaxNote, converted } from "@/components/app-prices";
+import { ExtraCostHint, ExtraCostInput, useExtraCost } from "@/components/extra-cost";
 import { trackEvent } from "@/components/umami";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,6 +37,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, useCurrency, usePageMeta, type Currency } from "../lib/app-store";
 import { useApi } from "../lib/use-api";
 import "./app-store.css";
+import "@/components/verdict.css";
 import "./planner.css";
 
 const PERIOD_NAMES = PERIOD_LABELS[LANG];
@@ -98,6 +102,18 @@ const zh = {
   search: "搜索地区、代码或币种…",
   searchLabel: "搜索地区",
   other: "其他",
+  oneTitle: "只用一个账户，选哪个区？",
+  oneIntro: (n: number) => `一个 Apple 账户只能属于一个地区。上面的最低价分布在 ${n} 个地区；全部放在同一个地区买，最省的是：`,
+  oneSame: (region: string) => `上面的最低价都在${region}，一个账户就够。其次是：`,
+  oneNone: (n: number) => `上面的最低价分布在 ${n} 个地区，没有哪个地区能买齐这几款 App（都有可比价格）。`,
+  perYear: (amount: string) => `一年 ${amount}`,
+  oneMore: (amount: string) => `比分开买多 ${amount}`,
+  oneSaved: (amount: string) => `比全在美区省 ${amount}`,
+  onePick: "只看这个区",
+  premiumTitle: "算上溢价",
+  premiumYear: (amount: string) => `加上后一年合计约 ${amount}，`,
+  premiumSaving: (more: boolean, amount: string) => `比美区${more ? "多花" : "净省"} ${amount}。`,
+  premiumNot: (apps: string, mixed: string) => `${apps} 不如直接在美区买；改在美区买后，一年合计约 ${mixed}（美区标价不含税）。`,
 };
 const en: typeof zh = {
   crumb: "Savings planner",
@@ -158,6 +174,18 @@ const en: typeof zh = {
   search: "Search regions, codes or currencies…",
   searchLabel: "Search regions",
   other: "Other",
+  oneTitle: "Which region with a single account?",
+  oneIntro: (n: number) => `An Apple Account belongs to one region. The lowest prices above are spread over ${n} regions; buying everything in one region, the cheapest are:`,
+  oneSame: (region: string) => `The lowest prices above are all in ${region}, so one account is enough. The next cheapest:`,
+  oneNone: (n: number) => `The lowest prices above are spread over ${n} regions, and no single region has a comparable price for every app.`,
+  perYear: (amount: string) => `${amount} a year`,
+  oneMore: (amount: string) => `${amount} more than buying separately`,
+  oneSaved: (amount: string) => `${amount} less than all in the US`,
+  onePick: "Only this region",
+  premiumTitle: "With your premium",
+  premiumYear: (amount: string) => `The total is then about ${amount} a year. `,
+  premiumSaving: (more: boolean, amount: string) => (more ? `That is ${amount} more than in the US. ` : `Net saving against the US: ${amount}. `),
+  premiumNot: (apps: string, mixed: string) => `Cheaper to buy directly in the US: ${apps}. With those bought there, the total is about ${mixed} a year (US list prices exclude tax).`,
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
@@ -329,6 +357,8 @@ function Planner({
       </section>
 
       <Summary data={data} result={result} currency={currency} />
+      <OneAccount data={data} result={result} currency={currency} onPick={(code) => onChange({ ...state, regions: [code] })} />
+      <WithPremium result={result} currency={currency} />
 
       <section className="store-section">
         <h2>
@@ -410,6 +440,101 @@ function Summary({ data, result, currency }: { data: TierResponse; result: Plann
         {copied ? <Check /> : <Link2 />}
         {copied ? t.copied : t.copy}
       </Button>
+    </section>
+  );
+}
+
+/** Everything bought with one account, i.e. in one region, against the cheapest mix. */
+function OneAccount({
+  data,
+  result,
+  currency,
+  onPick,
+}: {
+  data: TierResponse;
+  result: PlannerResult;
+  currency: Currency;
+  onPick: (code: string) => void;
+}) {
+  const t = useText(TEXT);
+  const { lines, totals } = result;
+  const mix = new Set(lines.flatMap((l) => l.best?.code ?? []));
+  // One region already covers the cheapest mix, or was the only one allowed.
+  if (totals.counted < 2 || result.regions.length === 1) return null;
+  const options = singleRegions(data, result);
+  const us = options.find((o) => o.region.code === "us");
+  const amount = (v: { cny: number; usd: number }) => money(pick(v, currency), currency);
+  const top = mix.size > 1 ? options.slice(0, 3) : options.slice(1, 4);
+  // Everything is already cheapest in one region and there is no other to name.
+  if (mix.size < 2 && !top.length) return null;
+  return (
+    <section className="planner-panel">
+      <h2>{t.oneTitle}</h2>
+      {!top.length ? (
+        <p>{t.oneNone(mix.size)}</p>
+      ) : (
+        <>
+          <p>{mix.size > 1 ? t.oneIntro(mix.size) : t.oneSame(options[0].region.name)}</p>
+          <ol>
+            {top.map(({ region, year }) => {
+              const more = pick(year, currency) - pick(totals.year, currency);
+              const saved = us ? pick(us.year, currency) - pick(year, currency) : 0;
+              return (
+                <li key={region.code}>
+                  <Link href={`/regions/${region.code}`}>{region.name}</Link>
+                  <strong>
+                    {t.perYear(amount(year))}
+                    {region.tax && <small>{t.exclTax}</small>}
+                  </strong>
+                  <small>
+                    {[
+                      more >= 0.01 && t.oneMore(money(more, currency)),
+                      saved >= 0.01 && t.oneSaved(money(saved, currency)),
+                    ]
+                      .filter(Boolean)
+                      .join(LIST_SEP)}
+                  </small>
+                  <Button variant="outline" size="sm" onClick={() => onPick(region.code)}>
+                    {t.onePick}
+                  </Button>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The totals with the reader's own premium on everything bought outside the US. */
+function WithPremium({ result, currency }: { result: PlannerResult; currency: Currency }) {
+  const t = useText(TEXT);
+  const id = React.useId();
+  const premium = useExtraCost();
+  if (!result.lines.some((l) => l.best && l.best.code !== "us")) return null;
+  const cost = premium.extra ? plannerExtra(result, premium.extra) : null;
+  // Buying in the US is no advice for a reader who said they cannot.
+  const usAllowed = !result.regions.length || result.regions.includes("us");
+  const saving = cost ? pick(cost.saving, currency) : 0;
+  return (
+    <section className="planner-panel">
+      <div className="planner-premium">
+        <h2>{t.premiumTitle}</h2>
+        <ExtraCostInput state={premium} hintId={id} />
+      </div>
+      <ExtraCostHint state={premium} id={id} />
+      {cost && (
+        <p aria-live="polite">
+          {t.premiumYear(money(pick(cost.year, currency), currency))}
+          {result.totals.compared > 0 && (
+            <b data-tone={saving > 0 ? "cheaper" : saving < 0 ? "pricier" : undefined}>
+              {t.premiumSaving(saving < 0, money(Math.abs(saving), currency))}
+            </b>
+          )}
+          {cost.notWorth.length > 0 && usAllowed && t.premiumNot(cost.notWorth.map((a) => a.name).join(LIST_SEP), money(pick(cost.mixed, currency), currency))}
+        </p>
+      )}
     </section>
   );
 }

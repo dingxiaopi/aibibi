@@ -7,7 +7,7 @@
  * multiply cache entries; neither path offers anything but reading.
  */
 import { appDetail, type PlanBoard } from "../shared/app-prices";
-import { beijingTime, dollars, planName, selectedBoard, yuan } from "../shared/app-store-meta";
+import { boardSummary, beijingTime, dollars, planName, selectedBoard, yuan } from "../shared/app-store-meta";
 import { csvExport, csvPath, EMBED, embedOptions, embedQuery, type EmbedOptions } from "../shared/open-data";
 import { DEMO_MODE, SITE_NAME, siteOrigin } from "../shared/site";
 import { loadSnapshot, snapshotNow } from "./official-data";
@@ -86,11 +86,11 @@ function widget(origin: string, board: PlanBoard, app: { id: string; name: strin
     .join("");
   const table = shown.length
     ? `<table><thead><tr><th>#</th><th>地区</th><th class="n">App Store 标价</th><th class="n">折合${options.currency === "usd" ? "美元" : "人民币"}</th><th class="n at">采集日期</th></tr></thead><tbody>${rows}</tbody></table>`
-    : `<p class="empty">暂无可比较的 App Store 价格。</p>`;
+    : `<p class="empty">${escapeHtml(boardSummary(board))}</p>`;
   const latest = shown.reduce((at, p) => (p.observed_at > at ? p.observed_at : at), "");
   const more = board.prices.length > shown.length ? `前 ${shown.length} / ${board.prices.length} 个地区` : `${board.prices.length} 个地区`;
   const title = `${name} · App Store 各地区价格 · ${SITE_NAME}`;
-  return `<!doctype html><html lang="zh-CN" data-theme="${options.theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title><link rel="canonical" href="${escapeHtml(origin + pagePath)}"><style>${STYLE}</style></head><body><header><h1><a href="${escapeHtml(origin + pagePath)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h1><span>最便宜的${more}</span></header>${table}<footer><span>App Store 公开标价${latest ? `，采集于 ${escapeHtml(beijingTime(latest))}` : ""}；折算仅供比较</span><a class="brand" href="${escapeHtml(origin + pagePath)}" target="_blank" rel="noopener">来自 ${escapeHtml(SITE_NAME)} ↗</a></footer></body></html>`;
+  return `<!doctype html><html lang="zh-CN" data-theme="${options.theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)}</title><link rel="canonical" href="${escapeHtml(origin + pagePath)}"><style>${STYLE}</style></head><body><header><h1><a href="${escapeHtml(origin + pagePath)}" target="_blank" rel="noopener">${escapeHtml(name)}</a></h1>${shown.length ? `<span>最便宜的${more}</span>` : ""}</header>${table}<footer><span>App Store 公开标价${latest ? `，采集于 ${escapeHtml(beijingTime(latest))}` : ""}；折算仅供比较</span><a class="brand" href="${escapeHtml(origin + pagePath)}" target="_blank" rel="noopener">来自 ${escapeHtml(SITE_NAME)} ↗</a></footer></body></html>`;
 }
 
 async function embed(request: Request, env: Env, url: URL) {

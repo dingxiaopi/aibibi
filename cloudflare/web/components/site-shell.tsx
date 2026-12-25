@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Menu, Moon, Sun } from "lucide-react";
 import { SITE_LOGO, SITE_TAGLINE, DEMO_MODE } from "../../shared/site";
-import { appNames } from "../../shared/app-store-meta";
+import { appNames, staleNotice } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { SITE_NAME, LANG, showTime, useText } from "../lib/i18n";
 import { DEFAULT_TIER } from "../../shared/plan-tiers";
@@ -72,6 +72,7 @@ export function SiteShell({
   const t = useText(TEXT);
   const apps = useApps();
   const section = path.split("/")[1] ?? "";
+  const stale = apps.data && staleNotice(apps.data, path, LANG);
   const [collapsed, setCollapsed] = usePreference("bijia-sidebar", "open");
   const [drawer, setDrawer] = React.useState(false);
   // Wide screens collapse the sidebar in place; narrow screens open it as a drawer.
@@ -133,6 +134,11 @@ export function SiteShell({
         </aside>
         <div className="site-content">
           <main className="page-shell catalog-main" data-section={section || "home"}>
+            {stale && (
+              <p role="status" className="stale-notice">
+                {stale}
+              </p>
+            )}
             <div className="route-content">{children}</div>
           </main>
           <footer className="page-shell catalog-footer">

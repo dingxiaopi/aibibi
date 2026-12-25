@@ -9,6 +9,7 @@ import type { Dict } from "../../shared/i18n";
 import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
+import { paymentMethods, paymentText } from "../../shared/payment-methods";
 import { withTax } from "../../shared/region-tax";
 import { PriceCard } from "@/components/price-card";
 import { useNarrow } from "../lib/use-media";
@@ -30,6 +31,7 @@ const zh = {
   against: (region: string) => `相对${region}标价`,
   base: "基准",
   noRegions: "没有符合条件的地区。",
+  showAll: (n: number) => `显示全部 ${n} 个地区`,
   shown: (total: number, shown: number) => `共 ${total} 个地区，显示 ${shown} 个`,
   details: (region: string, price: string) => `${region} ${price} 价格详情`,
   changeTitle: (at: string, from: string, to: string) => `${at} 调价：${from} → ${to}`,
@@ -43,12 +45,13 @@ const zh = {
   local: "本币标价",
   recent: "近期调价",
   observed: "采集于",
+  guide: "购买教程",
   current: "当前对比地区",
   setBase: "设为对比地区",
   viewStore: "查看 App Store",
   closeOnly: "关闭",
   excluded: (n: number) => `${n} 个地区未参与排行`,
-  lastSeen: (at: string) => `（最后观察 ${at}）`,
+  lastSeen: (at: string) => `最后看到 ${at}`,
 };
 const en: typeof zh = {
   currency: "Converted currency",
@@ -67,6 +70,7 @@ const en: typeof zh = {
   against: (region: string) => `against the ${region} list price`,
   base: "baseline",
   noRegions: "No region matches.",
+  showAll: (n: number) => `Show all ${n} regions`,
   shown: (total: number, shown: number) => `${shown} of ${total} regions`,
   details: (region: string, price: string) => `${region} ${price} price details`,
   changeTitle: (at: string, from: string, to: string) => `Price changed ${at}: ${from} → ${to}`,
@@ -80,12 +84,13 @@ const en: typeof zh = {
   local: "Local list price",
   recent: "Recent change",
   observed: "Collected",
+  guide: "How to buy",
   current: "Current comparison region",
   setBase: "Compare against this region",
   viewStore: "View in App Store",
   closeOnly: "Close",
   excluded: (n: number) => `${n} ${n === 1 ? "region is" : "regions are"} not ranked`,
-  lastSeen: (at: string) => ` (last observed ${at})`,
+  lastSeen: (at: string) => `Last observed ${at}`,
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
@@ -229,7 +234,8 @@ export function SummaryCards({
   );
 }
 
-function Difference({ price, base }: { price: RankedPrice; base?: RankedPrice }) {
+/** Percent against the chosen comparison region. */
+export function Difference({ price, base }: { price: RankedPrice; base?: RankedPrice }) {
   const t = useText(TEXT);
   if (!base?.cny) return <span className="store-delta">—</span>;
   if (price.code === base.code) return <span className="store-delta">{t.base}</span>;
@@ -244,6 +250,9 @@ function Difference({ price, base }: { price: RankedPrice; base?: RankedPrice })
     </span>
   );
 }
+
+/** Cards shown on a phone before "show all". */
+const CARDS = 10;
 
 /** Cheapest first. Bars are relative to the most expensive region; colour marks the lowest and highest tier. */
 export function PriceRanking({
@@ -271,7 +280,11 @@ export function PriceRanking({
   const changeDetail = selected ? changes?.get(selected) : undefined;
   const narrow = useNarrow();
   const max = Math.max(...prices.map((p) => (currency === "USD" ? p.usd : p.cny)), 1);
+  const [all, setAll] = React.useState(false);
   if (!prices.length) return <p className="store-empty">{t.noRegions}</p>;
+  // Dozens of cards bury the rest of the page on a phone; the comparison region always stays in view.
+  const folded = narrow && !all && prices.length > CARDS + 3;
+  const cards = folded ? prices.filter((p, i) => i < CARDS || p.code === base?.code) : prices;
   const open = (code: string) => {
     setSelected(code);
     dialog.current?.showModal();
@@ -279,8 +292,9 @@ export function PriceRanking({
   return (
     <>
       {narrow ? (
-        <ol className="price-cards" aria-label={t.shown(total, prices.length)}>
-          {prices.map((price) => {
+        <>
+        <ol className="price-cards" aria-label={t.shown(total, cards.length)}>
+          {cards.map((price) => {
             const change = changes?.get(price.code);
             return (
               <li key={price.code}>
@@ -329,6 +343,12 @@ export function PriceRanking({
             );
           })}
         </ol>
+        {folded && (
+          <Button variant="outline" className="price-cards-more" onClick={() => setAll(true)}>
+            {t.showAll(prices.length)}
+          </Button>
+        )}
+        </>
       ) : (
       <ol className="store-ranking" aria-label={t.shown(total, prices.length)}>
         {prices.map((price) => {
@@ -419,6 +439,11 @@ export function PriceRanking({
             <p>
               {t.observed} {beijingTime(detail.observed_at)}
             </p>
+            {paymentMethods(detail.code) && (
+              <p>
+                {paymentText(detail.code, detail.name, LANG)} <Link href="/guide">{t.guide}</Link>
+              </p>
+            )}
             <footer>
               <Button
                 variant="outline"
@@ -441,13 +466,42 @@ export function PriceRanking({
   );
 }
 
-export function ExcludedRegions({ excluded }: { excluded: Excluded[] }) {
+const RegionNames = ({ items }: { items: Excluded[] }) =>
+  items.map((item, index) => (
+    <React.Fragment key={item.code}>
+      {index > 0 && LIST_SEP}
+      <Link href={`/regions/${item.code}`}>{item.name}</Link>
+    </React.Fragment>
+  ));
+
+/** Prices too old to compare, in region order; a read time shared by all is said once. */
+function LastPrices({ items }: { items: Excluded[] }) {
+  const t = useText(TEXT);
+  const times = new Set(items.map((item) => item.observed_at));
+  const shared = times.size === 1 ? items[0].observed_at : null;
+  return (
+    <>
+      {shared && <small>{t.lastSeen(beijingTime(shared))}</small>}
+      <ul className="store-last-prices">
+        {items.map((item) => (
+          <li key={item.code}>
+            <Link href={`/regions/${item.code}`}>{item.name}</Link>
+            <span>{item.last_price ?? "—"}</span>
+            {!shared && item.observed_at && <small>{t.lastSeen(beijingTime(item.observed_at))}</small>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function ExcludedRegions({ excluded, open }: { excluded: Excluded[]; open?: boolean }) {
   const t = useText(TEXT);
   if (!excluded.length) return null;
   const groups = new Map<string, Excluded[]>();
   for (const item of excluded) groups.set(item.reason, [...(groups.get(item.reason) ?? []), item]);
   return (
-    <details className="store-excluded">
+    <details className="store-excluded" open={open || undefined}>
       <summary>
         <ChevronDown size={14} aria-hidden="true" />
         {t.excluded(excluded.length)}
@@ -456,15 +510,7 @@ export function ExcludedRegions({ excluded }: { excluded: Excluded[] }) {
         {[...groups].map(([reason, items]) => (
           <React.Fragment key={reason}>
             <dt>{REASON_NAMES[reason as Excluded["reason"]]}</dt>
-            <dd>
-              {items.map((item, index) => (
-                <React.Fragment key={item.code}>
-                  {index > 0 && LIST_SEP}
-                  <Link href={`/regions/${item.code}`}>{item.name}</Link>
-                  {item.observed_at && <small>{t.lastSeen(beijingTime(item.observed_at))}</small>}
-                </React.Fragment>
-              ))}
-            </dd>
+            <dd>{items.some((item) => item.last_price) ? <LastPrices items={items} /> : <RegionNames items={items} />}</dd>
           </React.Fragment>
         ))}
       </dl>

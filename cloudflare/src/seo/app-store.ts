@@ -11,6 +11,7 @@ import {
   appDetail,
   appsResponse,
   regionDetail,
+  regionsByPrice,
   regionsResponse,
   type AppsResponse,
   type Area,
@@ -37,6 +38,7 @@ import {
   regionsMeta,
   selectedBoard,
   signedPercent,
+  staleNotice,
   taxLine,
   taxRange,
   tierLabel,
@@ -107,6 +109,8 @@ const AREA_NAMES_EN: Record<Area, string> = {
 
 const zh = {
   noPrices: "<p>暂无可比较的 App Store 价格。</p>",
+  lastPrices: "最后一次采集到的当地标价（已过期，不参与排行）",
+  lastHead: "<th>地区</th><th>标价</th><th>采集时间</th>",
   lowest: "最低",
   highest: "最高",
   yearlyNote: (monthly: string) => `<p>年付与月付的对比使用同一地区的本币标价：年付 ÷（${monthly} × 12）。</p>`,
@@ -148,6 +152,8 @@ const zh = {
   cheapestHead: "<th>套餐</th><th>最便宜地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th><th>采集时间</th>",
   tierCrumb: (tier: string) => `${tier}对比`,
   regionsItem: (currency: string, plans: number) => `（${currency}，${plans} 个套餐有价格）`,
+  overall: "整体哪个区最便宜？",
+  overallText: (items: string) => `<p>按所有可比套餐相对美区差价的中位数，最便宜的是${items}。每个套餐的最低价可能在别的地区。</p>`,
   regionsTitle: "按地区查看 App Store 价格",
   regionsCrumb: "按地区",
   notOffered: (region: string, app: string) => `${region} App Store 未上架 ${app}。`,
@@ -165,6 +171,8 @@ const zh = {
 };
 const en: typeof zh = {
   noPrices: "<p>No comparable App Store price yet.</p>",
+  lastPrices: "Local list prices last collected (out of date, not ranked)",
+  lastHead: "<th>Region</th><th>List price</th><th>Collected</th>",
   lowest: "Lowest",
   highest: "Highest",
   yearlyNote: (monthly: string) =>
@@ -208,6 +216,8 @@ const en: typeof zh = {
   cheapestHead: "<th>Plan</th><th>Cheapest region</th><th>List price</th><th>In USD</th><th>In CNY</th><th>vs US</th><th>Collected</th>",
   tierCrumb: (tier: string) => `${tier} comparison`,
   regionsItem: (currency: string, plans: number) => ` (${currency}, ${plans} plans with a price)`,
+  overall: "Which region is cheapest overall?",
+  overallText: (items: string) => `<p>By the middle difference from the US over every comparable plan, the cheapest are ${items}. A single plan can be cheaper elsewhere.</p>`,
   regionsTitle: "App Store prices by region",
   regionsCrumb: "By region",
   notOffered: (region: string, app: string) => `The ${region} App Store does not offer ${app}.`,
@@ -230,9 +240,22 @@ export const feedTitle = (lang: Lang) => TEXT[lang].feedTitle;
 const converted = (p: { cny: number; usd: number }, lang: Lang, extra = "") =>
   lang === "en" ? `<td>${dollars(p.usd)}${extra}</td><td>${yuan(p.cny)}</td>` : `<td>${yuan(p.cny)}${extra}</td><td>${dollars(p.usd)}</td>`;
 
+/** Prices too old to compare, in region order: the local price and when it was read, nothing else. */
+function lastPricesHtml(board: PlanBoard, lang: Lang) {
+  const rows = board.excluded
+    .filter((e) => e.last_price && e.observed_at)
+    .map(
+      (e) =>
+        `<tr><th scope="row"><a href="/regions/${e.code}">${escapeHtml(e.name)}</a></th><td>${escapeHtml(e.last_price!)}</td><td>${time(e.observed_at!, lang)}</td></tr>`,
+    )
+    .join("");
+  const t = TEXT[lang];
+  return rows ? `<table><caption>${t.lastPrices}</caption><thead><tr>${t.lastHead}</tr></thead><tbody>${rows}</tbody></table>` : "";
+}
+
 function boardTable(board: PlanBoard, lang: Lang) {
   const t = TEXT[lang];
-  if (!board.prices.length) return t.noPrices;
+  if (!board.prices.length) return t.noPrices + lastPricesHtml(board, lang);
   const yearly = board.monthly !== null;
   const rows = board.prices
     .map(
@@ -395,7 +418,11 @@ function appPage(
     initial,
     missing: false,
     history: { app: appId, plan: board.plan.id },
-    jsonLd: [breadcrumbLd(origin, crumbs, lang), appLd(origin, detail, board, crumbs[crumbs.length - 1].path, lang)],
+    jsonLd: [
+      breadcrumbLd(origin, crumbs, lang),
+      // An app without a single offer is not valid structured data.
+      ...(board.prices.length ? [appLd(origin, detail, board, crumbs[crumbs.length - 1].path, lang)] : []),
+    ],
   };
 }
 
@@ -463,10 +490,14 @@ function regionsPage(data: Snapshot, now: number, origin: string, lang: Lang): P
     })
     .join("");
   const other = list.regions.filter((r) => !r.area);
+  const top = regionsByPrice(list).slice(0, 5);
+  const overall = top.length
+    ? `<h2>${t.overall}</h2>${t.overallText(listJoin(top.map((r) => `<a href="/regions/${r.code}">${escapeHtml(r.name)}</a>${lang === "en" ? ` (${signedPercent(r.vs_us!)})` : `（${signedPercent(r.vs_us!)}）`}`), lang))}`
+    : "";
   const meta = regionsMeta(list, lang);
   return {
     ...meta,
-    content: `<h1>${t.regionsTitle}</h1><p>${escapeHtml(meta.description)}</p>${groups}${other.length ? `<ul>${other.map(link).join("")}</ul>` : ""}${t.notes(list)}`,
+    content: `<h1>${t.regionsTitle}</h1><p>${escapeHtml(meta.description)}</p>${overall}${groups}${other.length ? `<ul>${other.map(link).join("")}</ul>` : ""}${t.notes(list)}`,
     initial: { "/api/regions": list },
     missing: false,
     jsonLd: [breadcrumbLd(origin, [{ name: t.regionsCrumb, path: "/regions" }], lang)],
@@ -624,7 +655,8 @@ export async function renderAppStore(request: Request, env: Env) {
   }
   // Responses carry a few texts from config (tier names, tax notes, health reasons) that the snapshot does not.
   const initial = localize(page.initial, lang);
-  const content = localizeLinks(lang, page.content);
+  const notice = page.missing ? null : staleNotice(appsResponse(data, now), path, lang);
+  const content = localizeLinks(lang, (notice ? `<p><strong>${escapeHtml(notice)}</strong></p>` : "") + page.content);
   const canonical = origin + url.pathname;
   // Share images are drawn once per page, in Chinese, and reused by the English page.
   const og = page.missing ? null : ogCard(snapshot, path, now);

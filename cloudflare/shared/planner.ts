@@ -264,3 +264,66 @@ export const REASON_SHORT_I18N: Dict<Record<ExcludedReason, string>> = {
     unchecked: "not collected",
   },
 };
+
+export type SingleRegion = {
+  region: Pick<RankedPrice, "code" | "name" | "tax">;
+  /** A year of every counted app, all bought in this region. */
+  year: { cny: number; usd: number };
+};
+
+/**
+ * One Apple Account belongs to one region, so buying each app where it is
+ * cheapest can take several accounts. The regions (among the chosen ones) where
+ * every counted app has a comparable price, cheapest total first; empty when no
+ * region has them all or when there are fewer than two apps.
+ */
+export function singleRegions(res: TierResponse, result: PlannerResult): SingleRegion[] {
+  const counted = result.lines.filter((l) => l.best && l.plan);
+  if (counted.length < 2) return [];
+  const boards = counted.map(
+    (l) => res.apps.find((a) => a.app.id === l.app.id)!.plans.find((b) => b.plan.id === l.plan!.id)!,
+  );
+  const n = months(result.state.period);
+  const allowed = new Set(result.regions);
+  return boards[0].prices
+    .filter((p) => !allowed.size || allowed.has(p.code))
+    .flatMap(({ code, name, tax }) => {
+      const prices = boards.flatMap((b) => b.prices.find((p) => p.code === code) ?? []);
+      if (prices.length < boards.length) return [];
+      const sum = prices.reduce<{ cny: number; usd: number }>(add, { cny: 0, usd: 0 });
+      return [{ region: { code, name, tax }, year: rounded({ cny: sum.cny * n, usd: sum.usd * n }) }];
+    })
+    .sort((a, b) => a.year.cny - b.year.cny);
+}
+
+export type ExtraCost = {
+  /** A year of every counted app with the extra cost on purchases outside the US. */
+  year: { cny: number; usd: number };
+  /** Net saving against the US over the lines that have a US price. */
+  saving: { cny: number; usd: number };
+  /** Apps that are no longer cheaper than the US once the extra cost is added. */
+  notWorth: AppRef[];
+  /** The year when those are bought in the US instead. */
+  mixed: { cny: number; usd: number };
+};
+
+/** The reader's own premium (percent) applied to everything not bought in the US. */
+export function plannerExtra(result: PlannerResult, extra: number): ExtraCost {
+  const n = months(result.state.period);
+  const zero = { cny: 0, usd: 0 };
+  let year = zero;
+  let saving = zero;
+  let mixed = zero;
+  const notWorth: AppRef[] = [];
+  for (const { best, us, app } of result.lines) {
+    if (!best) continue;
+    const factor = best.code === "us" ? n : n * (1 + extra / 100);
+    const cost = { cny: best.cny * factor, usd: best.usd * factor };
+    year = add(year, cost);
+    const inUs = us && best.code !== "us" && cost.cny >= us.cny * n;
+    mixed = add(mixed, inUs ? { cny: us.cny * n, usd: us.usd * n } : cost);
+    if (inUs) notWorth.push(app);
+    if (us) saving = add(saving, { cny: us.cny * n - cost.cny, usd: us.usd * n - cost.usd });
+  }
+  return { year: rounded(year), saving: rounded(saving), notWorth, mixed: rounded(mixed) };
+}

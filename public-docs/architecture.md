@@ -46,6 +46,13 @@ the future. Every other registered region is listed with a reason: not offered i
 that App Store (unavailable), plan missing, ambiguous (review), stale, failed or
 not yet checked. Yearly prices are never derived from monthly ones.
 
+Apps can be collected at different times, so each app response has its own
+`observed_at` (the newest successful read of that app) next to the snapshot's
+`collected_at`. When every price of an app is too old, `staleNotice` names the app
+and that day in both the browser and the server text, and the plan and region pages
+list the last read local price (`last_price`, `last`) with its original time. Those
+prices are never ranked, converted or used for savings.
+
 ## Price history
 
 Each accepted push records, per app, plan and region, the local price only when
@@ -76,8 +83,15 @@ cheapest region: at least 10% and CNY 600 a year is "worth considering", at leas
 switching" (monthly plans count twelve months). Only comparable list prices are
 used. Gift card premiums and exchange losses are unknown, so the page shows the
 margin at which the saving disappears instead of assuming a cost, and says when a
-list price excludes tax. The home summary and server-rendered text compare monthly
-plans with the US; cards and plan pages follow the reader's comparison region.
+list price excludes tax. Server-rendered text compares
+with the US; in the browser the home summary, cards, plan and region pages follow the
+reader's comparison region.
+
+`shared/real-cost.ts` applies a premium the reader types on the plan page (kept in
+this browser only, 0 by default, never suggested) to one region's list price and
+states what is saved or lost against the comparison region. It does not change
+rankings or the verdict. `yearlyPayback` says after how many months a yearly plan is
+cheaper than the monthly one, from local list prices in the same region.
 
 ## Paying in another region
 
@@ -120,6 +134,11 @@ yearly prices only. Apps without a plan in the tier and period, or without a
 comparable price in the chosen regions, are listed with the reason and left out of
 the totals; savings against the US cover only apps that also have a US price.
 Every price keeps its observation time and App Store source link.
+
+An Apple Account belongs to one region, so `singleRegions` also totals every counted
+app in each region that has a comparable price for all of them. `plannerExtra` adds
+the reader's own premium (shared with the plan pages, kept in the browser, not in the
+link) to everything bought outside the US.
 
 The whole state lives in the query string
 (`/planner?tier=top&period=year&apps=chatgpt:pro200-month,claude&regions=tr,ng`),
@@ -219,8 +238,10 @@ An open tab asks for new data at most every five minutes, matching the edge cach
 
 `shared/text-match.ts` is used by the site search and every region filter: each word
 must match, in any order, and regions are found by Chinese or English name, code or
-currency in both languages. An app and a region together (`ChatGPT 土耳其`) lead to
-that region's page. The app page keeps its view in `?view=history|plans` and
+currency in both languages. `shared/search-words.ts` adds aliases, nicknames and currency
+names, and one-slip misspellings of app names when nothing else matches. An app and a region together (`ChatGPT 土耳其`) lead to
+that region's page. The app page keeps its view in `?view=history|plans`,
+the ranking filters in `?area=` and `?gift=1`, the tier page its billing in `?period=`, and
 `/changes` keeps its filters in `?dir=` and `?app=`; canonical URLs leave them out.
 
 ## Pages and URLs
@@ -237,7 +258,7 @@ that region's page. The app page keeps its view in `?view=history|plans` and
 | `/map`, `/map/{app}`, `/map/{app}/{plan}` | Tile map of one plan, regions coloured by their difference from the US price; `/map` shows the first app's featured plan |
 | `/about` | Data source and rules |
 | `/apps/{app}/og.png`, `/apps/{app}/{plan}/og.png`, `/tiers/{tier}/og.png` | Share image (1200×630 PNG) of that page; `?v=` is the card version |
-| `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items) |
+| `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items); `?app=`, `?region=` and `?dir=down\|up` narrow it, other queries redirect to the canonical address |
 | `/en/...` | The same pages in English (`/en/`, `/en/apps/...`, …) and `/en/feed.xml`; see Languages |
 
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301

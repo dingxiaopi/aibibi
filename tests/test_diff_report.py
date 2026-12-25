@@ -50,6 +50,14 @@ class DiffReportTests(unittest.TestCase):
         self.assertFalse(report['anomalous'])
         self.assertIn('基线', markdown(report))
 
+    def test_a_jumping_exchange_rate_is_an_anomaly_of_its_own(self):
+        self.previous['fx'] = {'rates': {'USD': 1, 'CNY': 7.0, 'TRY': 40.0, 'JPY': 150.0}}
+        report = diff(self.previous, self.current(fx={'rates': {'USD': 1, 'CNY': 7.1, 'TRY': 4.0, 'EUR': 0.9}}))
+        self.assertEqual([(m['currency'], m['pct']) for m in report['sections']['rate_moves']], [('TRY', -90.0)])
+        self.assertTrue(report['anomalous'])
+        self.assertFalse(report['sections']['price_moves'], 'list prices did not change')
+        self.assertIn('TRY：1 美元 = 40.0 → 4.0（-90.0%）', markdown(report))
+
     def test_price_moves_use_local_prices_and_a_configurable_threshold(self):
         current = self.current([(0, row(price=24.99, at=NEW)), (1, row(region='ph', price=10.5, at=NEW))])
         report = diff(self.previous, current, threshold=0.2)

@@ -70,6 +70,8 @@ export type HealthApp = {
   checked_at: string | null;
   /** Oldest observation among the app's comparable prices. */
   oldest_observed_at: string | null;
+  /** When the first of those prices becomes too old to rank; null without a comparable price. */
+  expires_at: string | null;
 };
 export type HealthRegion = {
   code: string;
@@ -253,6 +255,9 @@ export function healthResponse(data: Snapshot, now: number): DataHealthResponse 
       total: plans.length * data.regions.length,
       checked_at: latest(checks),
       oldest_observed_at: earliest(observed),
+      expires_at: observed.length
+        ? new Date(Date.parse(earliest(observed)!) + STALE_DAYS * 86_400_000).toISOString()
+        : null,
     });
   }
   issues.sort(
