@@ -52,6 +52,7 @@ const zh = {
   app: "应用",
   allApps: "全部应用",
   rss: "RSS 订阅",
+  rssFiltered: "订阅当前筛选的 RSS",
   noMatch: "没有符合条件的调价记录。",
   converted: (amount: string) => `折合 ${amount}`,
   more: (n: number) => `显示更多（还有 ${n} 条）`,
@@ -75,6 +76,7 @@ const en: typeof zh = {
   app: "App",
   allApps: "All apps",
   rss: "RSS feed",
+  rssFiltered: "RSS feed of the current filter",
   noMatch: "No price change matches.",
   converted: (amount: string) => `about ${amount}`,
   more: (n: number) => `Show more (${n} left)`,
@@ -111,6 +113,11 @@ export function StoreChanges() {
     (c) =>
       (direction === "all" || (direction === "down" ? c.pct < 0 : c.pct > 0)) && (app === "all" || c.app.id === app),
   );
+  const feedParams = new URLSearchParams();
+  if (app !== "all") feedParams.set("app", app);
+  if (direction !== "all") feedParams.set("dir", direction);
+  const feedHref = pageHref("/feed.xml") + (feedParams.size ? `?${feedParams}` : "");
+  const feedLabel = feedParams.size ? t.rssFiltered : t.rss;
   const days: { key: string; label: string; items: FeedChange[] }[] = [];
   for (const change of list.slice(0, shown)) {
     const { key, label } = dayLabel(change.at);
@@ -191,7 +198,7 @@ export function StoreChanges() {
               <CurrencyToggle value={currency} onChange={setCurrency} />
               <WeeklyCardButton changes={data.changes} now={now} />
               <Button asChild variant="outline">
-                <a href={pageHref("/feed.xml")} target="_blank" rel="noopener" aria-label={t.rss} title={t.rss}>
+                <a href={feedHref} target="_blank" rel="noopener" aria-label={feedLabel} title={feedLabel}>
                   <Rss aria-hidden="true" />
                   <span className="changes-rss-label">RSS</span>
                 </a>

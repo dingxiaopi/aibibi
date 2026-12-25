@@ -39,6 +39,7 @@ import { ShareCardButton } from "@/components/share-card";
 import { LastChange, PriceHistory } from "@/components/price-history";
 import { recentChanges } from "../../shared/price-history";
 import { PlanVerdict } from "@/components/verdict";
+import { RealCost, YearlyPayback } from "@/components/real-cost";
 import { NotFound } from "./store-not-found";
 import { useNarrow } from "../lib/use-media";
 import { RegionLabel, vsUsLabel } from "@/components/price-card";
@@ -72,6 +73,7 @@ const zh = {
   sorted: "按折算价从低到高排列；",
   against: (region: string) => `百分比相对${region}同一套餐。`,
   noBase: "所选地区暂无可比价格。",
+  noneComparable: "目前没有可比较的价格，所以没有排行。各地区的原因和最后看到的标价列在下面。",
   details: "点击折算价查看详情。 标「不含税」的地区（美国、加拿大）结账时另加税，排行按标价计算。",
   yearlyBefore: " 「比月付省」用同一地区的本币标价计算：年付 ÷（",
   yearlyAfter: " × 12），不受汇率影响。",
@@ -105,6 +107,7 @@ const en: typeof zh = {
   sorted: "Cheapest first by converted price; ",
   against: (region: string) => `percentages compare with the same plan in ${region}. `,
   noBase: "the selected region has no comparable price. ",
+  noneComparable: "There is no comparable price right now, so nothing is ranked. Each region's reason and last observed list price are listed below.",
   details: "Tap a converted price for details. Regions marked “excl. tax” (US, Canada) add tax at checkout; rankings use list prices.",
   yearlyBefore: " “Less than monthly” uses local list prices in the same region: yearly ÷ (",
   yearlyAfter: " × 12), unaffected by exchange rates.",
@@ -162,7 +165,7 @@ export function StoreApp({ app, plan }: { app: string; plan?: string }) {
         <div>
           <h1>{plan ? t.planTitle(planName(board.plan)) : t.appTitle(data.app.name)}</h1>
           <p>
-            {data.app.provider} · {t.collected(beijingTime(data.collected_at))} ·{" "}
+            {data.app.provider} · {t.collected(beijingTime(data.observed_at ?? data.collected_at))} ·{" "}
             <StoreLink href={data.app.store_url}>{t.usPage}</StoreLink>
           </p>
         </div>
@@ -289,6 +292,8 @@ function RegionView({
           <PlanVerdict board={board} base={base} currency={currency} />
           {history && <LastChange history={history} onShow={onShowHistory} />}
           <SummaryCards board={board} currency={currency} base={base} region={region} />
+          <RealCost key={planId} board={board} base={base} currency={currency} />
+          <YearlyPayback boards={data.plans} board={board} base={base} />
           <section className="store-panel">
             <div className="store-panel-head">
               <h2>{t.ranking(planName(board.plan))}</h2>
@@ -335,17 +340,21 @@ function RegionView({
                 </>
               )}
             </p>
-            <PriceRanking
-              key={planId}
-              plan={planName(board.plan)}
-              base={base}
-              onSelect={setCode}
-              prices={prices}
-              currency={currency}
-              total={board.prices.length}
-              changes={changes}
-            />
-            <ExcludedRegions excluded={board.excluded} />
+            {board.prices.length ? (
+              <PriceRanking
+                key={planId}
+                plan={planName(board.plan)}
+                base={base}
+                onSelect={setCode}
+                prices={prices}
+                currency={currency}
+                total={board.prices.length}
+                changes={changes}
+              />
+            ) : (
+              <p className="store-empty">{t.noneComparable}</p>
+            )}
+            <ExcludedRegions excluded={board.excluded} open={!board.prices.length} />
           </section>
         </>
       )}

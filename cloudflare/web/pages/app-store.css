@@ -448,6 +448,19 @@ li[data-mark="highest"] .store-mark {
   color: var(--muted);
   font-size: 11px;
 }
+.store-last-prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 4px 20px;
+  margin-top: 6px;
+}
+.store-last-prices li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
 .store-table-wrap {
   overflow-x: auto;
 }

@@ -37,6 +37,7 @@ import {
   regionsMeta,
   selectedBoard,
   signedPercent,
+  staleNotice,
   taxLine,
   taxRange,
   tierLabel,
@@ -107,6 +108,8 @@ const AREA_NAMES_EN: Record<Area, string> = {
 
 const zh = {
   noPrices: "<p>暂无可比较的 App Store 价格。</p>",
+  lastPrices: "最后一次采集到的当地标价（已过期，不参与排行）",
+  lastHead: "<th>地区</th><th>标价</th><th>采集时间</th>",
   lowest: "最低",
   highest: "最高",
   yearlyNote: (monthly: string) => `<p>年付与月付的对比使用同一地区的本币标价：年付 ÷（${monthly} × 12）。</p>`,
@@ -165,6 +168,8 @@ const zh = {
 };
 const en: typeof zh = {
   noPrices: "<p>No comparable App Store price yet.</p>",
+  lastPrices: "Local list prices last collected (out of date, not ranked)",
+  lastHead: "<th>Region</th><th>List price</th><th>Collected</th>",
   lowest: "Lowest",
   highest: "Highest",
   yearlyNote: (monthly: string) =>
@@ -230,9 +235,22 @@ export const feedTitle = (lang: Lang) => TEXT[lang].feedTitle;
 const converted = (p: { cny: number; usd: number }, lang: Lang, extra = "") =>
   lang === "en" ? `<td>${dollars(p.usd)}${extra}</td><td>${yuan(p.cny)}</td>` : `<td>${yuan(p.cny)}${extra}</td><td>${dollars(p.usd)}</td>`;
 
+/** Prices too old to compare, in region order: the local price and when it was read, nothing else. */
+function lastPricesHtml(board: PlanBoard, lang: Lang) {
+  const rows = board.excluded
+    .filter((e) => e.last_price && e.observed_at)
+    .map(
+      (e) =>
+        `<tr><th scope="row"><a href="/regions/${e.code}">${escapeHtml(e.name)}</a></th><td>${escapeHtml(e.last_price!)}</td><td>${time(e.observed_at!, lang)}</td></tr>`,
+    )
+    .join("");
+  const t = TEXT[lang];
+  return rows ? `<table><caption>${t.lastPrices}</caption><thead><tr>${t.lastHead}</tr></thead><tbody>${rows}</tbody></table>` : "";
+}
+
 function boardTable(board: PlanBoard, lang: Lang) {
   const t = TEXT[lang];
-  if (!board.prices.length) return t.noPrices;
+  if (!board.prices.length) return t.noPrices + lastPricesHtml(board, lang);
   const yearly = board.monthly !== null;
   const rows = board.prices
     .map(
@@ -624,7 +642,8 @@ export async function renderAppStore(request: Request, env: Env) {
   }
   // Responses carry a few texts from config (tier names, tax notes, health reasons) that the snapshot does not.
   const initial = localize(page.initial, lang);
-  const content = localizeLinks(lang, page.content);
+  const notice = page.missing ? null : staleNotice(appsResponse(data, now), path, lang);
+  const content = localizeLinks(lang, (notice ? `<p><strong>${escapeHtml(notice)}</strong></p>` : "") + page.content);
   const canonical = origin + url.pathname;
   // Share images are drawn once per page, in Chinese, and reused by the English page.
   const og = page.missing ? null : ogCard(snapshot, path, now);

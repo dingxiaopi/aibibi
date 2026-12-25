@@ -2,12 +2,14 @@ import { AREAS } from "../../shared/app-prices";
 import { appNames, regionMeta, regionsMeta } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { SITE_NAME, LANG, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
-import { AREA_LABELS } from "@/components/region-picker";
+import { AREA_LABELS, RegionPicker } from "@/components/region-picker";
+import { usePreference } from "../lib/use-preference";
+import type { RankedPrice, RegionDetailResponse } from "../../shared/app-prices";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
-import { CurrencyToggle, StoreLink, TaxNote, VsUs, YearlySaving, converted } from "@/components/app-prices";
+import { CurrencyToggle, Difference, StoreLink, TaxNote, VsUs, YearlySaving, converted } from "@/components/app-prices";
 import { taxRange } from "../../shared/app-store-meta";
 import {
   APP_BRAND,
@@ -49,6 +51,10 @@ const zh = {
   unchecked: "尚未采集这个地区。",
   noPrice: "暂无价格",
   rank: (rank: number, total: number) => `第 ${rank} / ${total}`,
+  last: (price: string, at: string) => `最后看到 ${price}（${at}）`,
+  against: (region: string) => `相对${region}`,
+  compared: (region: string, cheaper: number, total: number) =>
+    total ? `${total} 个套餐两地都有价格，这里有 ${cheaper} 个比${region}便宜。` : `和${region}没有可以对比的套餐。`,
 };
 const en: typeof zh = {
   priced: (apps: number, plans: number) => `${apps} apps · ${plans} plans with a price`,
@@ -75,6 +81,10 @@ const en: typeof zh = {
   unchecked: "This region has not been collected yet.",
   noPrice: "No price",
   rank: (rank: number, total: number) => `${rank} of ${total}`,
+  last: (price: string, at: string) => ` · last seen ${price} (${at})`,
+  against: (region: string) => `vs ${region}`,
+  compared: (region: string, cheaper: number, total: number) =>
+    total ? `${total} plans have a price in both regions; ${cheaper} of them ${cheaper === 1 ? "is" : "are"} cheaper here (compared with ${region}).` : `No plan can be compared with ${region}.`,
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
@@ -127,10 +137,24 @@ export function StoreRegions() {
   );
 }
 
+const priceKey = (app: string, plan: string) => `${app}/${plan}`;
+/** One region's comparable prices by app and plan. */
+const pricesOf = (detail: RegionDetailResponse | null) =>
+  new Map<string, RankedPrice>(
+    (detail?.apps ?? []).flatMap(({ app, plans }) =>
+      plans.flatMap(({ plan, price }) => (price ? [[priceKey(app.id, plan.id), price] as const] : [])),
+    ),
+  );
+
 export function StoreRegion({ code }: { code: string }) {
   const t = useText(TEXT);
   const { data, error, retry } = useRegionDetail(code);
   const [currency, setCurrency] = useCurrency();
+  const [saved, setBase] = usePreference("bijia-region", "us");
+  // A region is not compared with itself; the US stands in.
+  const baseCode = saved === code ? "us" : saved;
+  const regions = useRegions();
+  const reference = useRegionDetail(baseCode);
   const narrow = useNarrow();
   usePageMeta(data ? regionMeta(data, LANG) : null);
   if (!data)
@@ -142,6 +166,13 @@ export function StoreRegion({ code }: { code: string }) {
       <PageSkeleton variant="table" label={t.loading} />
     );
   const region = data.region;
+  // The US difference comes with every price; another region's prices are read separately.
+  const other = baseCode !== "us" && baseCode !== code && reference.data ? reference.data.region : null;
+  const basePrices = pricesOf(baseCode !== code ? reference.data : null);
+  const here = [...pricesOf(data)].filter(([key]) => basePrices.has(key));
+  const cheaper = here.filter(([key, price]) => price.cny < basePrices.get(key)!.cny).length;
+  const lastSeen = (last: { display_price: string; observed_at: string } | null) =>
+    last && <> {t.last(last.display_price, beijingTime(last.observed_at))}</>;
   return (
     <>
       <div className="catalog-breadcrumb">
@@ -176,8 +207,12 @@ export function StoreRegion({ code }: { code: string }) {
           </p>
         )}
         <div className="store-toolbar">
+          {regions.data && (
+            <RegionPicker regions={regions.data.regions.filter((r) => r.code !== code)} code={baseCode} onChange={setBase} />
+          )}
           <CurrencyToggle value={currency} onChange={setCurrency} />
         </div>
+        {reference.data && baseCode !== code && <p>{t.compared(reference.data.region.name, cheaper, here.length)}</p>}
       </div>
       {data.apps.map(({ app, status, store_url, plans }) => (
         <section className="store-panel" key={app.id}>
@@ -194,13 +229,20 @@ export function StoreRegion({ code }: { code: string }) {
             <p className="store-empty">{status === "failed" ? t.failed : t.unchecked}</p>
           ) : narrow ? (
             <ul className="price-cards">
-              {plans.map(({ plan, price, total, reason }) => (
+              {plans.map(({ plan, price, total, reason, last }) => (
                 <li key={plan.id}>
                   {price ? (
                     <PriceCard
                       price={price}
                       currency={currency}
                       total={total}
+                      meta={
+                        other && (
+                          <span>
+                            {t.against(other.name)} <Difference price={price} base={basePrices.get(priceKey(app.id, plan.id))} />
+                          </span>
+                        )
+                      }
                       heading={<Link href={`/apps/${app.id}/${plan.id}`}>{planName(plan)}</Link>}
                       notes={
                         <>
@@ -216,7 +258,7 @@ export function StoreRegion({ code }: { code: string }) {
                           <Link href={`/apps/${app.id}/${plan.id}`}>{planName(plan)}</Link>
                         </div>
                       </header>
-                      <span className="store-none">{reason ? REASON_NAMES[reason] : t.noPrice}</span>
+                      <span className="store-none">{reason ? REASON_NAMES[reason] : t.noPrice}{lastSeen(last)}</span>
                     </article>
                   )}
                 </li>
@@ -224,7 +266,7 @@ export function StoreRegion({ code }: { code: string }) {
             </ul>
           ) : (
             <ul className="store-region-plans">
-              {plans.map(({ plan, price, total, reason }) => (
+              {plans.map(({ plan, price, total, reason, last }) => (
                 <li key={plan.id}>
                   <Link href={`/apps/${app.id}/${plan.id}`} className="store-region-plan-name">
                     {planName(plan)}
@@ -237,14 +279,18 @@ export function StoreRegion({ code }: { code: string }) {
                         {converted(price, currency)}
                         <TaxNote price={price} currency={currency} compact />
                       </b>
-                      <VsUs price={price} />
+                      {other ? (
+                        <Difference price={price} base={basePrices.get(priceKey(app.id, plan.id))} />
+                      ) : (
+                        <VsUs price={price} />
+                      )}
                       <span className="store-rank-of" data-mark={price.mark ?? undefined}>
                         {t.rank(price.rank, total)}
                         <i aria-hidden="true" style={{ width: `${(price.rank / Math.max(total, 1)) * 100}%` }} />
                       </span>
                     </>
                   ) : (
-                    <span className="store-none">{reason ? REASON_NAMES[reason] : t.noPrice}</span>
+                    <span className="store-none">{reason ? REASON_NAMES[reason] : t.noPrice}{lastSeen(last)}</span>
                   )}
                 </li>
               ))}

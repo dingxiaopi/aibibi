@@ -63,3 +63,27 @@
   align-items: center;
   gap: 4px 8px;
 }
+/* The reader's own premium, and yearly against monthly. */
+.real-cost { margin-bottom: 14px; }
+.real-cost h2 { font-size: 15px; font-weight: 600; }
+.real-cost summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
+.real-cost summary::-webkit-details-marker { display: none; }
+.real-cost summary svg { flex: none; color: var(--muted); }
+.real-cost[open] summary svg { transform: rotate(180deg); }
+.yearly-payback { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.yearly-payback h2 { color: var(--ink); font-size: 14px; font-weight: 600; }
+.yearly-payback small { font-size: 12px; }
+.real-cost-form { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 12px 0 8px; font-size: 13px; }
+.real-cost-form > * { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.real-cost-input { display: inline-flex; align-items: center; gap: 6px; }
+.real-cost-input input { width: 84px; color: var(--ink); }
+.real-cost .store-caption { margin: 0; font-size: 12px; }
+.real-cost dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 12px 0 0; }
+.real-cost dt, .real-cost dl small { color: var(--muted); font-size: 12px; }
+.real-cost dd { margin: 2px 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.real-cost [data-tone="cheaper"] dd { color: var(--official-good); }
+.real-cost [data-tone="pricier"] dd { color: var(--official-bad); }
+@media (max-width: 639px) {
+  .real-cost-form > * { width: 100%; justify-content: space-between; }
+  .real-cost dl { grid-template-columns: 1fr; gap: 10px; }
+}

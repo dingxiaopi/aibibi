@@ -113,6 +113,8 @@ export type ExcludedReason =
 export type Excluded = RegionRef & {
   reason: ExcludedReason;
   observed_at: string | null;
+  /** The local list price last read there, at `observed_at`; shown with its date, never ranked or converted. */
+  last_price: string | null;
 };
 export type PlanRef = { id: string; label: string; period: "month" | "year" };
 export type PlanBoard = {
@@ -150,6 +152,8 @@ export type AppSummary = AppRef & {
     regions: number;
   })[];
   unavailable: RegionRef[];
+  /** When a price of this app was last read; apps may be collected at different times. */
+  observed_at: string | null;
 };
 export type AppsResponse = SnapshotMeta & {
   apps: AppSummary[];
@@ -161,6 +165,8 @@ export type AppDetailResponse = SnapshotMeta & {
   plans: PlanBoard[];
   unavailable: RegionRef[];
   failed: RegionRef[];
+  /** When a price of this app was last read; `collected_at` is the snapshot's. */
+  observed_at: string | null;
 };
 export type RegionsResponse = SnapshotMeta & {
   regions: (RegionRef & { apps: number; plans: number })[];
@@ -171,6 +177,8 @@ export type RegionPlanPrice = {
   /** Comparable regions for this plan; `price.rank` is out of this many. */
   total: number;
   reason: ExcludedReason | null;
+  /** Without a comparable price: the local list price last read, with its original time. */
+  last: { display_price: string; observed_at: string } | null;
 };
 export type RegionDetailResponse = SnapshotMeta & {
   region: RegionRef;
@@ -241,6 +249,17 @@ export function comparable(row: SnapshotPrice, data: Snapshot, now: number) {
   return Number.isFinite(at) && at <= now + 60_000 && now - at <= STALE_DAYS * DAY;
 }
 
+/** The newest successful read of any of the app's prices, however old. */
+function lastObserved(data: Snapshot, app: string) {
+  let latest: string | null = null;
+  for (const row of data.prices) {
+    if (row.app !== app || row.status !== "ok" || !isStore(row)) continue;
+    const at = observedAt(row, data);
+    if (Number.isFinite(Date.parse(at)) && (!latest || Date.parse(at) > Date.parse(latest))) latest = at;
+  }
+  return latest;
+}
+
 const markKey = (app: string, region: string) => `${app}/${region}`;
 
 /** The monthly plan paired with a yearly one by id: `pro-year` pairs with `pro-month`. */
@@ -290,6 +309,7 @@ export function planBoard(
       ...regionRef(region),
       reason,
       observed_at: row?.status === "ok" ? observedAt(row, data) : null,
+      last_price: (row?.status === "ok" && row.display_price) || null,
     });
   }
   usable.sort((a, b) => a.row.cny! - b.row.cny!);
@@ -374,10 +394,15 @@ export function appsResponse(data: Snapshot, now: number): AppsResponse {
           return { ...planRef(plan), lowest: board.lowest, us: board.us, regions: board.prices.length };
         }),
         unavailable: regionsMarked(data, data.unavailable, app.id),
+        observed_at: lastObserved(data, app.id),
       };
     }),
   };
 }
+
+/** Apps whose every price is too old to compare: they were read once, but not recently. */
+export const staleApps = (list: Pick<AppsResponse, "apps">) =>
+  list.apps.filter((app) => app.observed_at && app.plans.every((plan) => !plan.lowest));
 
 export function appDetail(data: Snapshot, id: string, now: number): AppDetailResponse | null {
   const app = findApp(data, id);
@@ -389,6 +414,7 @@ export function appDetail(data: Snapshot, id: string, now: number): AppDetailRes
     plans: plansOf(data, app).map((plan) => planBoard(data, app, plan, now)),
     unavailable: regionsMarked(data, data.unavailable, app.id),
     failed: regionsMarked(data, data.failures, app.id),
+    observed_at: lastObserved(data, app.id),
   };
 }
 
@@ -421,11 +447,16 @@ export function regionDetail(data: Snapshot, code: string, now: number): RegionD
       const key = markKey(app.id, code);
       const plans = plansOf(data, app).map((plan) => {
         const board = planBoard(data, app, plan, now);
+        const excluded = board.excluded.find((e) => e.code === code);
         return {
           plan: planRef(plan),
           price: board.prices.find((p) => p.code === code) ?? null,
           total: board.prices.length,
-          reason: board.excluded.find((e) => e.code === code)?.reason ?? null,
+          reason: excluded?.reason ?? null,
+          last:
+            excluded?.last_price && excluded.observed_at
+              ? { display_price: excluded.last_price, observed_at: excluded.observed_at }
+              : null,
         };
       });
       const status = unavailable.has(key)

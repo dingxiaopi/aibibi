@@ -4,6 +4,7 @@
  */
 import { SITE_NAME, SITE_NAME_EN } from "./site";
 import { withTax, type RegionTax } from "./region-tax";
+import { staleApps } from "./app-prices";
 import type {
   AppDetailResponse,
   AppsResponse,
@@ -38,6 +39,26 @@ export const REASON_NAMES_I18N: Dict<Record<ExcludedReason, string>> = {
     unchecked: "Not collected yet",
   },
 };
+
+/**
+ * Names the apps whose prices are all too old to compare, with the day each was
+ * last read. On an app's own page only that app matters; null when nothing is stale.
+ */
+export function staleNotice(list: Pick<AppsResponse, "apps" | "stale_days">, path: string, lang: Lang) {
+  const own = /^\/(?:apps|map)\/([a-z0-9-]+)/.exec(path)?.[1];
+  const apps = staleApps(list).filter((app) => !own || app.id === own);
+  if (!apps.length || /^\/(?:about|guide|developers|changes|data-health)$/.test(path)) return null;
+  const day = (iso: string) => formatTime(iso, lang).slice(0, 10);
+  // Apps read on the same day share one date.
+  const days = new Map<string, string[]>();
+  for (const app of apps) days.set(day(app.observed_at!), [...(days.get(day(app.observed_at!)) ?? []), app.name]);
+  const names = [...days].map(([date, items]) =>
+    lang === "en" ? `${listJoin(items, lang)} (last observed ${date})` : `${listJoin(items, lang)}（最后看到 ${date}）`,
+  );
+  return lang === "en"
+    ? `Not updated for more than ${list.stale_days} days: ${names.join("; ")}. Rankings and savings are paused until the next collection; plan and region pages still list the last observed local prices. Check the App Store before you buy.`
+    : `价格超过 ${list.stale_days} 天没有更新：${names.join("；")}。排行和省钱结论暂停，等下次采集后恢复；套餐页和地区页仍列出最后看到的当地标价，购买前请到 App Store 核对。`;
+}
 
 export type PageMeta = { title: string; description: string };
 

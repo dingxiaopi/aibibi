@@ -5,7 +5,7 @@ import { ArrowRight, Layers, LayoutGrid, List } from "lucide-react";
 import { AREAS } from "../../shared/app-prices";
 import { homeMeta, tierLabel, tierSummary } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
-import { LANG, LIST_SEP, showPlan as planName, useText } from "../lib/i18n";
+import { LANG, LIST_SEP, showPlan as planName, showTime, useText } from "../lib/i18n";
 import { AREA_LABELS } from "@/components/region-picker";
 import { TIERS, TIER_PLANS } from "../../shared/plan-tiers";
 import { Link } from "@/components/link";
@@ -31,6 +31,7 @@ const zh = {
   listPrice: (region: string) => `${region}标价`,
   noPrice: "暂无可比价格",
   noFeatured: "主推套餐暂无可比较价格。",
+  outdated: (days: number, at: string) => `价格超过 ${days} 天没有更新，暂停排行。最后看到：${at}。`,
   priced: (n: number) => `${n} 个地区有价格`,
   unavailable: (names: string) => ` · ${names}未上架`,
   allPlans: "全部套餐",
@@ -54,6 +55,7 @@ const en: typeof zh = {
   listPrice: (region: string) => `${region} list price`,
   noPrice: "No comparable price",
   noFeatured: "The featured plan has no comparable price yet.",
+  outdated: (days: number, at: string) => `Not updated for more than ${days} days, so not ranked. Last observed: ${at}.`,
   priced: (n: number) => `${n} regions with a price`,
   unavailable: (names: string) => ` · not offered in ${names}`,
   allPlans: "All plans",
@@ -161,7 +163,11 @@ export function StoreHome() {
                   )}
                 </Link>
               ) : (
-                <p className="store-empty">{t.noFeatured}</p>
+                <p className="store-empty">
+                  {app.observed_at && app.plans.every((p) => !p.lowest)
+                    ? t.outdated(data.stale_days, showTime(app.observed_at))
+                    : t.noFeatured}
+                </p>
               )}
               <ul className="store-app-plans">
                 {app.plans.map((plan) => (

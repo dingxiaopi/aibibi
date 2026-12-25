@@ -35,16 +35,18 @@ Add `--plain` to hide the demo notice and see the site as it looks in production
 - **Is it worth it?**: the home page says which monthly plans are worth buying in another region and which are not; plan pages show the saving, the break-even margin for gift card premiums and exchange losses, and what to check before changing region. List prices only; the rule is published on `/about`.
 - **App pages**: one page per app with a per-region price ranking for every plan (e.g. ChatGPT Plus monthly,
   Claude Max yearly), plus lowest, highest, median and difference from the US price.
-- **Region pages**: every plan of every app in one region, and the apps not offered there.
+- **Region pages**: every plan of every app in one region, and the apps not offered there; compare with any other region, sharing the choice made on the home and plan pages.
 - **Unavailable and stale prices**: regions where the App Store explicitly does not offer an app are listed separately;
   failed, missing and prices older than seven days are excluded from rankings.
+- **Out-of-date prices**: when an app has not been collected for more than seven days, pages say when its prices were last observed and pause its ranking; plan and region pages list the last observed local prices, unranked and unconverted.
+- **Real cost**: enter your own gift card premium and exchange loss on a plan page to see the real cost, the net saving or loss against the comparison region and the local currency needed for a year; plans with yearly billing say after how many months yearly is cheaper.
 - **Price history**: every App Store price change is recorded; plan pages show the last change, a 90-day trend and a change log, and
   rankings mark regions whose price changed in the last 30 days.
 - **Same-tier comparison**: `/tiers/{entry|main|top}` puts every app's plans of one tier side by side in one region, monthly and yearly apart, and lists each plan's cheapest region; tiers are assigned in `config/plan-tiers.json`.
 - **Region price map**: `/map` is a tile map (one equal square per region, grouped roughly by continent, with no borders or coastlines) coloured by each region's price against the US for one plan; switch apps and plans, hover or tap for the local price, conversions and observation time. Regions where the app is not offered or the price is missing are styled apart.
 - **Yearly vs monthly**: yearly plans show, per region, how much they save against twelve monthly payments, from local list prices only.
 - **Tax**: US and Canadian list prices exclude tax and are labelled; Canada also shows an estimated checkout range from its published rates.
-- **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change.
+- **Price-change feed**: `/feed.xml` is an RSS feed with one item per App Store price change; `?app=claude` narrows it to one app and `?dir=down` to cuts.
 - **Share cards (OG images)**: plan, app and tier pages preview in social apps with a card drawn by the Worker: cheapest region, price, comparison with the US, observation time and site name; it follows the price snapshot and is edge-cached.
 - **Open data**: `/developers` documents the read-only JSON endpoints and terms of use, with CSV downloads (all prices, per plan, per region) and an embeddable price table.
 - **CNY / USD toggle**: converted with the public exchange rate at collection time; the local price is kept too.
