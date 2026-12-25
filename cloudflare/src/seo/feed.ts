@@ -20,12 +20,14 @@ export const FEED_ITEMS = 50;
 export const feedPath = (path: string) => splitLang(path).path === FEED_PATH;
 
 const DIRECTIONS = ["down", "up"];
-/** The canonical query of a feed: one known app and/or one direction, in a fixed order; anything else is dropped. */
-export function feedQuery(params: URLSearchParams, apps: string[]) {
+/** The canonical query of a feed: one known app, region and direction, in a fixed order; anything else is dropped. */
+export function feedQuery(params: URLSearchParams, apps: string[], regions: string[]) {
   const app = params.get("app") ?? "";
   const dir = params.get("dir") ?? "";
   const query = new URLSearchParams();
   if (apps.includes(app)) query.set("app", app);
+  const region = params.get("region") ?? "";
+  if (regions.includes(region)) query.set("region", region);
   if (DIRECTIONS.includes(dir)) query.set("dir", dir);
   return query;
 }
@@ -35,17 +37,19 @@ export async function feed(request: Request, env: Env) {
   const { lang } = splitLang(url.pathname);
   const origin = siteOrigin(url.origin);
   const data = localize(await loadSnapshot(env), lang);
-  const filter = feedQuery(url.searchParams, data.apps.map((a) => a.id));
+  const filter = feedQuery(url.searchParams, data.apps.map((a) => a.id), data.regions.map((r) => r.code));
   const query = filter.size ? `?${filter}` : "";
   // One address per feed, so stray parameters cannot multiply cache entries.
   if (url.search !== query) return Response.redirect(url.origin + url.pathname + query, 301);
   const app = data.apps.find((a) => a.id === filter.get("app"));
+  const region = data.regions.find((r) => r.code === filter.get("region"));
   const dir = filter.get("dir");
   const items = changeFeed(data, await readAllHistory(env), Infinity)
-    .changes.filter((c) => (!app || c.app.id === app.id) && (!dir || (dir === "down" ? c.pct < 0 : c.pct > 0)))
+    .changes.filter((c) => (!app || c.app.id === app.id) && (!region || c.code === region.code) && (!dir || (dir === "down" ? c.pct < 0 : c.pct > 0)))
     .slice(0, FEED_ITEMS);
   const only = [
     app?.name,
+    region?.name,
     dir && (lang === "en" ? (dir === "down" ? "price cuts" : "price rises") : dir === "down" ? "只看降价" : "只看涨价"),
   ].filter(Boolean);
   const title = [feedTitle(lang), ...only].join(" · ");

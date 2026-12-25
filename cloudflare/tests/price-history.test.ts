@@ -239,11 +239,13 @@ test("the RSS feed lists recorded price changes newest first, never the baseline
   assert.deepEqual(await titles("?app=claude"), ["Claude"]);
   assert.deepEqual(await titles("?dir=down"), ["ChatGPT"]);
   assert.deepEqual(await titles("?app=claude&dir=down"), []);
+  assert.deepEqual(await titles("?region=tr"), ["ChatGPT"]);
+  assert.deepEqual(await titles("?app=claude&region=tr"), []);
   const filtered = await (await get("?app=claude&dir=up")).text();
   assert.match(filtered, /<channel><title>[^<]+ · Claude · 只看涨价<\/title>/);
   assert.ok(filtered.includes('href="https://example.test/feed.xml?app=claude&amp;dir=up" rel="self"'));
   // Unknown values and stray parameters lead to one canonical address.
-  for (const [query, to] of [["?app=nobody", ""], ["?dir=down&app=claude&x=1", "?app=claude&dir=down"]]) {
+  for (const [query, to] of [["?app=nobody", ""], ["?dir=down&region=jp&app=claude&x=1", "?app=claude&region=jp&dir=down"], ["?region=zz", ""]]) {
     const moved = await get(query);
     assert.equal(moved.status, 301);
     assert.equal(moved.headers.get("Location"), `https://example.test/feed.xml${to}`);

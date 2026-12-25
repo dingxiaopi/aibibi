@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Copy } from "lucide-react";
+import { exclTax, planName } from "../../shared/app-store-meta";
 import { priceKey, pricesOf } from "../lib/region-prices";
 import type { AppsResponse, PlanBoard, RankedPrice, RegionDetailResponse } from "../../shared/app-prices";
 import type { Dict } from "../../shared/i18n";
@@ -17,7 +18,7 @@ import {
   type Worth,
 } from "../../shared/verdict";
 import { giftCardText } from "../../shared/payment-methods";
-import { LANG, LIST_SEP, useText } from "../lib/i18n";
+import { LANG, LIST_SEP, showTime, useText } from "../lib/i18n";
 import { APP_BRAND, type Currency } from "../lib/app-store";
 import { BrandIcon } from "@/components/brand-icon";
 import { Link } from "@/components/link";
@@ -37,6 +38,9 @@ const zh = {
   next: "其次：",
   pay: "怎么付款：",
   guide: "购买教程",
+  copy: "复制结论",
+  copied: "已复制",
+  observed: (day: string) => `App Store 标价，${day} 看到`,
 };
 const en: typeof zh = {
   more: (n: number) => `Show ${n} more`,
@@ -47,6 +51,9 @@ const en: typeof zh = {
   next: "Next cheapest: ",
   pay: "Paying: ",
   guide: "How to buy",
+  copy: "Copy",
+  copied: "Copied",
+  observed: (day: string) => `App Store list prices, observed ${day}`,
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
@@ -138,6 +145,27 @@ export function HomeVerdict({
   );
 }
 
+/** The verdict as plain text for a chat: both prices, the caveat, the observation day and the page. */
+function CopyVerdict({ text }: { text: string[] }) {
+  const t = useText(TEXT);
+  const [copied, setCopied] = React.useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText([...text.filter(Boolean), location.origin + location.pathname].join("\n"));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* Clipboard unavailable; the text is on the page. */
+    }
+  };
+  return (
+    <Button variant="ghost" size="sm" onClick={copy}>
+      {copied ? <Check /> : <Copy />}
+      {copied ? t.copied : t.copy}
+    </Button>
+  );
+}
+
 /** Plan page answer: buy in the cheapest region instead of the comparison region, or not. */
 export function PlanVerdict({ board, base, currency }: { board: PlanBoard; base?: RankedPrice; currency: Currency }) {
   const t = useText(TEXT);
@@ -150,7 +178,17 @@ export function PlanVerdict({ board, base, currency }: { board: PlanBoard; base?
   const act = v.worth === "worth" || v.worth === "maybe";
   return (
     <section className="store-panel plan-verdict" data-worth={v.worth}>
-      <WorthBadge worth={v.worth} />
+      <div className="plan-verdict-head">
+        <WorthBadge worth={v.worth} />
+        <CopyVerdict
+          text={[
+            `${planName(plan, LANG)}${LANG === "en" ? ": " : "："}${verdictText(v, names, plan.period, currency, LANG)}`,
+            `${lowest.name} ${lowest.display_price}${lowest.tax ? exclTax(LANG) : ""} · ${base.name} ${base.display_price}${base.tax ? exclTax(LANG) : ""}`,
+            verdictCaveat(v, names, LANG),
+            t.observed(showTime(lowest.observed_at).slice(0, 10)),
+          ]}
+        />
+      </div>
       <p className="plan-verdict-text">{verdictText(v, names, plan.period, currency, LANG)}</p>
       {v.worth !== "none" && <p>{verdictCaveat(v, names, LANG)}</p>}
       {act && next.length > 0 && (

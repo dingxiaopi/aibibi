@@ -258,7 +258,7 @@ the ranking filters in `?area=` and `?gift=1`, the tier page its billing in `?pe
 | `/map`, `/map/{app}`, `/map/{app}/{plan}` | Tile map of one plan, regions coloured by their difference from the US price; `/map` shows the first app's featured plan |
 | `/about` | Data source and rules |
 | `/apps/{app}/og.png`, `/apps/{app}/{plan}/og.png`, `/tiers/{tier}/og.png` | Share image (1200×630 PNG) of that page; `?v=` is the card version |
-| `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items); `?app=` and `?dir=down\|up` narrow it, other queries redirect to the canonical address |
+| `/feed.xml` | RSS of recorded App Store price changes, newest first (baselines are not items); `?app=`, `?region=` and `?dir=down\|up` narrow it, other queries redirect to the canonical address |
 | `/en/...` | The same pages in English (`/en/`, `/en/apps/...`, …) and `/en/feed.xml`; see Languages |
 
 Former shop URLs (`/c/*`, `/sku/*`, `/shops`, `/official/*`, …) answer with 301

@@ -2,7 +2,8 @@
 
 Only the two snapshots are read: nothing is fetched, estimated or rewritten, and
 every listed price keeps its original observation time. Price moves are measured
-on the local App Store list price, so exchange-rate movement never shows up here.
+on the local App Store list price, so exchange rates cannot cause one; a rate that
+jumps is listed on its own, because it would shift every converted price and rank.
 
     python3 -m collector.diff_report previous.json current.json --output-dir out/
 """
@@ -12,8 +13,10 @@ from pathlib import Path
 import sys
 
 DEFAULT_THRESHOLD = 0.2
+# A currency rarely moves this much against the dollar between two collections; a bad rate easily does.
+FX_THRESHOLD = 0.1
 # Sections that make a run "anomalous": a reviewer should look before it is published.
-ANOMALIES = ('plans_removed', 'disappeared', 'new_missing', 'new_failures', 'price_moves', 'currency_changes')
+ANOMALIES = ('plans_removed', 'disappeared', 'new_missing', 'new_failures', 'price_moves', 'currency_changes', 'rate_moves')
 SECTION_TITLES = {
     'plans_added': '新登记的套餐',
     'plans_removed': '取消登记的套餐',
@@ -25,6 +28,7 @@ SECTION_TITLES = {
     'recovered': '恢复采集的地区',
     'price_moves': '涨跌超过阈值的价格',
     'currency_changes': '标价币种变化',
+    'rate_moves': '汇率变动超过 10%（会影响全部折算价和排名，请先核对）',
 }
 STATUS_NAMES = {'missing': '页面没有这个套餐', 'review': '多个价格待核对', 'unavailable': 'App Store 不再上架',
                 'absent': '快照里没有这条记录'}
@@ -133,6 +137,14 @@ def diff(previous, current, threshold=DEFAULT_THRESHOLD):
                 entry['candidates'] = [c.get('display_price') for c in new['candidates']]
             sections['new_missing'].append(entry)
 
+    old_rates, new_rates = ((s.get('fx') or {}).get('rates') or {} for s in (previous, current))
+    for code in sorted(old_rates.keys() & new_rates.keys()):
+        if old_rates[code] > 0 and new_rates[code] > 0:
+            change = new_rates[code] / old_rates[code] - 1
+            if abs(change) >= FX_THRESHOLD:
+                sections['rate_moves'].append({'currency': code, 'from': old_rates[code], 'to': new_rates[code],
+                                               'pct': round(change * 100, 1)})
+
     for key in sorted(new_failures.keys() - old_failures.keys()):
         failure = new_failures[key]
         sections['new_failures'].append({'app': key[0], 'app_name': app_names.get(key[0], key[0]),
@@ -187,6 +199,8 @@ def markdown(report, limit=200):
             elif key == 'price_moves':
                 lines.append(f"- {_place(entry)}：{entry['from']} → {entry['to']}（{entry['pct']:+}%，"
                              f"原观察 {entry['from_observed_at']}，新观察 {entry['observed_at']}）")
+            elif key == 'rate_moves':
+                lines.append(f"- {entry['currency']}：1 美元 = {entry['from']} → {entry['to']}（{entry['pct']:+}%）")
             elif key == 'currency_changes':
                 lines.append(f"- {_place(entry)}：{entry['from']}（{entry['from_currency']}）→ "
                              f"{entry['to']}（{entry['to_currency']}）")

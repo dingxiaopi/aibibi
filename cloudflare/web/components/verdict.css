@@ -87,3 +87,4 @@
   .real-cost-form > * { width: 100%; justify-content: space-between; }
   .real-cost dl { grid-template-columns: 1fr; gap: 10px; }
 }
+.plan-verdict-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }

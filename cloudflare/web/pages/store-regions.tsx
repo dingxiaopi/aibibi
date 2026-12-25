@@ -10,7 +10,9 @@ import { BrandIcon } from "@/components/brand-icon";
 import { PageSkeleton } from "@/components/page-loading";
 import { RequestError } from "@/components/request-error";
 import { CurrencyToggle, Difference, StoreLink, TaxNote, VsUs, YearlySaving, converted } from "@/components/app-prices";
-import { taxRange } from "../../shared/app-store-meta";
+import { signedPercent, taxRange } from "../../shared/app-store-meta";
+import type { ChangesResponse } from "../../shared/price-history";
+import { useApi } from "../lib/use-api";
 import {
   APP_BRAND,
   REASON_NAMES,
@@ -55,6 +57,8 @@ const zh = {
   against: (region: string) => `相对${region}`,
   between: (from: string, to: string) => `${from} 至 ${to}（各应用采集时间不同）`,
   deals: "差得最多的：",
+  changes: "这个地区最近的调价",
+  allChanges: "全部调价",
   compared: (region: string, cheaper: number, total: number) =>
     total ? `${total} 个套餐两地都有价格，这里有 ${cheaper} 个比${region}便宜。` : `和${region}没有可以对比的套餐。`,
 };
@@ -87,6 +91,8 @@ const en: typeof zh = {
   against: (region: string) => `vs ${region}`,
   between: (from: string, to: string) => `${from} to ${to} (apps are collected separately)`,
   deals: " Biggest gaps: ",
+  changes: "Recent price changes in this region",
+  allChanges: "All changes",
   compared: (region: string, cheaper: number, total: number) =>
     total ? `${total} plans have a price in both regions; ${cheaper} of them ${cheaper === 1 ? "is" : "are"} cheaper here (compared with ${region}).` : `No plan can be compared with ${region}.`,
 };
@@ -138,6 +144,38 @@ export function StoreRegions() {
         </section>
       ))}
     </>
+  );
+}
+
+/** The newest recorded price changes of one region; nothing when there are none. */
+function RegionChanges({ code }: { code: string }) {
+  const t = useText(TEXT);
+  const { data } = useApi<ChangesResponse>("/api/changes");
+  const changes = (data?.changes ?? []).filter((c) => c.code === code);
+  if (!changes.length) return null;
+  return (
+    <section className="store-panel region-changes">
+      <div className="store-panel-head">
+        <h2>{t.changes}</h2>
+        <Link href={`/changes?region=${code}`} className="store-link">
+          {t.allChanges}
+        </Link>
+      </div>
+      <ul>
+        {changes.slice(0, 3).map((c) => (
+          <li key={`${c.app.id}/${c.plan.id}/${c.at}`}>
+            <Link href={`/apps/${c.app.id}/${c.plan.id}`}>{planName(c.plan)}</Link>
+            <span>
+              {c.from.display_price} → {c.to.display_price}
+            </span>
+            <span className="store-delta" data-tone={c.pct < 0 ? "cheaper" : "pricier"}>
+              {signedPercent(c.pct)}
+            </span>
+            <time dateTime={c.at}>{beijingTime(c.at)}</time>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -240,6 +278,7 @@ export function StoreRegion({ code }: { code: string }) {
           </p>
         )}
       </div>
+      <RegionChanges code={code} />
       {data.apps.map(({ app, status, store_url, plans }) => (
         <section className="store-panel" key={app.id}>
           <div className="store-panel-head">

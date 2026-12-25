@@ -243,7 +243,7 @@
   gap: 8px;
   margin-bottom: 16px;
 }
-.store-plans button {
+.store-plans a {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -255,16 +255,16 @@
   color: var(--ink);
   cursor: pointer;
 }
-.store-plans button small {
+.store-plans a small {
   font-size: 11px;
   color: var(--muted);
 }
-.store-plans button[aria-selected="true"] {
+.store-plans a[aria-current="page"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
 }
-.store-plans button[aria-selected="true"] small {
+.store-plans a[aria-current="page"] small {
   color: inherit;
   opacity: 0.8;
 }
@@ -984,7 +984,7 @@ button.mobile-plan { display: none; }
   .store-summary > div:nth-child(3) { display: none; }
   .store-panel { padding: 12px; }
   .store-filters { max-width: 100%; }
-  .store-filters [role="group"] { max-width: 100%; overflow-x: auto; }
+  .store-filters [data-slot="toggle-group"] { max-width: 100%; overflow-x: auto; }
   .store-ranking li { gap: 2px 6px; }
 }
 .share-card-dialog { max-width: min(420px, calc(100% - 2rem)); }
@@ -1371,7 +1371,7 @@ button.mobile-plan { display: none; }
 .plan-matrix-card dd time { color: var(--muted); font-size: 11px; }
 
 .price-cards-more { width: 100%; margin-top: 10px; }
-.store-toolbar [role="group"] { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.store-toolbar [data-slot="toggle-group"] { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 /* Beside the sidebar the content is narrower than the window. */
 @media (min-width: 721px) and (max-width: 1180px) {
   .tier-cheapest li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.6fr) 92px minmax(0, 1fr) minmax(0, 0.8fr) 98px; }
@@ -1384,3 +1384,13 @@ button.mobile-plan { display: none; }
   .store-excluded dd { margin-bottom: 8px; }
   .store-last-prices { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
 }
+.region-changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.region-changes li > a:hover { color: var(--accent); }
+.region-changes time { margin-left: auto; color: var(--muted); font-size: 11px; }

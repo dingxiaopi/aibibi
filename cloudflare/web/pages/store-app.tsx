@@ -255,19 +255,13 @@ function RegionView({
           ))}
         </SelectContent>
       </Select>
-      <div className="store-plans" role="tablist" aria-label={t.choosePlan}>
+      <nav className="store-plans" aria-label={t.choosePlan}>
         {data.plans.map((b) => (
-          <button
-            key={b.plan.id}
-            type="button"
-            role="tab"
-            aria-selected={b.plan.id === planId}
-            onClick={() => navigate(planHref(b.plan.id))}
-          >
+          <Link key={b.plan.id} href={planHref(b.plan.id)} aria-current={b.plan.id === planId ? "page" : undefined}>
             <PlanLabel plan={b.plan} />
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
       {trend ? (
         history ? (
           <PriceHistory history={history} currency={currency} />
