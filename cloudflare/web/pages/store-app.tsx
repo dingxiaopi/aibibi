@@ -7,7 +7,7 @@ import { Search } from "lucide-react";
 import { AREAS, type AppDetailResponse, type Area, type PlanRef } from "../../shared/app-prices";
 import { PERIOD_LABELS, appMeta, selectedBoard } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
-import { SITE_NAME, LANG, LIST_SEP, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
+import { SITE_NAME, LANG, LIST_SEP, pageHref, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
 import { AREA_LABELS } from "@/components/region-picker";
 import { Link } from "@/components/link";
 import { BrandIcon } from "@/components/brand-icon";
@@ -80,6 +80,8 @@ const zh = {
   matrixTitle: (app: string) => `${app} 各套餐 · 按地区对比`,
   matrixCaption: (plan: string) => `按 ${plan} 从便宜到贵排列；绿色是该套餐全球最低。空白表示该地区没有可比较的价格。`,
   collectedAt: "采集于",
+  csv: "下载这个套餐的全部地区价格（CSV）",
+  rss: (app: string) => `订阅 ${app} 的调价（RSS）`,
   region: "地区",
 };
 const en: typeof zh = {
@@ -114,6 +116,8 @@ const en: typeof zh = {
   matrixTitle: (app: string) => `Every ${app} plan · by region`,
   matrixCaption: (plan: string) => `Sorted by ${plan}, cheapest first. Green marks a plan's lowest price worldwide; a dash means no comparable price in that region.`,
   collectedAt: "Collected",
+  csv: "Download every region's price for this plan (CSV)",
+  rss: (app: string) => `Follow ${app} price changes (RSS)`,
   region: "Region",
 };
 const TEXT: Dict<typeof zh> = { zh, en };
@@ -351,6 +355,15 @@ function RegionView({
               <p className="store-empty">{t.noneComparable}</p>
             )}
             <ExcludedRegions excluded={board.excluded} open={!board.prices.length} />
+            <p className="store-caption">
+              <a href={`/data/apps/${data.app.id}/${planId}.csv`} download>
+                {t.csv}
+              </a>{" "}
+              ·{" "}
+              <a href={pageHref(`/feed.xml?app=${data.app.id}`)} target="_blank" rel="noopener">
+                {t.rss(data.app.name)}
+              </a>
+            </p>
           </section>
         </>
       )}

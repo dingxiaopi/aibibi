@@ -9,6 +9,7 @@ import type { Dict } from "../../shared/i18n";
 import { Link } from "@/components/link";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { REASON_NAMES, type Currency } from "../lib/app-store";
+import { paymentMethods, paymentText } from "../../shared/payment-methods";
 import { withTax } from "../../shared/region-tax";
 import { PriceCard } from "@/components/price-card";
 import { useNarrow } from "../lib/use-media";
@@ -44,6 +45,7 @@ const zh = {
   local: "本币标价",
   recent: "近期调价",
   observed: "采集于",
+  guide: "购买教程",
   current: "当前对比地区",
   setBase: "设为对比地区",
   viewStore: "查看 App Store",
@@ -82,6 +84,7 @@ const en: typeof zh = {
   local: "Local list price",
   recent: "Recent change",
   observed: "Collected",
+  guide: "How to buy",
   current: "Current comparison region",
   setBase: "Compare against this region",
   viewStore: "View in App Store",
@@ -436,6 +439,11 @@ export function PriceRanking({
             <p>
               {t.observed} {beijingTime(detail.observed_at)}
             </p>
+            {paymentMethods(detail.code) && (
+              <p>
+                {paymentText(detail.code, detail.name, LANG)} <Link href="/guide">{t.guide}</Link>
+              </p>
+            )}
             <footer>
               <Button
                 variant="outline"
