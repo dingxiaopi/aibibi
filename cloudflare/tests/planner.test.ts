@@ -215,4 +215,5 @@ test("the reader's premium applies outside the US only and names apps that stop 
   assert.equal(cost.year.cny, (60 * 2 + 80 * 2 + 70 * 2 + 150) * 12, "Perplexity is bought in the US");
   assert.equal(cost.saving.cny, (140 - 120 + 145 - 160) * 12, "Gemini has no US price to compare with");
   assert.deepEqual(cost.notWorth.map((a) => a.id), ["claude"]);
+  assert.equal(cost.mixed.cny, (60 * 2 + 145 + 70 * 2 + 150) * 12, "Claude moves to the US");
 });

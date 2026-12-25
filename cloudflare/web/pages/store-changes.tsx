@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { APP_BRAND, useCurrency, usePageMeta, useRegions } from "../lib/app-store";
+import { markSeen } from "../lib/seen-changes";
 import { useApi } from "../lib/use-api";
 import { useQueryParam } from "../lib/use-query-param";
 import "./app-store.css";
@@ -103,6 +104,9 @@ export function StoreChanges() {
   // Fixed per visit so counts and the weekly card agree while the page is open.
   const [now] = React.useState(() => Date.now());
   usePageMeta(changesMeta(LANG));
+  React.useEffect(() => {
+    if (data) markSeen(data.changes, data.since);
+  }, [data]);
   if (!data)
     return error ? (
       <RequestError message={error} retry={retry} />

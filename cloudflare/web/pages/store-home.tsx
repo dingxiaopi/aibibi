@@ -1,7 +1,11 @@
 import { RegionPicker } from "@/components/region-picker";
 import { usePreference } from "../lib/use-preference";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ArrowRight, Layers, LayoutGrid, List } from "lucide-react";
+import * as React from "react";
+import { ArrowRight, Layers, LayoutGrid, List, History } from "lucide-react";
+import type { ChangesResponse } from "../../shared/price-history";
+import { useApi } from "../lib/use-api";
+import { markSeen, readSeen, unseenChanges } from "../lib/seen-changes";
 import { AREAS } from "../../shared/app-prices";
 import { homeMeta, tierLabel, tierSummary } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
@@ -23,6 +27,8 @@ const zh = {
   title: "AI 订阅，哪个区最便宜？",
   intro: (apps: number, regions: number, days: number) =>
     `对比 ${apps} 款 AI 应用在 ${regions} 个地区的 App Store 标价，仅展示近 ${days} 天的有效价格。`,
+  newChanges: (n: number, cuts: number, rises: number) =>
+    `你上次看过之后有 ${n} 次调价（${[cuts && `${cuts} 次降价`, rises && `${rises} 次涨价`].filter(Boolean).join("、")}）`,
   layout: "首页布局",
   cards: "卡片视图",
   list: "列表视图",
@@ -47,6 +53,8 @@ const en: typeof zh = {
   title: "Where is your AI subscription cheapest?",
   intro: (apps: number, regions: number, days: number) =>
     `App Store list prices of ${apps} AI apps in ${regions} regions, showing only valid prices from the last ${days} days.`,
+  newChanges: (n: number, cuts: number, rises: number) =>
+    `${n} price ${n === 1 ? "change" : "changes"} since you last looked (${[cuts && `${cuts} down`, rises && `${rises} up`].filter(Boolean).join(", ")})`,
   layout: "Home layout",
   cards: "Card view",
   list: "List view",
@@ -67,6 +75,26 @@ const en: typeof zh = {
   regionsCaption: "See what each app costs in the region of your Apple Account.",
 };
 const TEXT: Dict<typeof zh> = { zh, en };
+
+/** For returning readers: price changes recorded since they last looked. Nothing on a first visit. */
+function NewChanges() {
+  const t = useText(TEXT);
+  const { data } = useApi<ChangesResponse>("/api/changes");
+  const [seen] = React.useState(readSeen);
+  React.useEffect(() => {
+    // A first visit sets the starting point; later ones are marked on the changes page.
+    if (data && !seen) markSeen(data.changes, data.since);
+  }, [data, seen]);
+  const fresh = unseenChanges(data?.changes ?? [], seen);
+  if (!fresh.length) return null;
+  const cuts = fresh.filter((c) => c.pct < 0).length;
+  return (
+    <p className="new-changes">
+      <History size={15} aria-hidden="true" />
+      <Link href="/changes">{t.newChanges(fresh.length, cuts, fresh.length - cuts)}</Link>
+    </p>
+  );
+}
 
 export function StoreHome() {
   const t = useText(TEXT);
@@ -91,6 +119,7 @@ export function StoreHome() {
         <h1>{t.title}</h1>
         <p>{t.intro(data.apps.length, data.regions, data.stale_days)}</p>
       </div>
+      <NewChanges />
       <div className="store-toolbar home-controls">
         {region && <RegionPicker regions={options} code={region.code} onChange={setCode} />}
         <CurrencyToggle value={currency} onChange={setCurrency} />

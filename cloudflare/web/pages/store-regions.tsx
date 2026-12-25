@@ -1,4 +1,4 @@
-import { AREAS } from "../../shared/app-prices";
+import { AREAS, regionsByPrice } from "../../shared/app-prices";
 import { appNames, regionMeta, regionsMeta } from "../../shared/app-store-meta";
 import type { Dict } from "../../shared/i18n";
 import { SITE_NAME, LANG, LIST_SEP, showPlan as planName, showTime as beijingTime, useText } from "../lib/i18n";
@@ -32,6 +32,11 @@ import "./app-store.css";
 const zh = {
   priced: (apps: number, plans: number) => `${apps} 款应用 · ${plans} 个套餐有价格`,
   none: "暂无可比较价格",
+  middle: (pct: string) => `比美区 ${pct}`,
+  overall: "整体哪个区最便宜？",
+  overallCaption: "取每个地区所有可比套餐相对美区差价的中位数，从低到高列前 5 个。每个套餐的最低价可能在别的地区，具体以套餐页为准。",
+  lowestIn: (n: number) => (n ? `${n} 个套餐全球最低` : "没有套餐是全球最低"),
+  exclTax: " · 标价不含税",
   loadingRegions: "正在读取地区…",
   loading: "正在读取价格…",
   other: "其他",
@@ -65,6 +70,11 @@ const zh = {
 const en: typeof zh = {
   priced: (apps: number, plans: number) => `${apps} apps · ${plans} plans with a price`,
   none: "No comparable price",
+  middle: (pct: string) => `${pct} vs US`,
+  overall: "Which region is cheapest overall?",
+  overallCaption: "The middle difference from the US over every comparable plan of a region, lowest five first. A single plan can be cheaper elsewhere; see its own page.",
+  lowestIn: (n: number) => (n ? `lowest worldwide for ${n} ${n === 1 ? "plan" : "plans"}` : "no plan is lowest worldwide here"),
+  exclTax: " · list prices exclude tax",
   loadingRegions: "Loading regions…",
   loading: "Loading prices…",
   other: "Other",
@@ -105,6 +115,11 @@ function RegionCard({ region: r }: { region: RegionsResponse["regions"][number] 
       <b>{r.name}</b>
       <small>{r.currency}</small>
       <span>{r.plans ? t.priced(r.apps, r.plans) : t.none}</span>
+      {r.vs_us !== null && (
+        <span className="store-delta" data-tone={r.vs_us < 0 ? "cheaper" : r.vs_us > 0 ? "pricier" : undefined}>
+          {t.middle(signedPercent(r.vs_us))}
+        </span>
+      )}
     </Link>
   );
 }
@@ -115,6 +130,7 @@ export function StoreRegions() {
   usePageMeta(data ? regionsMeta(data, LANG) : null);
   if (!data)
     return error ? <RequestError message={error} retry={retry} /> : <PageSkeleton variant="table" label={t.loadingRegions} />;
+  const ranked = regionsByPrice(data);
   const groups = [
     ...AREAS.map((area) => [AREA_LABELS[area], data.regions.filter((r) => r.area === area)] as const),
     [t.other, data.regions.filter((r) => !r.area)] as const,
@@ -133,6 +149,26 @@ export function StoreRegions() {
           {t.map}
         </Link>
       </div>
+      {ranked.length > 0 && (
+        <section className="store-panel region-overall">
+          <h2>{t.overall}</h2>
+          <p className="store-caption">{t.overallCaption}</p>
+          <ol>
+            {ranked.slice(0, 5).map((r) => (
+              <li key={r.code}>
+                <Link href={`/regions/${r.code}`}>{r.name}</Link>
+                <b className="store-delta" data-tone={r.vs_us! < 0 ? "cheaper" : r.vs_us! > 0 ? "pricier" : undefined}>
+                  {t.middle(signedPercent(r.vs_us!))}
+                </b>
+                <small>
+                  {t.lowestIn(r.lowest)}
+                  {r.tax && t.exclTax}
+                </small>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {groups.map(([label, items]) => (
         <section className="store-section" key={label}>
           <h2>{label}</h2>

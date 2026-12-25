@@ -113,7 +113,7 @@ const zh = {
   premiumTitle: "算上溢价",
   premiumYear: (amount: string) => `加上后一年合计约 ${amount}，`,
   premiumSaving: (more: boolean, amount: string) => `比美区${more ? "多花" : "净省"} ${amount}。`,
-  premiumNot: (apps: string) => `${apps} 不如直接在美区买。`,
+  premiumNot: (apps: string, mixed: string) => `${apps} 不如直接在美区买；改在美区买后，一年合计约 ${mixed}（美区标价不含税）。`,
 };
 const en: typeof zh = {
   crumb: "Savings planner",
@@ -185,7 +185,7 @@ const en: typeof zh = {
   premiumTitle: "With your premium",
   premiumYear: (amount: string) => `The total is then about ${amount} a year. `,
   premiumSaving: (more: boolean, amount: string) => (more ? `That is ${amount} more than in the US. ` : `Net saving against the US: ${amount}. `),
-  premiumNot: (apps: string) => `Cheaper to buy directly in the US: ${apps}.`,
+  premiumNot: (apps: string, mixed: string) => `Cheaper to buy directly in the US: ${apps}. With those bought there, the total is about ${mixed} a year (US list prices exclude tax).`,
 };
 const TEXT: Dict<typeof zh> = { zh, en };
 
@@ -528,7 +528,7 @@ function WithPremium({ result, currency }: { result: PlannerResult; currency: Cu
               {t.premiumSaving(saving < 0, money(Math.abs(saving), currency))}
             </b>
           )}
-          {cost.notWorth.length > 0 && t.premiumNot(cost.notWorth.map((a) => a.name).join(LIST_SEP))}
+          {cost.notWorth.length > 0 && t.premiumNot(cost.notWorth.map((a) => a.name).join(LIST_SEP), money(pick(cost.mixed, currency), currency))}
         </p>
       )}
     </section>

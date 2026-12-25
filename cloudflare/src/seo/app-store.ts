@@ -11,6 +11,7 @@ import {
   appDetail,
   appsResponse,
   regionDetail,
+  regionsByPrice,
   regionsResponse,
   type AppsResponse,
   type Area,
@@ -151,6 +152,8 @@ const zh = {
   cheapestHead: "<th>套餐</th><th>最便宜地区</th><th>标价</th><th>折合人民币</th><th>折合美元</th><th>相对美区</th><th>采集时间</th>",
   tierCrumb: (tier: string) => `${tier}对比`,
   regionsItem: (currency: string, plans: number) => `（${currency}，${plans} 个套餐有价格）`,
+  overall: "整体哪个区最便宜？",
+  overallText: (items: string) => `<p>按所有可比套餐相对美区差价的中位数，最便宜的是${items}。每个套餐的最低价可能在别的地区。</p>`,
   regionsTitle: "按地区查看 App Store 价格",
   regionsCrumb: "按地区",
   notOffered: (region: string, app: string) => `${region} App Store 未上架 ${app}。`,
@@ -213,6 +216,8 @@ const en: typeof zh = {
   cheapestHead: "<th>Plan</th><th>Cheapest region</th><th>List price</th><th>In USD</th><th>In CNY</th><th>vs US</th><th>Collected</th>",
   tierCrumb: (tier: string) => `${tier} comparison`,
   regionsItem: (currency: string, plans: number) => ` (${currency}, ${plans} plans with a price)`,
+  overall: "Which region is cheapest overall?",
+  overallText: (items: string) => `<p>By the middle difference from the US over every comparable plan, the cheapest are ${items}. A single plan can be cheaper elsewhere.</p>`,
   regionsTitle: "App Store prices by region",
   regionsCrumb: "By region",
   notOffered: (region: string, app: string) => `The ${region} App Store does not offer ${app}.`,
@@ -485,10 +490,14 @@ function regionsPage(data: Snapshot, now: number, origin: string, lang: Lang): P
     })
     .join("");
   const other = list.regions.filter((r) => !r.area);
+  const top = regionsByPrice(list).slice(0, 5);
+  const overall = top.length
+    ? `<h2>${t.overall}</h2>${t.overallText(listJoin(top.map((r) => `<a href="/regions/${r.code}">${escapeHtml(r.name)}</a>${lang === "en" ? ` (${signedPercent(r.vs_us!)})` : `（${signedPercent(r.vs_us!)}）`}`), lang))}`
+    : "";
   const meta = regionsMeta(list, lang);
   return {
     ...meta,
-    content: `<h1>${t.regionsTitle}</h1><p>${escapeHtml(meta.description)}</p>${groups}${other.length ? `<ul>${other.map(link).join("")}</ul>` : ""}${t.notes(list)}`,
+    content: `<h1>${t.regionsTitle}</h1><p>${escapeHtml(meta.description)}</p>${overall}${groups}${other.length ? `<ul>${other.map(link).join("")}</ul>` : ""}${t.notes(list)}`,
     initial: { "/api/regions": list },
     missing: false,
     jsonLd: [breadcrumbLd(origin, [{ name: t.regionsCrumb, path: "/regions" }], lang)],

@@ -169,7 +169,14 @@ export type AppDetailResponse = SnapshotMeta & {
   observed_at: string | null;
 };
 export type RegionsResponse = SnapshotMeta & {
-  regions: (RegionRef & { apps: number; plans: number })[];
+  regions: (RegionRef & {
+    apps: number;
+    plans: number;
+    /** Middle difference from the US over the plans priced in both, in percent; null for the US and below half of the plans. */
+    vs_us: number | null;
+    /** Plans whose lowest price is in this region. */
+    lowest: number;
+  })[];
 };
 export type RegionPlanPrice = {
   plan: PlanRef;
@@ -422,18 +429,35 @@ export function regionsResponse(data: Snapshot, now: number): RegionsResponse {
   const boards = data.apps.flatMap((app) =>
     plansOf(data, app).map((plan) => ({ app: app.id, board: planBoard(data, app, plan, now) })),
   );
+  const inUs = boards.filter((b) => b.board.us).length;
   return {
     ...meta(data),
     regions: data.regions.map((region) => {
       const priced = boards.filter((b) => b.board.prices.some((p) => p.code === region.code));
+      const gaps = priced
+        .flatMap((b) => b.board.prices.find((p) => p.code === region.code)!.vs_us ?? [])
+        .sort((a, b) => a - b);
+      const mid = gaps.length >> 1;
       return {
         ...regionRef(region),
         apps: new Set(priced.map((b) => b.app)).size,
         plans: priced.length,
+        // A handful of plans says nothing about the region as a whole.
+        vs_us:
+          region.code === "us" || !gaps.length || gaps.length * 2 < inUs
+            ? null
+            : Math.round(gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2),
+        lowest: priced.filter((b) => b.board.lowest!.code === region.code).length,
       };
     }),
   };
 }
+
+/** Regions from the lowest to the highest middle difference from the US; those without one are left out. */
+export const regionsByPrice = (list: Pick<RegionsResponse, "regions">) =>
+  list.regions
+    .filter((r) => r.vs_us !== null)
+    .sort((a, b) => a.vs_us! - b.vs_us! || b.lowest - a.lowest);
 
 export function regionDetail(data: Snapshot, code: string, now: number): RegionDetailResponse | null {
   const region = findRegion(data, code);

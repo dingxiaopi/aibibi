@@ -303,6 +303,8 @@ export type ExtraCost = {
   saving: { cny: number; usd: number };
   /** Apps that are no longer cheaper than the US once the extra cost is added. */
   notWorth: AppRef[];
+  /** The year when those are bought in the US instead. */
+  mixed: { cny: number; usd: number };
 };
 
 /** The reader's own premium (percent) applied to everything not bought in the US. */
@@ -311,15 +313,17 @@ export function plannerExtra(result: PlannerResult, extra: number): ExtraCost {
   const zero = { cny: 0, usd: 0 };
   let year = zero;
   let saving = zero;
+  let mixed = zero;
   const notWorth: AppRef[] = [];
   for (const { best, us, app } of result.lines) {
     if (!best) continue;
     const factor = best.code === "us" ? n : n * (1 + extra / 100);
     const cost = { cny: best.cny * factor, usd: best.usd * factor };
     year = add(year, cost);
-    if (!us) continue;
-    saving = add(saving, { cny: us.cny * n - cost.cny, usd: us.usd * n - cost.usd });
-    if (best.code !== "us" && cost.cny >= us.cny * n) notWorth.push(app);
+    const inUs = us && best.code !== "us" && cost.cny >= us.cny * n;
+    mixed = add(mixed, inUs ? { cny: us.cny * n, usd: us.usd * n } : cost);
+    if (inUs) notWorth.push(app);
+    if (us) saving = add(saving, { cny: us.cny * n - cost.cny, usd: us.usd * n - cost.usd });
   }
-  return { year: rounded(year), saving: rounded(saving), notWorth };
+  return { year: rounded(year), saving: rounded(saving), notWorth, mixed: rounded(mixed) };
 }

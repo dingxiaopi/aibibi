@@ -1394,3 +1394,11 @@ button.mobile-plan { display: none; }
 }
 .region-changes li > a:hover { color: var(--accent); }
 .region-changes time { margin-left: auto; color: var(--muted); font-size: 11px; }
+.region-overall ol { display: grid; gap: 2px; list-style: decimal inside; }
+.region-overall li { padding: 5px 0; font-size: 14px; }
+.region-overall li > * { margin-right: 14px; }
+.region-overall li > a:hover { color: var(--accent); }
+.region-overall li small { color: var(--muted); font-size: 12px; }
+.new-changes { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
+.new-changes svg { color: var(--accent); }
+.new-changes a { color: var(--accent); }
